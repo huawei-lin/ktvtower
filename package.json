@@ -1,0 +1,28 @@
+{
+  "name": "ktvtower",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && node scripts/serve.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "npm run build && node test/browser.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "jsqr": "1.4.0",
+    "lucide": "0.468.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "pngjs": "5.0.0",
+    "prettier": "3.9.10"
+  }
+}

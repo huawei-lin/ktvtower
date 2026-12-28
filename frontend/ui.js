@@ -1,0 +1,86 @@
+import {
+  createElement,
+  createIcons,
+  AudioLines,
+  Library,
+  ListMusic,
+  QrCode,
+  RotateCcw,
+  Play,
+  Pause,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  SlidersHorizontal,
+  Maximize,
+  Minimize,
+  X,
+  Plus,
+  Pencil,
+  ArrowUpToLine,
+  Check,
+} from 'lucide'
+
+const icons = {
+  AudioLines,
+  Library,
+  ListMusic,
+  QrCode,
+  RotateCcw,
+  Play,
+  Pause,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  SlidersHorizontal,
+  Maximize,
+  Minimize,
+  X,
+  Plus,
+  Pencil,
+  ArrowUpToLine,
+  Check,
+}
+createIcons({ icons })
+export const $ = (id) => document.getElementById(id)
+export function icon(button, key, label) {
+  if (button.title === label && button.dataset.key === key) return
+  button.title = label
+  button.setAttribute('aria-label', label)
+  button.replaceChildren(createElement(icons[key]))
+  button.dataset.key = key
+}
+
+let timer, cleanup
+export function toast(message) {
+  clearTimeout(timer)
+  const t = $('toast')
+  ;($('panel').open ? $('panel') : document.body).append(t)
+  t.textContent = message
+  t.hidden = false
+  timer = setTimeout(() => (t.hidden = true), 2600)
+}
+export function close() {
+  cleanup?.()
+  cleanup = null
+  $('panel').close()
+  document.body.append($('toast'))
+}
+export function modal(title, html, dispose) {
+  close()
+  cleanup = dispose
+  $('heading').textContent = title
+  $('body').innerHTML = html
+  $('panel').showModal()
+  $('panel').scrollTop = 0
+}
+$('panel').oncancel = (e) => {
+  e.preventDefault()
+  close()
+}
+$('close').onclick = close
+$('panel').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect()
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    close()
+}

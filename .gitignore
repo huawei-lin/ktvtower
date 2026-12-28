@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.sound/
+.wrangler/
+.env*
+*.log
+.DS_Store
+test-results/
+
+# Local planning notes
+/产品设计.md
