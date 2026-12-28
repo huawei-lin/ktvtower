@@ -96,13 +96,21 @@ try {
   assert.ok((await p.getAttribute('#demoMV', 'src')).includes('yKNxeF4KMsY'))
   await p.click('.privacyLink')
   assert.ok(await p.locator('#privacy').evaluate((el) => el.open))
+  assert.equal(new URL(p.url()).hash, '#privacy')
+  await p.reload()
+  await p.waitForSelector('#privacy[open]')
+  assert.equal(await p.locator('#privacy h3').count(), 5)
+  await p.locator('#privacy summary').press('Enter')
+  assert.ok(await p.isHidden('#privacy p'))
+  await p.locator('.privacyLink').press('Enter')
+  await p.waitForSelector('#privacy[open]')
   await p.evaluate(() => document.querySelectorAll('details').forEach((el) => (el.open = true)))
   for (const [width, height] of sizes) {
     await p.setViewportSize({ width, height })
     await p.evaluate(() => (document.querySelector('#update').hidden = false))
     await inspect(
       'body',
-      '#update, #update button,.pitch > :not(.homeActions),#home button,#home .homeBar a,.demoWords > *,figcaption,#guide p,#faq summary,#faq p,.homeBottom a'
+      '#update, #update button,.pitch > :not(.homeActions),#home button,#home .homeBar a,.demoWords > *,figcaption,#guide p,#faq summary,#privacy h3,#faq p,.homeBottom a'
     )
     await p.evaluate(() => (document.querySelector('#update').hidden = true))
     assert.ok(
@@ -150,13 +158,21 @@ try {
   }
   await p.click('.privacyLink')
   assert.ok(await p.locator('#privacy').evaluate((el) => el.open))
+  assert.equal(new URL(p.url()).hash, '#privacy')
+  await p.reload()
+  await p.waitForSelector('#privacy[open]')
+  assert.equal(await p.locator('#privacy h3').count(), 5)
+  await p.locator('#privacy summary').press('Enter')
+  assert.ok(await p.isHidden('#privacy p'))
+  await p.locator('.privacyLink').press('Enter')
+  await p.waitForSelector('#privacy[open]')
   await p.evaluate(() => document.querySelectorAll('details').forEach((el) => (el.open = true)))
   for (const [width, height] of sizes) {
     await p.setViewportSize({ width, height })
     await p.evaluate(() => (document.querySelector('#update').hidden = false))
     await inspect(
       'body',
-      '#update, #update button,.pitch > :not(.homeActions),#home button,#home .homeBar a,.demoWords > *,figcaption,#guide p,#faq summary,#faq p,.homeBottom a'
+      '#update, #update button,.pitch > :not(.homeActions),#home button,#home .homeBar a,.demoWords > *,figcaption,#guide p,#faq summary,#privacy h3,#faq p,.homeBottom a'
     )
     await p.evaluate(() => (document.querySelector('#update').hidden = true))
     assert.ok(

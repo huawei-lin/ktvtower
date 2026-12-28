@@ -28,6 +28,7 @@ export async function copyInvite(current) {
 
 export function invitations(register, session, changed) {
   const pin = $('pin')
+  const seats = new Set()
   let url, listener, problem
   function update(address) {
     if (url !== address) {
@@ -59,10 +60,15 @@ export function invitations(register, session, changed) {
     problem = null
     update(null)
     if (session.data.locked) return
-    listener = listen(register, session.data.token, (address, reason) => {
-      problem = reason
-      update(address)
-    })
+    listener = listen(
+      register,
+      session.data.token,
+      (address, reason) => {
+        problem = reason
+        update(address)
+      },
+      seats
+    )
   }
   function configure(locked) {
     listener?.stop()
@@ -99,6 +105,10 @@ export function invitations(register, session, changed) {
       listener = null
       if (waitForClose) update(null)
       return old?.stop(waitForClose)
+    },
+    release(peer) {
+      // The socket can still be flushing its final removal notice.
+      seats.delete(peer)
     },
     resume() {
       if (!listener) start()

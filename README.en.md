@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. No install or sign-up required—up to 24 phones can join with a single QR code.
+**No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 24 phones in addition to the host screen.
 
 [Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
 
@@ -26,7 +26,7 @@ The initial song list and Featured MVs group videos with the same title and arti
 
 Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Check the cover, progress, and next song. With playback permission, you can pause, resume, restart, or skip. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
 
-While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. Reduced motion replaces the animation with a static badge. The badge still appears if the browser blocks audio.
+While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. During MVs, reactions appear along the sides, leaving space for captions. Fullscreen inside the player requires browser support for popovers. Use the top bar’s fullscreen button if you can’t see reactions. Reduced motion replaces the animation with a static badge. The badge still appears if the browser blocks audio.
 
 <img src="docs/phone-en.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
 
@@ -72,7 +72,17 @@ Invitation links contain encryption keys—do not share screenshots or links pub
 
 Your phone browser remembers your last accepted nickname locally. It tries that name when you reopen the browser, scan again, or join another room. Tap your nickname at the top to change it. A name conflict, clearing site data, or switching browsers may require entering it again. The reconnect token, current view and search category stay in the current tab and are cleared when the room ends, you are removed, or you return home. The nickname stays on this device. Search terms and administrator permissions are never restored.
 
-The room, queue, and playback state live in the host browser. Room members can see the playlist and requester nicknames; the app does not build cloud user profiles or store listening history. Phones send search queries to the big screen over the encrypted channel. The big screen queries some catalogs directly and forwards others through this site's API; search APIs and target platforms receive the query terms. The homepage and phones fetch cover images, and the big screen connects to video platforms. Network providers and content platforms may retain IP addresses and request timestamps.
+**Zero room data retention** means our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. Members can see the queue and nicknames. The host browser saves the room key, queue and playback position locally.
+
+Typing filters songs on your phone. Tapping Search or pressing Enter sends keywords to search providers through the host, either directly or through this site’s API. Our shared cache uses normalized keywords without linking them to a person or room. YouTube API results have a 24-hour cache lifetime and Apple Music results have a 6-hour lifetime. Empty results expire after one hour and 30 minutes respectively. With synced lyrics enabled, the host may send song titles and artists to LRCLIB.
+
+Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses and connection times. Artwork and playback providers can receive content IDs and IP addresses. We briefly count requests by IP address to limit abuse. Feedback and optional contact details stay in the developer’s inbox. The form does not attach your nickname or invitation.
+
+## Room and request limits
+
+- All invitations share the same 24 phone slots, including admins and phones awaiting a nickname. Rotating the code or reopening a room does not add slots. Retry after someone leaves. Scan the updated QR code after a member is removed.
+- The queue holds up to 100 upcoming tracks including up to 24 online tracks. The current song and history do not count. Remove a queued track or wait for the next song to start to free a slot.
+- Each connected phone can request 8 songs and make 16 combined queue edits and playback commands per 10 seconds, plus 30 online searches per minute. A room can process 6 searches at once. Retry later if you reach these limits.
 
 ## Local Development
 
@@ -112,6 +122,8 @@ Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For 
 `npm run build` generates `wrangler.test.jsonc` at the project root. Deploy with `npx wrangler deploy --config wrangler.test.jsonc`. For production, set `target` to `production`, use a separate service name, hostname and rate limit namespace, and deploy with `wrangler.production.jsonc`. Automated builds reserve `main` for testing and `stable` for production. Store the recipient and API credentials in runtime secrets only.
 
 To check staged files and commit emails locally, configure a GitHub noreply email and run `git config --local core.hooksPath .githooks` in your clone.
+
+The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. At each edge location, one public IP gets separate approximate limits of 120 pairing handshakes and 120 non-feedback API requests per minute. Feedback has its own limit of 3 per minute. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
 
 ### Verifying Changes
 

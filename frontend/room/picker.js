@@ -217,7 +217,13 @@ export function picker(root, render, send, enabled, memory, openSearch) {
       request = null
       requestKey = ''
       searchedKey = input.value.trim()
-      note(msg.partial ? '部分平台暂不可用，已显示可用结果。' : '')
+      note(
+        msg.limited
+          ? '搜索繁忙，请稍后再试。'
+          : msg.partial
+            ? '部分平台暂不可用，已显示可用结果。'
+            : ''
+      )
     }
     render()
   }

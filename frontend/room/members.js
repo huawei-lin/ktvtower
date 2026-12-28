@@ -1,3 +1,4 @@
+import { phoneLimit } from '../../shared/limits.js'
 import { $, modal, close, toast } from '../ui.js'
 
 let list = []
@@ -9,11 +10,18 @@ let remove, changeRole
 export function openMembers(onRemove, onRole) {
   changeRole = onRole
   remove = onRemove
-  modal('房间成员', '<p class="help">移除成员后将自动换码。</p><div id="memberList"></div>')
+  modal('房间成员', '<p class="help" id="memberCapacity"></p><div id="memberList"></div>')
   renderMembers()
 }
 function renderMembers() {
   const root = $('memberList')
+  $('memberCapacity').textContent =
+    list.length +
+    ' / ' +
+    phoneLimit +
+    ' 人在线' +
+    (list.length >= phoneLimit ? '，房间已满。' : '。') +
+    '移除成员后将自动换码。'
   root.replaceChildren()
   for (const member of list) {
     const row = document.createElement('div')

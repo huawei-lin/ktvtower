@@ -15,7 +15,7 @@ export const homeCopy = {
     langLabel: 'English',
     langHref: routes.english,
     langTarget: 'en',
-    eyebrow: ['开源', '免安装', '无需注册'],
+    eyebrow: ['免安装', '免注册', '一键开唱'],
     heroBefore: '把',
     heroPlace: '客厅',
     heroAfter: '变成 ',
@@ -31,7 +31,7 @@ export const homeCopy = {
     pausedHint: (roomNumber) => '房间 ' + roomNumber + ' 已暂停，手机仍可点歌。',
     busyButton: '重新进入',
     busyHint: '此浏览器已有房间，请切回原标签页。',
-    privacyLink: '点歌记录不上传至云端数据库 · 隐私说明',
+    privacyLink: '房间数据零留存 · 隐私说明',
     previewLabel: '交互预览',
     nowPlaying: '正在播放',
     demoPick: '点歌',
@@ -88,12 +88,14 @@ export const homeCopy = {
       },
       {
         id: 'privacy',
-        summary: '房间信息保存在哪里？',
+        summary: '房间数据零留存是什么意思？',
+        headings: ['房间里的信息', '你的浏览器', '在线搜索与缓存', '第三方服务', '主动提交的反馈'],
         paragraphs: [
-          '无需自建服务器。本站不建立用户档案，不将昵称、歌单或点歌记录写入云端数据库。房间成员可以看到昵称和歌单。',
-          '房主浏览器默认保存房间密钥、歌单和播放进度。解散房间时清除，最后一次操作后 72 小时自动过期。手机浏览器在本机记住昵称，方便下次加入。重连凭据仅在当前标签页暂存，收到解散或移除通知时清除。',
-          '手机和大屏通过网络连接。Cloudflare 托管网站并转发加密消息，可能留存 IP 和连接时间。请勿公开邀请链接。',
-          '手机将搜索词加密发送给大屏。大屏直接或经本站接口查询音乐平台。搜索服务会收到关键词，本站会临时缓存部分搜索结果。开启同步歌词后，大屏会向 LRCLIB 查询歌名和歌手。手机可查看同步歌词，播放 Apple Music 时大屏也会显示。提交反馈时，反馈与选填的姓名、邮箱会保留在开发者邮箱中。封面和视频平台可见内容编号和网络地址。',
+          '房间消息经加密转发。本站服务器不保存昵称、歌单、点歌历史或互动内容，也不建立用户档案。同一房间的成员能看到昵称和歌单。邀请链接含有房间密钥，请勿公开。',
+          '房主的浏览器在本机保存房间密钥、歌单和播放进度。解散即清除，最后一次操作后 72 小时过期。手机会记住昵称，重连凭据只在当前标签页暂存，收到解散或移除通知后清除。',
+          '输入时只在本机筛选。点「搜索」或按回车后，大屏会直接或经本站接口将关键词发给搜索服务。本站临时缓存部分搜索的关键词和结果，供所有房间共用，不关联用户或房间。YouTube 搜索缓存有效期为 24 小时，Apple Music 为 6 小时，空结果的有效期更短。',
+          'Cloudflare 托管本站并中转加密消息，可能记录 IP 地址和连接时间。为防止滥用，本站按 IP 地址短时统计请求次数。封面和播放平台可收到内容编号和 IP 地址。开启同步歌词后，大屏可能向 LRCLIB 发送歌名和歌手名。',
+          '提交反馈后，正文和你选填的姓名、邮箱会保留在开发者邮箱中。反馈表单不会自动附上昵称或邀请链接。',
         ],
       },
     ],
@@ -113,7 +115,7 @@ export const homeCopy = {
     langLabel: '中文',
     langHref: routes.home,
     langTarget: 'zh-CN',
-    eyebrow: ['Open Source', 'No Install', 'No Sign-up'],
+    eyebrow: ['No install', 'No sign-up', 'One-click karaoke'],
     heroBefore: 'Turn your ',
     heroPlace: 'living room',
     heroAfter: ' into ',
@@ -129,7 +131,7 @@ export const homeCopy = {
     pausedHint: (roomNumber) => 'Room ' + roomNumber + ' is paused. Phones can still add songs.',
     busyButton: 'Try again',
     busyHint: 'A room is already open in this browser. Switch back to its tab.',
-    privacyLink: 'No song history stored in a cloud database · Privacy',
+    privacyLink: 'Zero Room Data Retention · Privacy',
     previewLabel: 'Interactive preview',
     nowPlaying: 'Now playing',
     demoPick: 'Songs',
@@ -186,12 +188,20 @@ export const homeCopy = {
       },
       {
         id: 'privacy',
-        summary: 'Where is room data stored?',
+        summary: 'What does zero room data retention mean?',
+        headings: [
+          'In your room',
+          'On your devices',
+          'Search and caching',
+          'Third-party services',
+          'Feedback you send',
+        ],
         paragraphs: [
-          'No self-hosted server is required. This site does not create user profiles or store nicknames, playlists, or song history in a cloud database. Room members can see nicknames and the room playlist.',
-          'By default, the host browser saves the room key, playlist, and playback position locally. Ending the room clears the saved record. It expires after 72 hours of inactivity. Your phone browser remembers your nickname locally for future visits. The reconnect token stays in the current tab and is cleared when the room ends or you are removed.',
-          'Phones and the big screen connect over the internet. Cloudflare hosts the site and relays encrypted messages, and may log IP addresses and connection timestamps. Do not share invitation links publicly.',
-          "Phones send search terms to the big screen over the encrypted channel. The big screen queries music catalogs directly or through this site's API. Search providers receive the query terms, and this site temporarily caches some search results. When synced lyrics are enabled, the big screen queries LRCLIB with the song title and artist. Synced lyrics appear on phones and, for Apple Music, on the big screen. Feedback and optional contact details are kept in the developer’s inbox. Cover art and video platforms can see content IDs and network addresses.",
+          'Our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. People in your room can see nicknames and the queue. Keep invite links private because they contain the room key.',
+          'The host browser saves the room key, queue and playback position locally. Dissolving the room clears this record. It expires 72 hours after the last user action. Your phone remembers your nickname. The reconnect token stays in the current tab and is cleared when the phone receives a room closure or removal notice.',
+          'Typing filters songs locally. When you tap Search or press Enter, the big screen sends keywords to search providers directly or through our API. Our shared cache stores keywords and some search results without linking them to a person or room. YouTube results are cached for 24 hours and Apple Music results for 6 hours. Empty results expire sooner.',
+          'Cloudflare hosts the site and relays encrypted messages. It may log IP addresses and connection times. We briefly count requests by IP address to limit abuse. Cover and playback providers can receive content IDs and IP addresses. With synced lyrics enabled, the big screen may send the song title and artist to LRCLIB.',
+          'The developer’s inbox keeps the message and any name or email address you choose to include. The form does not automatically attach your nickname or invite link.',
         ],
       },
     ],
@@ -243,6 +253,9 @@ export function renderHome(template, lang = 'zh') {
   })
   t.faq.forEach((item, i) => {
     values['faqSummary' + i] = item.summary
+    item.headings?.forEach((text, j) => {
+      values['faqHeading' + i + '_' + j] = text
+    })
     item.paragraphs.forEach((text, j) => {
       values['faqBody' + i + '_' + j] = text
     })
@@ -306,6 +319,9 @@ export function applyHomeLang(lang) {
     const item = t.faq[i]
     if (!item) return
     details.querySelector('summary').textContent = item.summary
+    details.querySelectorAll('h3').forEach((h, j) => {
+      h.textContent = item.headings[j]
+    })
     details.querySelectorAll('p').forEach((p, j) => {
       if (item.paragraphs[j] !== undefined) p.textContent = item.paragraphs[j]
     })

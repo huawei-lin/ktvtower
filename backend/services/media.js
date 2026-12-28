@@ -104,7 +104,15 @@ export async function mediaRequest(request, env) {
       return json({}, 400)
     let body
     try {
-      body = await request.json()
+      // A streamed request may have no Content-Length. Bound it before parsing.
+      const bytes = new Uint8Array(1024)
+      let length = 0
+      for await (const chunk of request.body) {
+        if (length + chunk.byteLength > bytes.length) return json({}, 413)
+        bytes.set(chunk, length)
+        length += chunk.byteLength
+      }
+      body = JSON.parse(new TextDecoder().decode(bytes.subarray(0, length)))
     } catch {
       return json({}, 400)
     }

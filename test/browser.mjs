@@ -453,7 +453,12 @@ try {
   const pausedDeadline = await other.evaluate(
     () => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires
   )
+  await other.click('.privacyLink')
+  await other.waitForSelector('#privacy[open]')
   await other.click('#langSwitch')
+  assert.equal(await other.textContent('#privacy h3'), 'In your room')
+  assert.equal(await other.textContent('#privacy h3:last-of-type'), 'Feedback you send')
+  assert.match(await other.textContent('#privacy'), /Apple Music results for 6 hours/)
   assert.equal(other.url(), new URL('/en', url).href)
   assert.equal(await other.getAttribute('html', 'lang'), 'en')
   await other.getByRole('button', { name: 'Return to room' }).waitFor()
@@ -469,6 +474,9 @@ try {
   await other.click('#langSwitch')
   assert.equal(other.url(), new URL('/', url).href)
   await other.getByRole('button', { name: '回到房间' }).waitFor()
+  assert.equal(await other.textContent('#privacy h3'), '房间里的信息')
+  assert.equal(await other.textContent('#privacy h3:last-of-type'), '主动提交的反馈')
+  assert.match(await other.textContent('#privacy'), /不关联用户或房间/)
   await other.click('#createRoom')
   await other.waitForSelector('#hint:visible')
   assert.equal(other.url(), new URL('/screen', url).href)

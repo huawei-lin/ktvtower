@@ -59,3 +59,41 @@ test('room, language links and shared invitations stay on the serving origin', (
     } else assert.equal(config.assets.run_worker_first, undefined)
   }
 })
+
+test('homepage explains room retention and search caches in both languages', () => {
+  const template = readFileSync('frontend/home/index.html', 'utf8')
+  for (const [lang, features, link, sections] of [
+    [
+      'zh',
+      ['免安装', '免注册', '一键开唱'],
+      '房间数据零留存 · 隐私说明',
+      [
+        /加密.*昵称.*歌单.*互动/,
+        /72 小时.*昵称.*当前标签页/,
+        /关键词.*不关联.*24 小时.*6 小时/,
+        /Cloudflare.*IP.*LRCLIB/,
+        /选填.*开发者邮箱.*邀请链接/,
+      ],
+    ],
+    [
+      'en',
+      ['No install', 'No sign-up', 'One-click karaoke'],
+      'Zero Room Data Retention · Privacy',
+      [
+        /encrypted.*nicknames.*queues.*reactions/,
+        /72 hours.*nickname.*current tab/,
+        /keyword.*without linking.*24 hours.*6 hours/,
+        /Cloudflare.*IP.*LRCLIB/,
+        /choose.*nickname.*invite link/,
+      ],
+    ],
+  ]) {
+    const html = renderHome(template, lang)
+    assert.deepEqual(homeCopy[lang].eyebrow, features)
+    assert.ok(html.includes(link))
+    const privacy = html.split('<details id="privacy">')[1].split('</details>')[0]
+    const parts = [...privacy.matchAll(/<h3>([^<]+)<\/h3>\s*<p>([^<]+)<\/p>/g)]
+    assert.equal(parts.length, sections.length)
+    parts.forEach(([, , text], i) => assert.match(text, sections[i]))
+  }
+})

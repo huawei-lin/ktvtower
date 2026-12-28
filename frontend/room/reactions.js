@@ -28,8 +28,20 @@ export function reactionButtons(root, submit) {
 // Only the host renders effects. Never give a guest control of a URL or markup.
 let active,
   until = 0
+// A fullscreen cross-origin player is above every normal z-index. A manual
+// popover can paint over it without moving focus or changing the iframe.
+function syncFullscreen() {
+  const layer = active?.layer
+  if (!layer?.showPopover) return
+  if (document.fullscreenElement?.matches('#videoFrame iframe')) {
+    layer.popover = 'manual'
+    if (!layer.matches(':popover-open')) layer.showPopover()
+  } else layer.removeAttribute('popover')
+}
+
 export function clearReaction() {
   if (!active) return
+  document.removeEventListener('fullscreenchange', syncFullscreen)
   clearTimeout(active.timer)
   active.sound.pause()
   active.layer.remove()
@@ -53,7 +65,10 @@ export function react(kind, name, volume) {
   sound.volume = volume * ({ clap: 0.62, six: 0.21, heart: 0.25 }[kind] ?? 0.38)
   sound.play().catch(() => {}) // Autoplay restrictions must not interrupt the song.
   active = { layer, sound, timer: setTimeout(clearReaction, cooldown) }
+  document.addEventListener('fullscreenchange', syncFullscreen)
+  syncFullscreen()
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const height = layer.clientHeight
     const burst = kind === 'party' || kind === 'cheer'
     const petals = kind === 'flower'
     const shapes = {
@@ -70,9 +85,9 @@ export function react(kind, name, volume) {
       particle.style.left = 50 + side * (burst ? 45 : 30 + 16 * Math.random()) + '%'
       particle.style.top = petals ? '-8%' : '100%'
       layer.append(particle)
-      const y = (petals ? 1 : -1) * (60 + Math.random() * 40)
+      const y = (petals ? 1 : -1) * height * (0.6 + Math.random() * 0.36)
       const frame = (x, y, turn, scale) =>
-        'translate(' + x + 'vw,' + y + 'vh) rotate(' + turn + 'deg) scale(' + scale + ')'
+        'translate(' + x + 'vw,' + y + 'px) rotate(' + turn + 'deg) scale(' + scale + ')'
       particle.animate(
         [
           { transform: frame(0, 0, 0, 0.5), opacity: 0 },
@@ -86,7 +101,7 @@ export function react(kind, name, volume) {
             opacity: 1,
             offset: 0.7,
           },
-          { transform: frame(drift, burst ? y + 18 : y, side * 45, 0.7), opacity: 0 },
+          { transform: frame(drift, burst ? y + height * 0.18 : y, side * 45, 0.7), opacity: 0 },
         ],
         { duration: 1100 + Math.random() * 400, delay: Math.random() * 450, fill: 'both' }
       )

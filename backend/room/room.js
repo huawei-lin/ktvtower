@@ -1,3 +1,4 @@
+import { queueLimit, onlineQueueLimit } from '../../shared/limits.js'
 import { displayName, nameKey } from '../../shared/name.js'
 import { media, providers, validArtwork } from '../../shared/media.js'
 
@@ -65,8 +66,9 @@ export class Room {
       const known = !!existing
       if (!known && !extra) return '未找到歌曲'
       if (this.current?.id === id || this.queue.some((t) => t.id === id)) return '歌曲已在歌单中'
-      if (extra && this.queue.filter((t) => media(t.id)).length >= 24)
-        return '在线歌曲已排满 24 首，请稍后再点'
+      if (this.queue.length >= queueLimit) return '待播已满 ' + queueLimit + ' 首，请稍后再点。'
+      if (extra && this.queue.filter((t) => media(t.id)).length >= onlineQueueLimit)
+        return '在线歌曲已排满 ' + onlineQueueLimit + ' 首，请稍后再点'
       if (!known) this.tracks.push(extra)
       else if (extra?.artwork && !existing.artwork) existing.artwork = extra.artwork
       const entry = { id, peer, name: guest?.name || '房主', seq: ++this.serial }
@@ -100,7 +102,7 @@ export class Room {
   restore(saved) {
     if (!saved || !Array.isArray(saved.queue) || !Array.isArray(saved.history)) return
     if (Array.isArray(saved.media)) {
-      for (const item of saved.media.slice(0, 55)) {
+      for (const item of saved.media.slice(0, 1 + onlineQueueLimit + 30)) {
         const track = media(item?.id, item?.title)
         if (
           track &&
@@ -122,8 +124,10 @@ export class Room {
       .slice(0, 30)
       .filter((item) => valid.has(item?.id))
       .map(restoreEntry)
-    for (const item of [saved.current, ...saved.queue.slice(0, 27)]) {
+    let online = 0
+    for (const item of [saved.current, ...saved.queue.slice(0, queueLimit)]) {
       if (!valid.delete(item?.id)) continue
+      if (this.current && media(item.id) && ++online > onlineQueueLimit) continue
       const entry = restoreEntry(item)
       if (!this.current) this.current = entry
       else this.queue.push(entry)

@@ -1,3 +1,5 @@
+import { phoneLimit } from '../shared/limits.js'
+
 // A room's public route is a 128-bit random value, unrelated to its display number.
 export function route(request) {
   const url = new URL(request.url)
@@ -20,7 +22,16 @@ export function admit(ctx, role) {
   const socket = (tag) => findOpen(ctx, tag)
   if (role !== 'host' && !socket('host')) return 404
   if (role.startsWith('up-') && socket(role.slice(3))?.deserializeAttachment() !== true) return 404
-  if (socket(role) || ctx.getWebSockets().filter(open).length >= 49) return 409
+  // Allow a few one-shot handshakes to receive an invitation check or
+  // encrypted full-room response even when all 24 data paths are in use.
+  const sockets = ctx.getWebSockets().filter(open)
+  if (socket(role)) return 409
+  if (role.startsWith('up-')) {
+    if (sockets.filter((s) => ctx.getTags(s)[0].startsWith('up-')).length >= phoneLimit) return 409
+  } else if (role !== 'host') {
+    const guests = sockets.filter((s) => /^[a-f0-9]{24}$/.test(ctx.getTags(s)[0]))
+    if (guests.length >= phoneLimit + 8) return 409
+  }
   return 0
 }
 
@@ -43,7 +54,7 @@ export function forward(ctx, socket, message) {
     target.send(message)
     return
   }
-  if (message.length > 10000) return close(socket, 1009)
+  if (message.length > 4096) return close(socket, 1009)
   if (role === 'host') {
     if (message === 'ping') return socket.send('pong')
     const relay = message.startsWith('+')

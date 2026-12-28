@@ -9,6 +9,7 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import jsQR from 'jsqr'
+import { PNG } from 'pngjs'
 const errors = []
 const srv = server().listen(0, '127.0.0.1')
 await once(srv, 'listening')
@@ -46,7 +47,6 @@ async function decode(p, selector = '#roomLink') {
   const { data, w } = await p
     .locator(selector)
     .evaluate((c) => ({ data: c.toDataURL().split(',')[1], w: c.width }))
-  const { PNG } = await import('pngjs')
   const f = PNG.sync.read(Buffer.from(data, 'base64'))
   const qr = jsQR(f.data, w, w)
   assert(qr, 'unreadable QR')
@@ -885,11 +885,68 @@ try {
   )
   await phone.getByText('已点 4').waitFor()
   const originalFrame = await host.locator('#videoFrame iframe').elementHandle()
+  async function checkOverlay(frame, kind, fullscreenPlayer) {
+    await phone.click('#reactions button[data-action=' + kind + ']')
+    await host.waitForSelector('#audience[data-kind=' + kind + '] span')
+    const badge = host.locator('#audience strong')
+    await host.waitForFunction(
+      () => getComputedStyle(document.querySelector('#audience strong')).opacity === '1'
+    )
+    assert.ok(
+      await host.evaluate((fullscreenPlayer) => {
+        const layer = document.querySelector('#audience')
+        const video = document.querySelector('#videoFrame iframe')
+        const rect = layer.getBoundingClientRect()
+        const player = video.getBoundingClientRect()
+        return (
+          layer.matches(':popover-open') === fullscreenPlayer &&
+          Math.abs(rect.top - player.top) < 1 &&
+          rect.height > player.height * 0.5 &&
+          rect.bottom <= innerHeight * 0.8 + 1 &&
+          layer.getAnimations({ subtree: true }).length > 1
+        )
+      }, fullscreenPlayer)
+    )
+    // A visible DOM node can still be painted behind the fullscreen iframe.
+    // Both simulated players have a blank background at the badge position.
+    const box = await badge.boundingBox()
+    const pixels = PNG.sync.read(await host.screenshot({ clip: box })).data
+    let bright = 0,
+      dark = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 200) bright++
+      if (pixels[i] < 90) dark++
+    }
+    assert.ok(bright > 25 && dark > 25, 'badge painted over the MV')
+    await frame.evaluate(() => {
+      window.clicked = false
+      document.addEventListener(
+        'click',
+        () => {
+          window.clicked = true
+        },
+        { once: true }
+      )
+    })
+    await host.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await frame.waitForFunction(() => window.clicked)
+    assert.ok(await host.isVisible('#audience'))
+  }
+  await openPlayer(phone)
   const inviteBefore = await decode(host, '#pinCode')
   await host.click('#screenMode')
   await host.waitForSelector('#screenMode[title="退出全屏"]')
+  await checkOverlay(playingFrame, 'cheer', false)
   await host.click('#screenMode')
   await host.waitForSelector('#screenMode[title="全屏"]')
+  await host.waitForSelector('#audience', { state: 'detached' })
+  await playingFrame.evaluate(() => document.documentElement.requestFullscreen())
+  await host.waitForSelector('#videoFrame iframe:fullscreen')
+  await checkOverlay(playingFrame, 'party', true)
+  await playingFrame.evaluate(() => document.exitFullscreen())
+  await host.waitForSelector('#audience:not([popover])')
+  await host.waitForSelector('#audience', { state: 'detached' })
+  await closePlayer(phone)
   await stageRelease(host)
   const sizes = [
     [320, 568],
@@ -1021,6 +1078,8 @@ try {
   await openPlayer(phone)
   await phone.locator('#phoneElapsed').filter({ hasText: '00:07' }).waitFor()
   assert.equal(await phone.isVisible('#phoneProgress'), false)
+  await checkOverlay(firstQQ, 'clap', false)
+  await host.waitForSelector('#audience', { state: 'detached' })
   await firstQQ.waitForFunction(() => Number.isInteger(window.durationSeq))
   await firstQQ.evaluate(() => {
     parent.postMessage(

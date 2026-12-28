@@ -1,3 +1,4 @@
+import { windowLimit } from './frequency.js'
 import { editionQuery } from '../../shared/edition.js'
 import { sify } from 'chinese-conv'
 import { media, parseShare, validQuery, validArtwork, providers } from '../../shared/media.js'
@@ -10,6 +11,7 @@ async function json(url, signal, options) {
     signal,
     ...options,
   })
+  if (url === '/api/search' && response.status === 429) return { tracks: [], limited: true }
   if (!response.ok) throw Error('搜索服务暂不可用')
   return response.json()
 }
@@ -111,6 +113,7 @@ export function stopSearches() {
   active.clear()
 }
 export function searchFor(peer, touch) {
+  const canSearch = windowLimit(30, 60000)
   let current,
     last = 0
   function cancel() {
@@ -122,10 +125,10 @@ export function searchFor(peer, touch) {
   }
   async function run({ q, id, mv }, enabled, storefront, lang) {
     cancel()
-    const reply = (tracks, done, partial) =>
-      peer.send({ type: 'results', id, tracks, done, partial })
+    const reply = (tracks, done, partial, limited) =>
+      peer.send({ type: 'results', id, tracks, done, partial, limited })
     if (!Number.isSafeInteger(id) || !validQuery(q)) return
-    if (active.size >= 6) return reply([], true, true)
+    if (active.size >= 6 || !canSearch()) return reply([], true, true, true)
     const job = (current = new AbortController())
     active.add(job)
     try {
@@ -160,12 +163,14 @@ export function searchFor(peer, touch) {
       }
       if (!queries.length) return reply([], true, false)
       let left = queries.length,
+        limited = false,
         partial = false
       await Promise.all(
         queries.map(async (query) => {
           let tracks = []
           try {
             const data = await query
+            limited ||= !!data.limited
             partial ||= !!data.partial
             tracks = data.tracks
               .map(resultTrack)
@@ -183,7 +188,7 @@ export function searchFor(peer, touch) {
           } catch {
             partial = true
           }
-          if (!job.signal.aborted) reply(tracks, --left === 0, partial)
+          if (!job.signal.aborted) reply(tracks, --left === 0, partial, limited)
         })
       )
     } finally {

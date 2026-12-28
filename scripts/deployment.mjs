@@ -41,6 +41,11 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
     send_email: [{ name: 'FEEDBACK_MAIL', allowed_sender_addresses: [sender] }],
     ratelimits: [
       { name: 'FEEDBACK_LIMIT', namespace_id: namespace, simple: { limit: 3, period: 60 } },
+      {
+        name: 'TRAFFIC_LIMIT',
+        namespace_id: String(Number(namespace) + 1_000_000),
+        simple: { limit: 120, period: 60 },
+      },
     ],
   }
   if (test) {

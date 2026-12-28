@@ -1,3 +1,5 @@
+import { windowLimit } from './frequency.js'
+import { phoneLimit } from '../../shared/limits.js'
 import { routes, invitationUrl } from '../routes.js'
 import { bindFeedback } from './feedback.js'
 import { lyricSource, lyricInbox, adjustTiming, lyricSeconds } from './song-sheet.js'
@@ -182,10 +184,13 @@ function register(id, peer) {
   }
   peers.set(id, peer)
   const search = searchFor(peer, () => session.touch())
+  const canAdd = windowLimit(8, 10000)
+  const canEdit = windowLimit(16, 10000)
   function leave() {
     if (peers.get(id) !== peer) return
     search.cancel()
     peers.delete(id)
+    admission.release(peer)
     members.delete(id)
     worker.postMessage({ type: 'leave', peer: id })
     publishMembers()
@@ -215,6 +220,13 @@ function register(id, peer) {
         burst = 0
       }
       if (++burst > 12 || JSON.stringify(cmd).length > 512) return
+      if (cmd.op === 'add' && !canAdd())
+        return peer.send({ type: 'notice', message: '点歌过于频繁，请稍后再试。' })
+      if (
+        ['remove', 'up', 'top', 'next', 'restart', 'pause', 'resume'].includes(cmd.op) &&
+        !canEdit()
+      )
+        return peer.send({ type: 'notice', message: '操作过于频繁，请稍后再试。' })
       if (cmd.op === 'react') {
         if (!member.name || !state.current || cmd.id !== state.current.seq || homePage.isConnected)
           return
@@ -591,7 +603,18 @@ function phone(resumingUpdate) {
     checking = false
     if (ended || channel) return
     $('phoneHome').hidden = false
-    if (result === 'available') {
+    $('retry').textContent = '重新连接'
+    if (result === 'full' || result === 'limited') {
+      const full = result === 'full'
+      $('mobileSong').textContent = full
+        ? '房间已满 · ' + phoneLimit + ' / ' + phoneLimit
+        : '加入过于频繁'
+      $('mobileLine').textContent = full
+        ? '有人离开后可重试。若房主移除了成员，请扫描最新二维码。'
+        : '请稍后重试。'
+      $('retry').textContent = '重新加入'
+      $('retry').hidden = false
+    } else if (result === 'available') {
       if (retrying && joined && !document.hidden) return join()
       $('mobileSong').textContent = joined ? '连接已断开' : '无法连接大屏'
       $('mobileLine').textContent = '房间仍开放，请重新连接。'

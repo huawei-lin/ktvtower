@@ -1,3 +1,4 @@
+import { phoneLimit } from '../../shared/limits.js'
 import { invitationUrl } from '../routes.js'
 import { box, random } from '../../shared/sealed.js'
 import { relay } from './relay.js'
@@ -9,7 +10,7 @@ function socket(room, id) {
   return new WebSocket(url)
 }
 
-export function listen(register, token, status) {
+export function listen(register, token, status, seats = new Set()) {
   const room = token.slice(0, 32)
   const url = invitationUrl(token + '.x')
   const cipher = box(token.slice(32))
@@ -20,7 +21,7 @@ export function listen(register, token, status) {
     finished = false,
     delay = 500
   async function respond(packet, connection) {
-    if (pending.size >= 24 || typeof packet !== 'string') return
+    if (typeof packet !== 'string') return
     const id = packet.slice(0, 24)
     // A generic empty reply closes only this request, without identifying the reason.
     function reject() {
@@ -36,6 +37,7 @@ export function listen(register, token, status) {
       received: (msg) => handle?.message(msg),
       closed() {
         pending.delete(peer)
+        seats.delete(peer)
         handle?.leave()
       },
     }
@@ -47,16 +49,20 @@ export function listen(register, token, status) {
     }
     try {
       const offer = await (await cipher).open('offer/' + id, packet.slice(24))
-      if (finished || connection !== ws || pending.size >= 24) return
-      if (offer === 'check.x') {
-        const sealed = await (await cipher).seal('answer/' + id, 'available')
+      if (finished || connection !== ws) return
+      if (offer !== 'relay' && offer !== 'check.x') return reject()
+      // Only authenticated invites can learn that the room is full. Reserve
+      // synchronously before the next handshake so concurrent joins can't race.
+      const full = seats.size >= phoneLimit
+      if (offer === 'check.x' || full) {
+        const sealed = await (await cipher).seal('answer/' + id, full ? 'full' : 'available')
         if (!finished && connection === ws && ws.readyState === 1) ws.send(id + sealed)
         return
       }
-      if (offer !== 'relay') return reject()
       const key = random(32)
       const up = socket(room, 'up-' + id)
       peer = relay(up, key, true, callbacks)
+      seats.add(peer)
       pending.add(peer)
       up.onopen = () => reply(key).catch(peer.stop)
     } catch {
@@ -187,7 +193,8 @@ export function quickJoin(token, client, failed) {
       try {
         const key = await (await cipher).open('answer/' + id, data)
         if (ended) return
-        if (!/^[a-f0-9]{64}$/.test(key)) return stop()
+        if (key === 'full') return stop('full')
+        if (ws.readyState !== 1 || !/^[a-f0-9]{64}$/.test(key)) return stop()
         peer = relay(ws, key, false, {
           opened() {
             if (ended) return
@@ -204,7 +211,11 @@ export function quickJoin(token, client, failed) {
         stop()
       }
     }
-    ws.onclose = (event) => stop(!received && event.code === 4404 ? 'missing' : undefined)
+    ws.onclose = (event) => {
+      // The one-shot encrypted answer may still be opening when the socket closes.
+      if (received) return
+      stop(event.code === 4429 ? 'limited' : event.code === 4404 ? 'missing' : undefined)
+    }
   } catch {
     stop()
   }
@@ -227,13 +238,14 @@ export async function checkRoom(token) {
       resolve(result)
     }
     ws.onopen = () => ws.send(packet)
-    ws.onclose = (e) => finish(e.code === 4404 ? 'missing' : 'unknown')
+    ws.onclose = (e) =>
+      finish(e.code === 4429 ? 'limited' : e.code === 4404 ? 'missing' : 'unknown')
     ws.onmessage = async (e) => {
       ws.onclose = null
       if (!e.data) return finish('invalid')
       try {
         const reply = await cipher.open('answer/' + id, e.data)
-        finish(reply === 'available' ? 'available' : 'unknown')
+        finish(reply === 'available' || reply === 'full' ? reply : 'unknown')
       } catch {
         finish('unknown')
       }

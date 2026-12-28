@@ -34,6 +34,7 @@ let refreshPreview = () => {}
 export function home(create, options = {}) {
   $('siteHost').textContent = location.host
   $('createRoom').onclick = create
+  if (location.hash === '#privacy') $('privacy').open = true
   document.querySelector('.privacyLink').onclick = () => {
     $('privacy').open = true
   }
