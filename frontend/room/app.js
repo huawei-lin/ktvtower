@@ -1255,10 +1255,10 @@ async function start() {
     }
     if (track.provider === 'am') {
       if (applePlayer) return applePlayer.play()
-      if (!apple.authorized) {
-        $('hint').textContent = '请先在房间设置中登录 Apple Music'
       if (!apple.authorized && hasApple && apple.remembered) await apple.restore()
       if (attempt !== playAttempt) return
+      if (!apple.authorized) {
+        $('hint').textContent = '请先在房间设置中登录 Apple Music'
         $('hint').hidden = false
         return
       }
@@ -1463,8 +1463,6 @@ $('settings').onclick =
           '<label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt"></label>' +
           '<label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm"></label>' +
           '<label hidden class="bar">Apple Music<input type="checkbox" id="sourceAM" value="am"></label>' +
-          '<p id="appleStatus" hidden role="status" class="help"></p>' +
-          '<div id="appleActions" hidden class="actions"><button id="appleLogin" class="secondary">登录 Apple Music</button><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button></div>' +
           '<label hidden id="appleLangRow" class="bar"><span>Apple Music 语言</span><select id="appleLang" aria-label="Apple Music 语言">' +
           '<option value="zh-Hans-CN">简体中文</option>' +
           '<option value="zh-Hant-TW">繁體中文</option>' +
@@ -1472,6 +1470,8 @@ $('settings').onclick =
           '<option value="ja-JP">日本語</option>' +
           '<option value="ko-KR">한국어</option>' +
           '</select></label>' +
+          '<p id="appleStatus" hidden role="status" class="help"></p>' +
+          '<div id="appleActions" hidden class="actions"><button id="appleLogin" class="secondary">登录 Apple Music</button><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button></div>' +
           '<p class="help">仅使用自有或已获授权的音乐。</p></details>' +
           '<label class="bar"><span>允许所有人控歌</span><input type="checkbox" id="shared"></label>' +
           '<p id="permissionHint" class="help"></p>' +
@@ -1495,15 +1495,13 @@ $('settings').onclick =
       updateFullscreen()
       const panel = $('platforms')
       const sourceAM = panel.querySelector('#sourceAM')
-      const appleStatus = $('appleStatus')
-      const appleActions = $('appleActions')
       const appleLangRow = $('appleLangRow')
       const appleLang = $('appleLang')
+      const appleStatus = $('appleStatus')
+      const appleActions = $('appleActions')
       const appleLogin = $('appleLogin')
       const appleLogout = $('appleLogout')
       let appleError = ''
-      function syncAppleUI() {
-        const visible = hasApple || apple.authorized
       appleLang.value = appleLangOptions.includes(session.data.appleLang)
         ? session.data.appleLang
         : 'zh-Hans-CN'
@@ -1514,10 +1512,12 @@ $('settings').onclick =
         stopSearches()
         broadcast({ type: 'sources', enabled })
       }
+      function syncAppleUI() {
+        const visible = hasApple || apple.authorized
         sourceAM.parentElement.hidden = !visible
+        appleLangRow.hidden = !visible
         appleStatus.hidden = !visible
         appleActions.hidden = !visible
-        appleLangRow.hidden = !visible
         if (!visible) return
         const authed = apple.authorized
         sourceAM.disabled = !authed
@@ -1541,9 +1541,9 @@ $('settings').onclick =
         enabled = Array.from(panel.querySelectorAll('input:checked'), (el) => el.value).filter(
           (p) => p !== 'am' || apple.authorized
         )
+        if (apple.authorized) session.data.appleOff = !enabled.includes('am')
         session.data.enabled = enabled.filter((p) => p !== 'am')
         session.touch()
-        if (apple.authorized) session.data.appleOff = !enabled.includes('am')
         broadcast({ type: 'sources', enabled })
       }
       appleLogin.onclick = async () => {
@@ -1552,9 +1552,9 @@ $('settings').onclick =
         appleStatus.textContent = '正在连接 Apple Music…'
         try {
           await apple.connect()
+          delete session.data.appleOff
           if (!enabled.includes('am')) enabled = [...enabled, 'am']
           session.touch()
-          delete session.data.appleOff
           broadcast({ type: 'sources', enabled })
           toast('已登录 Apple Music')
           if (track?.provider === 'am' && !applePlayer) start()
@@ -1568,9 +1568,9 @@ $('settings').onclick =
         appleError = ''
         appleLogout.disabled = true
         await apple.disconnect()
+        delete session.data.appleOff
         enabled = enabled.filter((p) => p !== 'am')
         if (applePlayer) {
-        delete session.data.appleOff
           applePlayer.destroy()
           applePlayer = null
           $('hint').textContent = '已退出 Apple Music，请切歌或重新登录'
@@ -1584,22 +1584,22 @@ $('settings').onclick =
       }
       if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
       syncAppleUI()
-      panel.ontoggle = () => {
-        if (panel.open)
       restoreApple(() => {
         if (appleStatus.isConnected) syncAppleUI()
       })
+      panel.ontoggle = () => {
+        if (panel.open)
           lookup('sources')
             .then((info) => {
               hasJamendo = !!info.jamendo
               hasApple = !!info.apple
               if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
               syncAppleUI()
-            })
-            .catch(() => {})
               restoreApple(() => {
                 if (appleStatus.isConnected) syncAppleUI()
               })
+            })
+            .catch(() => {})
       }
       for (const input of panel.querySelectorAll('input')) {
         input.checked = enabled.includes(input.value) && (input.value !== 'am' || apple.authorized)
