@@ -101,7 +101,7 @@ try {
     await host.click('#close')
     const phone = await page(true)
     await phone.goto(offer)
-    await phone.getByText('已直连', { exact: true }).waitFor({ timeout: 16000 })
+    await phone.getByText('已连接', { exact: true }).waitFor({ timeout: 16000 })
     return phone
   }
   async function singleScan() {
@@ -117,7 +117,7 @@ try {
     await Promise.all(
       group.map(async (p) => {
         await p.goto(shared)
-        await p.getByText('已直连', { exact: true }).waitFor({ timeout: 22000 })
+        await p.getByText('已连接', { exact: true }).waitFor({ timeout: 22000 })
       })
     )
     await host.getByText('2 人在线').waitFor()
@@ -347,6 +347,12 @@ try {
   await otherPhone.getByRole('button', { name: '点歌 测试乙' }).click()
   await otherPhone.getByRole('button', { name: '点歌 测试甲' }).click()
   await other.locator('#upNext').filter({ hasText: '测试甲' }).waitFor()
+  await otherPhone.reload()
+  await otherPhone.locator('#nickname span').filter({ hasText: '小林' }).waitFor({ timeout: 22000 })
+  assert.ok(!(await otherPhone.isVisible('#name')))
+  await otherPhone.click('#pending')
+  await otherPhone.getByRole('button', { name: '撤回' }).waitFor()
+  await otherPhone.click('#pick')
   await other.click('#settings')
   await other.click('#backHome')
   await other.getByRole('button', { name: '回到房间' }).waitFor()

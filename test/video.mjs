@@ -206,7 +206,7 @@ try {
   await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')
   await phone.goto(await decode(host, '#pinCode'))
-  await phone.getByText('已直连', { exact: true }).waitFor({ timeout: 22000 })
+  await phone.getByText('已连接', { exact: true }).waitFor({ timeout: 22000 })
   await phone.waitForSelector('#songs .row')
   await phone.waitForSelector('#name')
   assert.equal(await phone.inputValue('#name'), '')

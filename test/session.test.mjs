@@ -44,3 +44,86 @@ test('72h local host lease, code rotation and expiry', (t) => {
   session.save()
   assert.equal(remembered(), null)
 })
+
+import { phoneMemory, monitorConnection } from '../frontend/room/recovery.js'
+
+test('guest nickname stays within its invitation and tab, follows rotation and expires', (t) => {
+  const storage = new Map()
+  t.mock.timers.enable({ apis: ['Date'], now: 123456 })
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      setItem: (k, v) => storage.set(k, v),
+      getItem: (k) => storage.get(k),
+      removeItem: (k) => storage.delete(k),
+    },
+  })
+  t.after(() => delete globalThis.sessionStorage)
+  const first = 'a'.repeat(96),
+    next = 'b'.repeat(96)
+  const guest = phoneMemory(first)
+  guest.remember('小林', 'receipt')
+  assert.equal(phoneMemory(first).previous.name, '小林')
+  assert.ok(!JSON.stringify([...storage]).includes(first))
+  assert.ok(!phoneMemory(next).previous)
+  guest.rotate(next)
+  assert.ok(!phoneMemory(first).previous)
+  assert.equal(phoneMemory(next).previous.ticket, 'receipt')
+  t.mock.timers.tick(lifetime + 1)
+  assert.ok(!phoneMemory(next).previous)
+  guest.clear()
+  assert.equal(storage.size, 0)
+  delete globalThis.sessionStorage
+  const ephemeral = phoneMemory(first)
+  ephemeral.remember('小林', 'r')
+  assert.equal(ephemeral.previous.name, '小林')
+  assert.ok(!phoneMemory(first).previous)
+})
+
+test('foreground probes leave a healthy link alone and replace a silent one only after timeout', (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: 0 })
+  globalThis.document = new EventTarget()
+  globalThis.window = new EventTarget()
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.window
+    delete navigator.onLine
+  })
+  let calls = 0,
+    drops = 0,
+    checks = 0
+  let current = {
+    send(msg) {
+      assert.equal(msg.op, 'ping')
+      calls++
+      return true
+    },
+    stop() {
+      drops++
+      current = null
+    },
+  }
+  const alive = monitorConnection(
+    () => current,
+    () => {
+      checks++
+    }
+  )
+  t.mock.timers.tick(15000)
+  assert.equal(calls, 1)
+  alive()
+  document.hidden = true
+  document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(60000)
+  assert.equal(drops, 0)
+  document.hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(calls, 2)
+  t.mock.timers.tick(9999)
+  assert.equal(drops, 0)
+  t.mock.timers.tick(1)
+  assert.equal(drops, 1)
+  window.dispatchEvent(new Event('online'))
+  assert.equal(checks, 1)
+})

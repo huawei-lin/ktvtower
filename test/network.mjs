@@ -83,10 +83,36 @@ try {
   })
   await lost.goto(shared)
   await identify(lost, '断线测试')
+  const restored = async () => {
+    await lost.waitForFunction(
+      () =>
+        document.querySelector('#nickname span').textContent === '断线测试' &&
+        document.querySelector('#presence').textContent === '已连接'
+    )
+    assert.equal(await lost.isVisible('#name'), false)
+    assert.ok(!(await lost.evaluate(() => JSON.stringify(localStorage).includes('断线测试'))))
+  }
+  await host.click('#settings')
+  await host.click('#manage')
+  await host.getByRole('button', { name: /设为管理员 断线测试/ }).click()
+  await host.click('#close')
+  await lost.click('#pending')
+  await lost.waitForSelector('#phoneManage')
+  const lease = await host.evaluate(() => localStorage.getItem('ktvtower.host.v1'))
   await lost.evaluate(() => window.lastSocket.close())
   await lost.waitForSelector('#retry:visible')
   await lost.click('#retry')
-  await identify(lost, '重连测试')
+  await restored()
+  assert.equal(await lost.locator('#phoneManage').count(), 0)
+  assert.ok(
+    await host.evaluate(
+      (saved) =>
+        JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires === JSON.parse(saved).expires,
+      lease
+    )
+  )
+  await lost.reload()
+  await restored()
   await lost.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     window.lastSocket.close()
@@ -95,7 +121,28 @@ try {
   assert.equal(await lost.isVisible('#retry'), false)
   await lost.evaluate(() => delete navigator.onLine)
   await lost.click('#checkRoom')
+  await restored()
+  await lost.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    window.lastSocket.close()
+  })
+  await lost.waitForSelector('#checkRoom:visible')
+  await lost.evaluate(() => {
+    delete navigator.onLine
+    window.dispatchEvent(new Event('online'))
+  })
+  await restored()
+  await lost.click('#online')
+  await lost.getByText('已连接到房间，声音从大屏播放').waitFor()
+  assert.equal(await lost.getByText('加密中转', { exact: true }).count(), 0)
+  await lost.evaluate(() => window.lastSocket.close())
   await lost.waitForSelector('#retry:visible')
+  await restored()
+  await lost.click('#pending')
+  assert.equal(await lost.locator('#phoneManage').count(), 0)
+  console.log(
+    'Passed: same-tab nickname after relay drop, reload, offline recovery and network change without role transfer or lease extension'
+  )
   await lost.close()
   await host.waitForFunction(() => !document.querySelector('#presence').textContent)
   assert.equal(await host.textContent('#presence'), '')
@@ -104,11 +151,12 @@ try {
   await Promise.all(
     guests.map(async (p) => {
       await p.goto(shared)
-      await p.getByText('加密中转', { exact: true }).waitFor()
+      await p.getByText('已连接', { exact: true }).waitFor()
       await p.locator('#phoneRoom').filter({ hasText: number }).waitFor()
     })
   )
   await host.getByText('2 人在线').waitFor()
+  assert.ok(addresses.some((url) => url.includes('/up-')))
   console.log('Passed: encrypted fallback for unavailable RTC and stalled direct connection')
   const [a, b] = guests
   await Promise.all(
@@ -189,6 +237,7 @@ try {
   await host.click('#close')
   await a.click('[data-cmd=play]')
   await host.waitForFunction(() => document.querySelector('audio').paused)
+  await b.getByText('已暂停', { exact: true }).waitFor()
   await b.click('[data-cmd=next]')
   await host.waitForFunction(() => document.querySelector('#title').textContent === '测试乙')
   await host.mouse.move(250, 80)
@@ -211,6 +260,7 @@ try {
   await host.getByRole('button', { name: /移除 临时成员/ }).click()
   await host.click('#confirmKick')
   await invalid.getByText('已被房主移出房间').waitFor()
+  assert.ok(await invalid.evaluate(() => !JSON.stringify(sessionStorage).includes('临时成员')))
   assert.ok(
     await invalid.evaluate(
       () => !location.hash && !document.querySelector('#phoneList').textContent
@@ -218,6 +268,7 @@ try {
   )
   assert.notEqual((await invite()) === fresh, true)
   await host.getByText('2 人在线').waitFor()
+  assert.ok(addresses.some((url) => url.includes('/up-')))
   await invalid.goto('about:blank')
   await invalid.goto(fresh)
   await invalid.waitForSelector('#phoneHome:visible')
@@ -234,6 +285,7 @@ try {
   await host.click('#end')
   await host.click('#returnHome')
   await a.getByText('房间已结束').waitFor()
+  assert.ok(await a.evaluate(() => !sessionStorage.getItem('ktvtower.guest.v1')))
 } finally {
   await browser.close()
 }

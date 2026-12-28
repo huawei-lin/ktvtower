@@ -1,3 +1,5 @@
+import { random } from '../../shared/sealed.js'
+import { phoneMemory, monitorConnection } from './recovery.js'
 import { claimHost, hostSession, remembered } from '../session.js'
 import { home } from '../home/home.js'
 import { $, modal, close, icon, toast } from '../ui.js'
@@ -108,6 +110,9 @@ function checkExpiry() {
   return false
 }
 const members = new Map()
+// A reconnect ticket belongs to one connection, never to a nickname.
+// Only the host and that phone see it. Retain at most 64 recent receipts.
+const tickets = new Map()
 let memberNumber = 0
 function publishMembers() {
   const list = Array.from(members.values(), ({ id, admin, name, number }) => ({
@@ -126,6 +131,7 @@ function kick(id, actor = 'host') {
     actor === 'host' ? toast(message) : peers.get(actor)?.send({ type: 'notice', message })
   if (!target || target.admin) return notify('成员已离开或无法移除')
   const peer = peers.get(id)
+  tickets.delete(target.ticket)
   target.leave()
   peer.send({ type: 'kicked' })
   setTimeout(() => peer.stop(), 500)
@@ -157,10 +163,11 @@ function register(id, peer) {
     worker.postMessage({ type: 'leave', peer: id })
     publishMembers()
   }
-  const member = { id, admin: false, number: ++memberNumber, name: '', leave }
+  const member = { id, ticket: random(24), admin: false, number: ++memberNumber, name: '', leave }
   const welcome = () =>
     peer.send({
       type: 'welcome',
+      ticket: member.ticket,
       id,
       admin: member.admin,
       roomNumber,
@@ -181,6 +188,27 @@ function register(id, peer) {
         burst = 0
       }
       if (++burst > 12 || JSON.stringify(cmd).length > 512) return
+      if (cmd.op === 'ping') return peer.send({ type: 'pong' })
+      if (cmd.op === 'restoreName' && !member.name) {
+        const previous = tickets.get(cmd.ticket)
+        if (previous && previous !== id) {
+          tickets.delete(cmd.ticket)
+          const stale = members.get(previous)
+          if (stale) {
+            const socket = peers.get(previous)
+            stale.leave()
+            socket.send({ type: 'replaced' })
+            setTimeout(() => socket.stop(), 500)
+          }
+        }
+        worker.postMessage({
+          type: 'command',
+          peer: id,
+          previous,
+          cmd: { op: 'name', id: 'restore', value: cmd.value },
+        })
+        return
+      }
       if (cmd.op === 'hello') {
         welcome()
         if (member.admin) publishMembers()
@@ -290,6 +318,8 @@ function host(saved) {
       if (!member) return
       if (!msg.error) {
         member.name = msg.name
+        tickets.set(member.ticket, member.id)
+        if (tickets.size > 64) tickets.delete(tickets.keys().next().value)
         publishMembers()
       }
       return peers.get(msg.peer).send(msg)
@@ -348,7 +378,15 @@ async function loadCatalog() {
   publishLibrary()
 }
 function phone() {
+  const memory = phoneMemory(sharedCode)
   let ended = false,
+    replaced = false,
+    ticket,
+    retryTimer,
+    retries = 0,
+    checking = false,
+    joining = false,
+    preferRelay = false,
     kicked = false
   document.body.classList.add('guest', 'offline')
   $('presence').textContent = '未连接'
@@ -362,21 +400,39 @@ function phone() {
     $('retry').hidden = $('checkRoom').hidden = $('phoneHome').hidden = true
   }
   $('phoneHome').onclick = () => {
+    ended = true
+    clearTimeout(retryTimer)
+    memory.clear()
     history.replaceState(null, '', location.pathname)
     location.reload()
   }
   $('checkRoom').onclick = () => check()
-  window.addEventListener('online', () => {
-    if (!$('checkRoom').hidden) check()
-  })
   let joined = false
+  const alive = monitorConnection(
+    () => channel,
+    () => {
+      if (!ended && joined && !joining && !checking) {
+        retries = 0
+        check()
+      }
+    }
+  )
+  function retry(action) {
+    if (!joined || ended || document.hidden || !navigator.onLine || retries >= 5) return
+    retryTimer = setTimeout(action, Math.min(12000, 1200 * 2 ** retries++))
+  }
   async function check(result) {
+    if (ended || channel || checking || joining) return
+    clearTimeout(retryTimer)
+    checking = true
     controls(false)
     $('presence').textContent = '未连接'
     $('mobileSong').textContent = '正在检查房间…'
     $('mobileLine').textContent = ''
     $('nowLabel').textContent = '手机点歌台'
     result ||= await checkRoom(sharedCode).catch(() => 'unknown')
+    checking = false
+    if (ended || channel) return
     $('phoneHome').hidden = false
     if (result === 'available') {
       $('mobileSong').textContent = joined ? '连接已断开' : '大屏连接失败'
@@ -384,10 +440,13 @@ function phone() {
         ? '房间仍在开放，可以重新连接。'
         : '房间仍在开放。请连接大屏所在的 Wi-Fi 后重试。'
       $('retry').hidden = false
+      if (joined && retries < 5) $('mobileLine').textContent = '正在恢复连接，点歌记录已保留。'
+      retry(join)
     } else if (result === 'unknown') {
       $('mobileSong').textContent = '暂时无法确认房间状态'
       $('mobileLine').textContent = '请检查网络连接，稍后再检查房间状态。'
       $('checkRoom').hidden = false
+      retry(check)
     } else {
       $('mobileSong').textContent =
         result === 'invalid'
@@ -396,7 +455,10 @@ function phone() {
             ? '大屏已离线或邀请已失效'
             : '房间不存在或邀请已失效'
       $('mobileLine').textContent = '请确认大屏已开启，并扫描最新二维码。'
-      if (joined) $('checkRoom').hidden = false
+      if (joined && result === 'missing') {
+        $('checkRoom').hidden = false
+        retry(check)
+      } else memory.clear()
     }
   }
   $('online').title = '连接状态'
@@ -419,20 +481,31 @@ function phone() {
   show('library')
   const client = {
     open(peer) {
+      joining = false
       joined = true
+      preferRelay = !!peer.relayed
+      alive()
       controls(true)
       channel = peer
       if (!myId || myId === 'host') channel.send({ op: 'hello' })
       document.body.classList.remove('offline')
-      $('presence').textContent = peer.relayed ? '加密中转' : '已直连'
+      $('presence').textContent = '已连接'
     },
     message(msg) {
       if (ended) return
+      alive()
+      if (msg.type === 'pong') return
       if (msg.type === 'results') return findSongs?.receive?.(msg)
       if (msg.type === 'nameResult') {
         if (!msg.error) {
           nickname = msg.name
+          memory.remember(nickname, ticket)
           $('nickname').querySelector('span').textContent = nickname
+        }
+        if (msg.request === 'restore' && msg.error) {
+          memory.clear()
+          editName()
+          toast(msg.error)
         }
         if (pendingName?.id === msg.request) pendingName.finish(msg.error)
         return
@@ -457,13 +530,17 @@ function phone() {
           : null
         if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
         if (shareUrl && token !== sharedCode) {
+          memory.rotate(token)
           sharedCode = token
           history.replaceState(null, '', shareUrl)
         }
         if (msg.type === 'invitation') return
       }
       if (msg.type === 'members' && admin) return updateMembers(msg.list)
-      if (msg.type === 'ended' || msg.type === 'kicked') {
+      if (msg.type === 'ended' || msg.type === 'kicked' || msg.type === 'replaced') {
+        replaced = msg.type === 'replaced'
+        memory.clear()
+        clearTimeout(retryTimer)
         kicked = msg.type === 'kicked'
         ended = true
         close()
@@ -484,11 +561,17 @@ function phone() {
         const label = /^[1-9]\d{5}$/.test(msg.roomNumber) ? '房间 ' + msg.roomNumber : ''
         $('phoneRoom').textContent = label
         if (label) document.title = 'KTV Tower · ' + label
+        retries = 0
+        ticket = msg.ticket
         myId = msg.id
         admin = msg.admin
         $('nickname').querySelector('span').textContent = '填写昵称'
-        editName()
-        renderList()
+        const saved = memory.previous
+        if (saved && ticket)
+          channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
+        else editName()
+        if (view === 'queue' || view === 'history') show(view)
+        else renderList()
       }
       if (msg.type === 'notice') toast(msg.message)
       if (msg.type === 'state') {
@@ -523,6 +606,7 @@ function phone() {
       }
     },
     leave() {
+      alive()
       close()
       updateMembers([])
       findSongs?.dispose?.()
@@ -549,7 +633,11 @@ function phone() {
         $('phoneHome').hidden = false
         findSongs = null
         $('toast').hidden = true
-        $('mobileSong').textContent = kicked ? '已被房主移出房间' : '房间已结束'
+        $('mobileSong').textContent = replaced
+          ? '已在另一个页面连接'
+          : kicked
+            ? '已被房主移出房间'
+            : '房间已结束'
         $('mobileLine').textContent = kicked
           ? '如需重新加入，请联系房主。'
           : '如需加入其他房间，请扫描新房间的二维码。'
@@ -563,21 +651,29 @@ function phone() {
     },
   }
   function join() {
+    if (ended || channel || joining || checking) return
+    clearTimeout(retryTimer)
     controls(false)
     if (!validInvitation(sharedCode)) return check('invalid')
+    joining = true
     const internet = sharedCode.endsWith('.x')
     $('presence').textContent = '连接中'
     $('mobileSong').textContent = '正在加入房间…'
     $('mobileLine').textContent = internet
-      ? '正在尝试直连大屏，移动网络也可以加入。'
+      ? '正在连接大屏…'
       : '请和电脑连接同一 Wi-Fi，无需输入房间号。'
     quickJoin(
       sharedCode,
       client,
-      (_, reason) => check(reason),
+      (_, reason) => {
+        joining = false
+        preferRelay = false
+        check(reason)
+      },
       () => {
-        $('mobileLine').textContent = '暂时无法直连，正在尝试加密中转…'
-      }
+        $('mobileLine').textContent = '正在重新连接大屏…'
+      },
+      preferRelay
     )
   }
   $('retry').onclick = () => {
@@ -585,12 +681,7 @@ function phone() {
   }
   $('online').onclick = () => {
     if (!channel && !$('retry').hidden) join()
-    else if (channel)
-      toast(
-        channel.relayed
-          ? '点歌消息经 Cloudflare 加密中转，声音从大屏播放'
-          : '已和电脑直连，声音从电脑播放'
-      )
+    else if (channel) toast('已连接到房间，声音从大屏播放')
   }
   join()
 }

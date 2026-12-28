@@ -1,0 +1,77 @@
+import { displayName } from '../../shared/name.js'
+import { lifetime } from '../session.js'
+
+// One entry per tab, scoped to the latest invitation. Neither the guest link
+// nor any administrator permission is stored. Storage can be unavailable.
+export function phoneMemory(token) {
+  const key = 'ktvtower.guest.v1'
+  let scope = token.slice(0, 32),
+    entry
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key))
+    if (saved?.scope === scope && saved.until > Date.now() && displayName(saved.name)) entry = saved
+  } catch {}
+  function save() {
+    try {
+      if (entry) sessionStorage.setItem(key, JSON.stringify(entry))
+      else sessionStorage.removeItem(key)
+    } catch {}
+  }
+  return {
+    get previous() {
+      return entry
+    },
+    remember(name, ticket) {
+      entry = { scope, name: displayName(name), ticket, until: Date.now() + lifetime }
+      save()
+    },
+    rotate(token) {
+      scope = token.slice(0, 32)
+      if (entry) {
+        entry.scope = scope
+        save()
+      }
+    },
+    clear() {
+      entry = null
+      save()
+    },
+  }
+}
+
+// On resume, give a suspended transport time to respond before replacing it.
+// Heartbeats never go to the queue worker and never extend the room lifetime.
+export function monitorConnection(current, recover) {
+  let deadline,
+    lastSeen = 0
+  function alive() {
+    clearTimeout(deadline)
+    deadline = undefined
+    lastSeen = Date.now()
+  }
+  function probe() {
+    const peer = current()
+    if (!peer || document.hidden || !navigator.onLine || deadline) return
+    deadline = setTimeout(() => {
+      deadline = undefined
+      if (peer === current() && !document.hidden) peer.stop()
+    }, 10000)
+    if (!peer.send({ op: 'ping' })) peer.stop()
+  }
+  function wake() {
+    if (document.hidden) return
+    alive()
+    if (current()) probe()
+    else recover()
+  }
+  document.addEventListener('visibilitychange', () => (document.hidden ? alive() : wake()))
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) wake()
+  })
+  window.addEventListener('online', wake)
+  navigator.connection?.addEventListener('change', wake)
+  setInterval(() => {
+    if (Date.now() - lastSeen >= 15000) probe()
+  }, 5000)
+  return alive
+}

@@ -102,7 +102,7 @@ export function listen(register, token, internet, status) {
 
 // Try a peer-to-peer channel first. Retry with an independent encrypted
 // connection only for cross-network invitations. Never fall back after joining.
-export function quickJoin(token, client, failed, progress) {
+export function quickJoin(token, client, failed, progress, preferRelay = false) {
   if (!validInvitation(token)) return failed(false)
   const internet = token.endsWith('.x')
   const room = token.slice(0, 32)
@@ -135,7 +135,9 @@ export function quickJoin(token, client, failed, progress) {
         if (!fallback) ws.close()
         client.open(peer)
       },
-      received: client.message,
+      received: (msg) => {
+        if (!ended) client.message(msg)
+      },
       closed: stop,
     }
     try {
@@ -181,7 +183,7 @@ export function quickJoin(token, client, failed, progress) {
       stop()
     }
   }
-  attempt(false)
+  attempt(internet && preferRelay)
 }
 
 // An encrypted challenge checks the current invitation without joining the

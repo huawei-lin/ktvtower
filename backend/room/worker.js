@@ -4,7 +4,7 @@ const room = new Room()
 let ready = false
 const broadcast = (activity = false) =>
   postMessage({ type: 'state', activity, state: { ...room.snapshot(), ready } })
-onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
+onmessage = ({ data: { type, peer, cmd, admin, tracks, saved, previous } }) => {
   switch (type) {
     case 'join':
       room.connect(peer, admin)
@@ -31,6 +31,15 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
       }
       const error = room.apply(peer, cmd)
       if (cmd.op === 'name') {
+        if (!error && previous && previous !== peer) {
+          // Only a ticket verified by the host can rebind pending entries.
+          for (const entry of [room.current, ...room.queue]) {
+            if (entry?.peer === previous) {
+              entry.peer = peer
+              entry.name = room.guests.get(peer).name
+            }
+          }
+        }
         postMessage({
           type: 'nameResult',
           peer,
@@ -51,7 +60,7 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
             ? '已加入待播 · 第 ' + room.queue.length + ' 首'
             : '已点歌 · 即将播放',
         })
-      return broadcast(cmd.op !== 'finished')
+      return broadcast(cmd.op !== 'finished' && !(cmd.op === 'name' && cmd.id === 'restore'))
     }
     default:
       return
