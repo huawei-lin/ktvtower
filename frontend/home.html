@@ -19,7 +19,7 @@
         <button id="createRoom">创建房间 <i data-lucide="arrow-right"></i></button>
         <button id="joinRoom"><i data-lucide="qr-code"></i> 加入房间</button>
       </div>
-      <div id="homeHint">用电脑创建房间，手机和电脑连同一 Wi-Fi</div>
+      <div id="homeHint">建议用电脑创建房间，手机用 Wi-Fi 或移动网络都可加入</div>
     </div>
     <figure class="preview" aria-label="交互预览">
       <div class="devices">
@@ -66,7 +66,9 @@
         <li>
           <i data-lucide="qr-code"></i>
           <h3>手机扫码加入</h3>
-          <p>连上同一 Wi-Fi，用手机相机扫大屏上的码。大家可以同时扫，无需输入房间号。</p>
+          <p>
+            用手机相机扫大屏上的码，或打开房主发来的邀请链接。大家可以同时加入，房间号仅供核对。
+          </p>
         </li>
         <li>
           <i data-lucide="mic-vocal"></i>
@@ -100,17 +102,16 @@
       <details>
         <summary>扫码后连不上怎么办？</summary>
         <p>
-          请确认手机和电脑连接同一
-          Wi-Fi，允许浏览器访问本地网络，并避开会隔离设备的访客网络。也可以在大屏点「放大扫码 →
-          双向扫码」，按提示完成配对。
+          请房主确认大屏仍然开启，并允许新成员加入。更换二维码后需要使用新链接。若关闭了跨网络加入，请连接大屏所在的
+          Wi-Fi。双向扫码仅支持局域网直连。
         </p>
       </details>
       <details>
         <summary>谁能看到我的点歌记录？</summary>
         <p>
-          本房间的朋友能看到昵称和歌单。手机与大屏通过 WebRTC
-          直连，歌单保存在房主浏览器里。默认扫码由 Cloudflare 转交加密的配对消息，服务商可以看到 IP
-          和连接时间。双向扫码可以跳过转交服务。加载网页和在线歌曲仍需联网。
+          房间成员可以看到昵称和歌单。默认优先使用 WebRTC 直连，直连失败时由 Cloudflare
+          转发加密的点歌指令、歌单和歌词。服务商可见 IP
+          和连接时间，直连双方也可能看到彼此的网络地址。音频只在大屏播放。请只把邀请链接发给信任的朋友。
         </p>
       </details>
     </section>

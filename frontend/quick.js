@@ -1,19 +1,18 @@
 import { link } from '../shared/rtc.js'
 import { box, random } from '../shared/sealed.js'
+import { relay } from './relay.js'
 
-// A single invitation is shared for the life of the room. Each joining
-// browser gets an independent reply path and a fresh peer connection.
+export const validInvitation = (value) => /^[a-f0-9]{96}(?:\.x)?$/.test(value)
 function socket(room, id) {
   const url = new URL('/pair/' + room + '/' + id, location.origin)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   return new WebSocket(url)
 }
 
-export function listen(register, token, status) {
-  const room = token.slice(0, 32),
-    secret = token.slice(32)
-  const url = location.href.split('#')[0] + '#r=' + room + secret
-  const cipher = box(secret)
+export function listen(register, token, internet, status) {
+  const room = token.slice(0, 32)
+  const url = location.href.split('#')[0] + '#r=' + token + (internet ? '.x' : '')
+  const cipher = box(token.slice(32))
   const pending = new Set()
   let ws,
     timer,
@@ -22,33 +21,52 @@ export function listen(register, token, status) {
   async function respond(packet, connection) {
     if (pending.size >= 24 || typeof packet !== 'string') return
     const id = packet.slice(0, 24)
+    // A generic empty reply closes only this request, without identifying the reason.
+    function reject() {
+      if (!finished && connection === ws && connection.readyState === 1) connection.send(id)
+    }
     let handle, peer, deadline
+    const callbacks = {
+      opened() {
+        pending.delete(peer)
+        clearTimeout(deadline)
+        if (finished) return peer.stop()
+        handle = register(random(8), false, peer)
+      },
+      received: (msg) => handle?.message(msg),
+      closed() {
+        pending.delete(peer)
+        clearTimeout(deadline)
+        handle?.leave()
+      },
+    }
+    const reply = async (answer, fallback) => {
+      const sealed = await (await cipher).seal('answer/' + id, answer)
+      if (finished || connection !== ws || connection.readyState !== 1 || !pending.has(peer))
+        return peer.stop()
+      connection.send((fallback ? '+' : '') + id + sealed)
+    }
     try {
-      const c = await cipher
-      const offer = await c.open('offer/' + id, packet.slice(24))
-      if (finished || connection !== ws) return
-      peer = link({
-        opened() {
-          pending.delete(peer)
-          clearTimeout(deadline)
-          if (finished) return peer.stop()
-          handle = register(random(8), false, peer)
-        },
-        received: (msg) => handle?.message(msg),
-        closed() {
-          pending.delete(peer)
-          clearTimeout(deadline)
-          handle?.leave()
-        },
-      })
+      const offer = await (await cipher).open('offer/' + id, packet.slice(24))
+      if (finished || connection !== ws || pending.size >= 24) return
+      if (offer === 'relay') {
+        if (!internet) return reject()
+        const key = random(32)
+        const up = socket(room, 'up-' + id)
+        peer = relay(up, key, true, callbacks)
+        pending.add(peer)
+        up.onopen = () => reply(key, true).catch(peer.stop)
+        return
+      }
+      const remote = offer.startsWith('net:')
+      if (remote && !internet) return reject()
+      peer = link(callbacks, remote)
       pending.add(peer)
-      deadline = setTimeout(peer.stop, 22000)
-      const answer = await peer.join(offer)
-      const sealed = await c.seal('answer/' + id, answer)
-      if (connection.readyState === WebSocket.OPEN) connection.send(id + sealed)
-      else peer.stop()
+      deadline = setTimeout(peer.stop, remote ? 10000 : 22000)
+      await reply(await peer.join(remote ? offer.slice(4) : offer), false)
     } catch {
       peer?.stop()
+      reject()
     }
   }
   function start() {
@@ -76,60 +94,80 @@ export function listen(register, token, status) {
   }
 }
 
-export function quickJoin(token, client, failed) {
-  let peer,
-    ws,
-    timer,
-    connected = false,
-    answered = false,
-    ended = false
-  const stop = () => {
-    if (ended) return
-    ended = true
-    clearTimeout(timer)
-    ws?.close()
-    peer?.stop()
-    if (connected) client.leave()
-    else failed(answered)
-  }
-  try {
-    if (!/^[a-f0-9]{96}$/.test(token)) throw Error('Invalid room')
+// Try a peer-to-peer channel first. Retry with an independent encrypted
+// connection only for cross-network invitations. Never fall back after joining.
+export function quickJoin(token, client, failed, progress) {
+  if (!validInvitation(token)) return failed(false)
+  const internet = token.endsWith('.x')
+  const room = token.slice(0, 32)
+  const cipher = box(token.slice(32, 96))
+  let answered = false
+  function attempt(fallback) {
     const id = random(12)
-    const room = token.slice(0, 32)
-    const cipher = box(token.slice(32))
-    peer = link({
+    let ws,
+      peer,
+      connected = false,
+      ended = false
+    const timer = setTimeout(stop, fallback ? 14000 : internet ? 6000 : 20000)
+    function stop() {
+      if (ended) return
+      ended = true
+      clearTimeout(timer)
+      ws?.close()
+      peer?.stop()
+      if (connected) client.leave()
+      else if (internet && !fallback) {
+        progress()
+        attempt(true)
+      } else failed(answered)
+    }
+    const callbacks = {
       opened() {
+        if (ended) return
         connected = true
         clearTimeout(timer)
-        ws.close()
+        if (!fallback) ws.close()
         client.open(peer)
       },
       received: client.message,
       closed: stop,
-    })
-    timer = setTimeout(stop, 20000)
-    ws = socket(room, id)
-    ws.onopen = async () => {
-      try {
-        const offer = await peer.invite(id.slice(0, 12))
-        ws.send(await (await cipher).seal('offer/' + id, offer))
-      } catch {
-        stop()
+    }
+    try {
+      if (!fallback) peer = link(callbacks, internet)
+      ws = socket(room, id)
+      ws.onopen = async () => {
+        try {
+          const offer = fallback
+            ? 'relay'
+            : (internet ? 'net:' : '') + (await peer.invite(id.slice(0, 12)))
+          const packet = await (await cipher).seal('offer/' + id, offer)
+          if (!ended) ws.send(packet)
+        } catch {
+          stop()
+        }
       }
-    }
-    ws.onmessage = async (e) => {
-      answered = true
-      try {
-        const answer = await (await cipher).open('answer/' + id, e.data)
-        await peer.accept(id.slice(0, 12), answer)
-      } catch {
-        stop()
+      let received = false
+      ws.onmessage = async (e) => {
+        if (ended || received) return
+        received = true
+        try {
+          const answer = await (await cipher).open('answer/' + id, e.data)
+          if (ended) return
+          answered = true
+          if (fallback) {
+            if (!/^[a-f0-9]{64}$/.test(answer)) return stop()
+            peer = relay(ws, answer, false, callbacks)
+          } else await peer.accept(id.slice(0, 12), answer)
+        } catch {
+          stop()
+        }
       }
+      ws.onclose = () => {
+        if (!received || fallback) stop()
+      }
+    } catch {
+      stop()
     }
-    ws.onclose = () => {
-      if (!answered) stop()
-    }
-  } catch {
-    stop()
   }
+  attempt(false)
 }

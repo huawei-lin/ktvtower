@@ -360,6 +360,8 @@ small,
 #volume {
   width: 55%;
 }
+#allowNew,
+#allowInternet,
 #shared,
 #remember {
   accent-color: var(--accent);

@@ -43,7 +43,7 @@ export function pack(id, sdp) {
   )
 }
 
-export function unpack(raw) {
+export function unpack(raw, internet = false) {
   const value = raw
     .trim()
     .split(/#(?:join|reply)=/)
@@ -59,13 +59,15 @@ export function unpack(raw) {
     !/^m=application /m.test(sdp) ||
     /^m=(?!application )/m.test(sdp) ||
     !/^a=candidate:/m.test(sdp) ||
-    /^a=candidate:(?!.* typ host\b)/m.test(sdp)
+    (internet
+      ? /^a=candidate:(?!.* typ (?:host|srflx)\b)/m.test(sdp)
+      : /^a=candidate:(?!.* typ host\b)/m.test(sdp))
   )
     throw Error('需要局域网数据通道')
   return { id, sdp }
 }
 
-async function gather(pc, description) {
+async function gather(pc, description, internet) {
   await pc.setLocalDescription(description)
   if (pc.iceGatheringState !== 'complete')
     await new Promise((resolve) => {
@@ -74,7 +76,7 @@ async function gather(pc, description) {
         pc.removeEventListener('icegatheringstatechange', check)
         resolve()
       }
-      const timer = setTimeout(done, 5000)
+      const timer = setTimeout(done, internet ? 1200 : 5000)
       const check = () => {
         if (pc.iceGatheringState === 'complete') done()
       }
@@ -85,8 +87,10 @@ async function gather(pc, description) {
   return sdp
 }
 
-export function link({ opened, received, closed }) {
-  const pc = new RTCPeerConnection({ iceServers: [] })
+export function link({ opened, received, closed }, internet = false) {
+  const pc = new RTCPeerConnection({
+    iceServers: internet ? [{ urls: 'stun:stun.cloudflare.com:3478' }] : [],
+  })
   let dc,
     ended = false,
     timeout
@@ -131,16 +135,16 @@ export function link({ opened, received, closed }) {
     },
     async invite(id) {
       attach(pc.createDataChannel('ktv'))
-      return pack(id, await gather(pc, await pc.createOffer()))
+      return pack(id, await gather(pc, await pc.createOffer(), internet))
     },
     async join(raw) {
-      const { id, sdp } = unpack(raw)
+      const { id, sdp } = unpack(raw, internet)
       pc.ondatachannel = (e) => attach(e.channel)
       await pc.setRemoteDescription({ type: 'offer', sdp })
-      return pack(id, await gather(pc, await pc.createAnswer()))
+      return pack(id, await gather(pc, await pc.createAnswer(), internet))
     },
     async accept(id, raw) {
-      const answer = unpack(raw)
+      const answer = unpack(raw, internet)
       if (answer.id !== id) throw Error('回执与本次邀请不匹配，请重新扫码')
       await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
     },

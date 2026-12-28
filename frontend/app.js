@@ -4,7 +4,7 @@ import { home } from './home.js'
 import { updates } from './updates.js'
 import { $, modal, close, icon, toast } from './ui.js'
 import { invitations } from './invitation.js'
-import { quickJoin } from './quick.js'
+import { quickJoin, validInvitation } from './quick.js'
 import { landscape } from './landscape.js'
 import { invite, connect } from './pair.js'
 import { catalog } from './catalog.js'
@@ -43,7 +43,7 @@ let roomNumber,
   leaving = false
 let state = { tracks: [], queue: [], history: [], count: 0 }
 let worker,
-  stopInvites,
+  admission,
   channel,
   myId = 'host',
   admin = !guest,
@@ -108,7 +108,7 @@ function host(saved, offline) {
   window.addEventListener(
     'pagehide',
     () => {
-      stopInvites?.()
+      admission?.stop()
       if (!leaving) {
         savePlayback()
         session.save()
@@ -176,7 +176,7 @@ function host(saved, offline) {
     }
   }
   loadCatalog()
-  stopInvites = invitations(register, session)
+  admission = invitations(register, session)
   if (!session.enabled) toast('当前浏览器无法记住房间，关闭页面后本场将结束')
   else if (saved) toast('已回到房间 ' + roomNumber + '，手机可重新扫码加入')
   else toast('此浏览器会记住房间 72 小时，可在房间设置中关闭')
@@ -229,7 +229,7 @@ function phone() {
       $('retry').hidden = true
       channel = peer
       document.body.classList.remove('offline')
-      $('presence').textContent = '已直连'
+      $('presence').textContent = peer.relayed ? '加密中转' : '已直连'
     },
     message(msg) {
       if (ended) return
@@ -298,24 +298,41 @@ function phone() {
     },
   }
   if (!sharedCode) return connect(joinCode, client)
+  const internet = sharedCode.endsWith('.x')
   function join() {
     $('retry').hidden = true
     $('presence').textContent = '连接中'
     $('mobileSong').textContent = '正在加入房间…'
-    $('mobileLine').textContent = '请和电脑连接同一 Wi-Fi，无需输入房间号。'
-    quickJoin(sharedCode, client, (answered) => {
-      $('retry').hidden = false
-      $('presence').textContent = '未连接'
-      $('mobileSong').textContent = answered ? '没能连上电脑' : '暂时进不了房间'
-      $('mobileLine').textContent = answered
-        ? '请确认两台设备使用同一个 Wi-Fi，避开访客网络后重试。'
-        : '请检查网络或重新扫大屏上的码。房主也可以在邀请页选择「双向扫码」。'
-    })
+    $('mobileLine').textContent = internet
+      ? '正在尝试直连大屏，移动网络也可以加入。'
+      : '请和电脑连接同一 Wi-Fi，无需输入房间号。'
+    quickJoin(
+      sharedCode,
+      client,
+      (answered) => {
+        $('retry').hidden = false
+        $('presence').textContent = '未连接'
+        $('mobileSong').textContent = answered ? '没能连上电脑' : '暂时进不了房间'
+        $('mobileLine').textContent = internet
+          ? '请检查网络，并向房主确认仍允许加入，或扫描最新二维码。'
+          : answered
+            ? '请确认两台设备使用同一个 Wi-Fi，避开访客网络后重试。'
+            : '请检查网络或重新扫大屏上的码。房主也可以在邀请页选择「双向扫码」。'
+      },
+      () => {
+        $('mobileLine').textContent = '暂时无法直连，正在尝试加密中转…'
+      }
+    )
   }
   $('retry').onclick = join
   $('online').onclick = () => {
     if (!channel && !$('retry').hidden) join()
-    else if (channel) toast('已和电脑直连，声音从电脑播放')
+    else if (channel)
+      toast(
+        channel.relayed
+          ? '点歌消息经 Cloudflare 加密中转，声音从大屏播放'
+          : '已和电脑直连，声音从电脑播放'
+      )
   }
   join()
 }
@@ -337,7 +354,7 @@ function changeRoom(invitation, restart = false, keep = false) {
   if (keep) savePlayback()
   else session?.remember(false)
   leaving = true
-  stopInvites?.()
+  admission?.stop()
   worker?.terminate()
   audio.pause()
   if (!keep) broadcast({ type: 'ended' })
@@ -364,7 +381,7 @@ function joinDialog() {
   $('go').onclick = () => {
     const raw = $('raw').value.trim().split('#').pop()
     const code = raw.replace(/^join=/, '')
-    const quick = /^r=[a-f0-9]{96}$/.test(raw)
+    const quick = raw.startsWith('r=') && validInvitation(raw.slice(2))
     if (!quick && !/^1\.[a-f0-9]{12}\.[\w-]{10,5000}$/.test(code))
       return toast('请粘贴完整邀请，房间号仅供核对')
     if (
@@ -707,7 +724,10 @@ $('settings').onclick =
           '<div class="actions"><button id="early">提前 0.5 秒</button><button id="reset">重置</button><button id="late">延后 0.5 秒</button></div>' +
           '<label class="bar"><span>允许大家控歌</span><input type="checkbox" id="shared"></label>' +
           '<p id="permissionHint" class="help"></p>' +
-          '<h3>手机直连 · ' +
+          '<label class="bar"><span>允许新成员加入</span><input type="checkbox" id="allowNew"></label>' +
+          '<label class="bar"><span>允许跨网络加入</span><input type="checkbox" id="allowInternet"></label>' +
+          '<p class="help" id="networkHint"></p>' +
+          '<h3>已连接手机 · ' +
           peers.size +
           ' 人在线</h3><p class="help">房主码可以管理队列，请在投屏前用自己的手机配对。</p>' +
           '<div class="actions"><button id="admin">配对房主手机</button><button id="join">加入其他房间</button></div>' +
@@ -715,6 +735,31 @@ $('settings').onclick =
           '<h3>管理房间</h3><p class="help">想让两组人同时唱？在另一台电脑上打开首页，点「创建房间」即可。</p>' +
           '<div class="actions"><button id="end">结束房间</button></div>'
       )
+      const allowNew = $('allowNew'),
+        allowInternet = $('allowInternet')
+      function showNetwork() {
+        const manual = session.data.offline || location.protocol !== 'https:'
+        allowNew.checked = !session.data.locked
+        $('admin').disabled = session.data.locked
+        allowInternet.checked = !manual && !session.data.localOnly
+        allowInternet.disabled = manual || session.data.locked
+        $('networkHint').textContent = session.data.locked
+          ? '已暂停新成员加入。重新允许加入时会生成新邀请。'
+          : manual
+            ? '双向扫码仅支持局域网直连。'
+            : (allowInternet.checked
+                ? '朋友可以使用移动网络。无法直连时会自动加密中转。'
+                : '仅允许局域网直连。') + '更改设置会更换邀请，已连接的朋友不受影响。'
+      }
+      showNetwork()
+      allowNew.onchange = () => {
+        admission.configure(!allowNew.checked, !!session.data.localOnly)
+        showNetwork()
+      }
+      allowInternet.onchange = () => {
+        admission.configure(false, !allowInternet.checked)
+        showNetwork()
+      }
       const remember = $('remember')
       function showMemory() {
         remember.checked = session.enabled
@@ -785,6 +830,9 @@ if (guest) {
   enterStage()
   phone()
 } else {
+  window.addEventListener('hashchange', () => {
+    if (!worker && /^#(?:r|join)=/.test(location.hash)) location.reload()
+  })
   const offline = location.hash === '#offline'
   let opening = false
   function create() {

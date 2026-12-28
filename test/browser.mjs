@@ -14,6 +14,7 @@ async function page(phone = false) {
   const browser = await chromium.launch()
   browsers.push(browser)
   const context = await browser.newContext({
+    ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   })
   const p = await context.newPage()
@@ -24,7 +25,13 @@ async function page(phone = false) {
     errors.push(err)
   })
   p.on('console', (m) => {
-    if (m.type() === 'error') console.log(m.text().slice(0, 210))
+    if (m.type() === 'error')
+      console.log(
+        m
+          .text()
+          .replace(/[a-f0-9]{24,}/g, '[redacted]')
+          .slice(0, 210)
+      )
   })
   return p
 }
@@ -149,16 +156,16 @@ try {
     )
     await host.getByText('2 人在线').waitFor()
     for (const p of group) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
-    assert.equal(await decode(host, '#pinCode'), shared)
+    assert.ok((await decode(host, '#pinCode')) === shared)
     await host.click('#settings')
-    assert.equal(await decode(host, '#pinCode'), shared)
+    assert.ok((await decode(host, '#pinCode')) === shared)
     await host.click('#close')
     await host.click('#invite')
     await host.click('#panel summary')
     await host.click('#rotate')
     await host.waitForSelector('#roomLink:visible')
     assert.equal(await host.textContent('#roomNumber'), room)
-    assert.notEqual(await decode(host, '#roomLink'), shared)
+    assert.ok((await decode(host, '#roomLink')) !== shared)
     await host.click('#close')
     assert.equal(packets.length, 4)
     assert.ok(packets.every((p) => /^[a-z0-9+/=]+$/i.test(p)))

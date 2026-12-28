@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { listen } from './quick.js'
 import { invite } from './pair.js'
-import { $, modal, close, toast } from './ui.js'
+import { $, modal, toast } from './ui.js'
 
 function render(canvas, link) {
   QRCode.toCanvas(canvas, link, { scale: 10, margin: 4, errorCorrectionLevel: 'M' })
@@ -18,13 +18,19 @@ export function invitations(register, session) {
     url = address
     pin.hidden = !url
     if (url) render($('pinCode'), url)
-    $('invite').lastChild.textContent = url ? '放大扫码' : '邀请朋友'
+    $('invite').lastChild.textContent = session.data.locked
+      ? '已暂停加入'
+      : url
+        ? '放大扫码'
+        : '邀请朋友'
     if (!$('roomLink')) return
     $('roomLink').hidden = !url
     $('copyLink').disabled = !url
     if (url) render($('roomLink'), url)
     $('summary').textContent = url
-      ? '连上大屏所在的 Wi-Fi，大家用手机扫同一个码就能点歌，无需输入房间号。'
+      ? session.data.localOnly
+        ? '仅限局域网直连。请连接大屏所在的 Wi-Fi 后扫码。'
+        : '手机扫码或打开邀请链接就能点歌，使用移动网络也可以。请只分享给信任的朋友。'
       : !wanted
         ? '双向扫码不需要在线配对服务。每台手机单独配对一次。'
         : stalled
@@ -34,9 +40,9 @@ export function invitations(register, session) {
   function start() {
     stalled = false
     update(null)
-    if (!wanted) return
+    if (!wanted || session.data.locked) return
     try {
-      stop = listen(register, session.data.token, (address) => {
+      stop = listen(register, session.data.token, !session.data.localOnly, (address) => {
         stalled = !address
         update(address)
       })
@@ -45,13 +51,28 @@ export function invitations(register, session) {
       update(null)
     }
   }
+  function configure(locked, localOnly) {
+    stop?.()
+    session.data.locked = locked
+    session.data.localOnly = localOnly
+    session.rotate(!wanted)
+    start()
+    toast(
+      locked ? '已暂停新成员加入，已连接的朋友可以继续点歌' : '旧邀请已失效，已连接的朋友不受影响'
+    )
+  }
   function open() {
+    if (session.data.locked) {
+      $('settings').click()
+      $('allowNew').focus()
+      return
+    }
     if (!wanted && location.protocol !== 'https:') return invite(register)
     modal(
       '扫码点歌 · 房间 ' + roomNumber,
       '<p id="summary" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
         '<div class="actions"><button class="primary" id="copyLink">复制邀请链接</button><button id="other">双向扫码</button></div>' +
-        '<details><summary>隐私与入场设置</summary><p class="help">Cloudflare 只转交加密的配对消息，能看到 IP 和连接时间。点歌和歌词通过设备直连传递。请只把链接分享给在场的朋友。</p>' +
+        '<details><summary>隐私与入场设置</summary><p class="help">优先直连。跨网直连失败时，Cloudflare 会中转加密的点歌指令、歌单和歌词，不转发音频。服务商可见 IP 和连接时间。可在房间设置里限制跨网加入。</p>' +
         '<div class="actions"><button id="rotate">更换共享码</button><button id="toggle"></button></div></details>'
     )
     update(url)
@@ -84,5 +105,5 @@ export function invitations(register, session) {
   pin.onclick = $('invite').onclick = open
   $('dialogQR').onclick = open
   start()
-  return () => stop?.()
+  return { stop: () => stop?.(), configure }
 }
