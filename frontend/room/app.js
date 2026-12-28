@@ -86,6 +86,8 @@ let enabled = providers.filter((p) => p !== 'am'),
   hasJamendo = false,
   hasApple = false
 const apple = createApple()
+const appleArt = new Map()
+const appleLangOptions = ['zh-Hans-CN', 'zh-Hant-TW', 'en-US', 'ja-JP', 'ko-KR']
 
 const sheets = lyricSource(),
   inbox = lyricInbox()
@@ -112,11 +114,12 @@ let track,
   playback = {},
   scrubbing = false
 const song = (id) => state.tracks.find((t) => t.id === id)
-const send = (op, id, value) => {
+const send = (op, id, value, art) => {
   const cmd = {
     op,
     id: op === 'next' && id == null ? state.current?.seq : id,
     value,
+    ...(art ? { artwork: art } : {}),
     control: state.control,
     order: state.order,
     timingVersion: op === 'align' ? playback.timingVersion : undefined,
@@ -274,7 +277,10 @@ function register(id, peer) {
         const active = enabled.filter(
           (p) => (p !== 'jm' || hasJamendo) && (p !== 'am' || apple.authorized)
         )
-        return search.run(cmd, active, apple.authorized ? apple.storefront : undefined)
+        const lang = appleLangOptions.includes(session?.data.appleLang)
+          ? session.data.appleLang
+          : 'zh-Hans-CN'
+        return search.run(cmd, active, apple.authorized ? apple.storefront : undefined, lang)
       }
       if (cmd.op === 'cancelSearch') return search.cancel()
       worker.postMessage({ type: 'command', peer: id, cmd })
@@ -305,12 +311,28 @@ function savePlayback() {
   if (leaving || !session || !state.ready) return
   session.capture(state, position())
 }
+function restoreApple(onDone) {
+  if (!hasApple || !apple.remembered || apple.authorized) return
+  apple
+    .restore()
+    .then((restored) => {
+      if (!restored || leaving) return
+      if (session?.data.appleOff !== true && !enabled.includes('am')) {
+        enabled = [...enabled, 'am']
+        broadcast({ type: 'sources', enabled })
+      }
+      onDone?.()
+      tick(true)
+    })
+    .catch(() => {})
+}
 function host(saved) {
   session = hostSession(saved)
   lookup('sources')
     .then((info) => {
       hasJamendo = !!info.jamendo
       hasApple = !!info.apple
+      restoreApple()
     })
     .catch(() => {})
   if (Array.isArray(session.data.enabled)) {
@@ -572,7 +594,14 @@ function phone(resumingUpdate) {
         if (inbox.receive(msg)) renderPhoneLyrics()
         return
       }
-      if (msg.type === 'results') return findSongs?.receive?.(msg)
+      if (msg.type === 'results') {
+        for (const row of msg.tracks || [])
+          if (row?.id?.startsWith('am:') && validArtwork(row.artwork)) {
+            appleArt.set(row.id, row.artwork)
+            if (appleArt.size > 200) appleArt.delete(appleArt.keys().next().value)
+          }
+        return findSongs?.receive?.(msg)
+      }
       if (msg.type === 'nameResult') {
         if (!msg.error) {
           nickname = msg.name
@@ -647,6 +676,7 @@ function phone(resumingUpdate) {
           channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
         else editName()
         if (firstEntry) {
+        else if (preferred) send('name', 'restore', preferred)
           firstEntry = false
           if ($('panel').open) $('panel').addEventListener('close', startPhoneAtTop, { once: true })
           else startPhoneAtTop()
@@ -942,7 +972,8 @@ function renderList() {
     cover.className = 'songArt'
     cover.append(art)
     const src =
-      artwork(t.id) || (t.provider === 'am' && validArtwork(t.artwork) ? t.artwork : undefined)
+      artwork(t.id) ||
+      (t.provider === 'am' ? (validArtwork(t.artwork) ? t.artwork : appleArt.get(t.id)) : undefined)
     if (src) {
       cover.classList.add('photo')
       const img = new Image()
@@ -994,7 +1025,16 @@ function renderList() {
       b.onclick = () => {
         if (op === 'add' && !channel) return toast('请先连接大屏')
         const submit = () =>
-          send(op, id, op === 'add' && t.provider ? t.label || t.title : undefined)
+          send(
+            op,
+            id,
+            op === 'add' && t.provider ? t.label || t.title : undefined,
+            op === 'add' && t.provider === 'am'
+              ? validArtwork(t.artwork)
+                ? t.artwork
+                : appleArt.get(t.id)
+              : undefined
+          )
         if (op === 'add' && !nickname) return editName(submit)
         submit()
       }
@@ -1215,6 +1255,8 @@ async function start() {
       if (applePlayer) return applePlayer.play()
       if (!apple.authorized) {
         $('hint').textContent = '请先在房间设置中登录 Apple Music'
+      if (!apple.authorized && hasApple && apple.remembered) await apple.restore()
+      if (attempt !== playAttempt) return
         $('hint').hidden = false
         return
       }
@@ -1421,6 +1463,13 @@ $('settings').onclick =
           '<label hidden class="bar">Apple Music<input type="checkbox" id="sourceAM" value="am"></label>' +
           '<p id="appleStatus" hidden role="status" class="help"></p>' +
           '<div id="appleActions" hidden class="actions"><button id="appleLogin" class="secondary">登录 Apple Music</button><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button></div>' +
+          '<label hidden id="appleLangRow" class="bar"><span>Apple Music 语言</span><select id="appleLang" aria-label="Apple Music 语言">' +
+          '<option value="zh-Hans-CN">简体中文</option>' +
+          '<option value="zh-Hant-TW">繁體中文</option>' +
+          '<option value="en-US">English</option>' +
+          '<option value="ja-JP">日本語</option>' +
+          '<option value="ko-KR">한국어</option>' +
+          '</select></label>' +
           '<p class="help">仅使用自有或已获授权的音乐。</p></details>' +
           '<label class="bar"><span>允许所有人控歌</span><input type="checkbox" id="shared"></label>' +
           '<p id="permissionHint" class="help"></p>' +
@@ -1446,14 +1495,27 @@ $('settings').onclick =
       const sourceAM = panel.querySelector('#sourceAM')
       const appleStatus = $('appleStatus')
       const appleActions = $('appleActions')
+      const appleLangRow = $('appleLangRow')
+      const appleLang = $('appleLang')
       const appleLogin = $('appleLogin')
       const appleLogout = $('appleLogout')
       let appleError = ''
       function syncAppleUI() {
         const visible = hasApple || apple.authorized
+      appleLang.value = appleLangOptions.includes(session.data.appleLang)
+        ? session.data.appleLang
+        : 'zh-Hans-CN'
+      appleLang.onchange = () => {
+        if (!appleLangOptions.includes(appleLang.value)) return
+        session.data.appleLang = appleLang.value
+        session.touch()
+        stopSearches()
+        broadcast({ type: 'sources', enabled })
+      }
         sourceAM.parentElement.hidden = !visible
         appleStatus.hidden = !visible
         appleActions.hidden = !visible
+        appleLangRow.hidden = !visible
         if (!visible) return
         const authed = apple.authorized
         sourceAM.disabled = !authed
@@ -1479,6 +1541,7 @@ $('settings').onclick =
         )
         session.data.enabled = enabled.filter((p) => p !== 'am')
         session.touch()
+        if (apple.authorized) session.data.appleOff = !enabled.includes('am')
         broadcast({ type: 'sources', enabled })
       }
       appleLogin.onclick = async () => {
@@ -1489,6 +1552,7 @@ $('settings').onclick =
           await apple.connect()
           if (!enabled.includes('am')) enabled = [...enabled, 'am']
           session.touch()
+          delete session.data.appleOff
           broadcast({ type: 'sources', enabled })
           toast('已登录 Apple Music')
           if (track?.provider === 'am' && !applePlayer) start()
@@ -1504,6 +1568,7 @@ $('settings').onclick =
         await apple.disconnect()
         enabled = enabled.filter((p) => p !== 'am')
         if (applePlayer) {
+        delete session.data.appleOff
           applePlayer.destroy()
           applePlayer = null
           $('hint').textContent = '已退出 Apple Music，请切歌或重新登录'
@@ -1519,6 +1584,9 @@ $('settings').onclick =
       syncAppleUI()
       panel.ontoggle = () => {
         if (panel.open)
+      restoreApple(() => {
+        if (appleStatus.isConnected) syncAppleUI()
+      })
           lookup('sources')
             .then((info) => {
               hasJamendo = !!info.jamendo
@@ -1527,6 +1595,9 @@ $('settings').onclick =
               syncAppleUI()
             })
             .catch(() => {})
+              restoreApple(() => {
+                if (appleStatus.isConnected) syncAppleUI()
+              })
       }
       for (const input of panel.querySelectorAll('input')) {
         input.checked = enabled.includes(input.value) && (input.value !== 'am' || apple.authorized)

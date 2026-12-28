@@ -54,10 +54,23 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
     .map((t) => ({ ...t, names: keys(t.title), singer: keys(t.artist) }))
   const options = new Map([...room, ...catalog].map((t) => [t.id, t]))
   for (const t of online)
-    if (options.has(t.id) && t.definition)
-      options.set(t.id, { ...options.get(t.id), definition: t.definition })
-    else if (!options.has(t.id))
-      options.set(t.id, { ...t, names: keys(t.title), singer: keys(t.artist) })
+    if (options.has(t.id)) {
+      const prev = options.get(t.id)
+      const merged = {
+        ...prev,
+        ...(t.definition ? { definition: t.definition } : {}),
+        ...(t.artwork ? { artwork: t.artwork } : {}),
+        ...(t.duration && !prev.duration ? { duration: t.duration } : {}),
+      }
+      if (prev.provider === 'am' && t.artist && t.artist !== 'Apple Music') {
+        merged.title = t.title
+        merged.artist = t.artist
+        merged.label = t.label || t.title + ' · ' + t.artist
+        merged.names = keys(t.title)
+        merged.singer = keys(t.artist)
+      }
+      options.set(t.id, merged)
+    } else options.set(t.id, { ...t, names: keys(t.title), singer: keys(t.artist) })
   const { title, preference } = editionQuery(query)
   const words = title.trim().split(/\s+/).map(compact).filter(Boolean)
   if (query.trim() && !words.length) return []

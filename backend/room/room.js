@@ -1,5 +1,5 @@
 import { displayName, nameKey } from '../../shared/name.js'
-import { media, providers } from '../../shared/media.js'
+import { media, providers, validArtwork } from '../../shared/media.js'
 
 // Only the host owns this state. A peer identity is bound to its data channel.
 export class Room {
@@ -60,12 +60,15 @@ export class Room {
       if (guest && !guest.name) return '请先填写昵称'
       const extra = media(id, cmd.value)
       if (extra && !providers.includes(extra.provider)) return '此版本不支持自动接歌'
-      const known = this.tracks.some((t) => t.id === id)
+      if (extra?.provider === 'am' && validArtwork(cmd.artwork)) extra.artwork = cmd.artwork
+      const existing = this.tracks.find((t) => t.id === id)
+      const known = !!existing
       if (!known && !extra) return '未找到歌曲'
       if (this.current?.id === id || this.queue.some((t) => t.id === id)) return '歌曲已在歌单中'
       if (extra && this.queue.filter((t) => media(t.id)).length >= 24)
         return '在线歌曲已排满 24 首，请稍后再点'
       if (!known) this.tracks.push(extra)
+      else if (extra?.artwork && !existing.artwork) existing.artwork = extra.artwork
       const entry = { id, peer, name: guest?.name || '房主', seq: ++this.serial }
       if (this.current) this.queue.push(entry)
       else this.current = entry

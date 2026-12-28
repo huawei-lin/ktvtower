@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { media, validArtwork, frameURL } from '../shared/media.js'
 import { mediaRequest } from '../backend/services/media.js'
 import { resetAppleCache } from '../backend/services/apple.js'
+import { Room } from '../backend/room/room.js'
+import { searchSongs } from '../frontend/room/search.js'
 import { signature } from '../frontend/room/lrclib.js'
 
 async function generateTestKeyPair() {
@@ -50,6 +52,38 @@ test('Apple Music IDs and mzstatic artwork URLs are strictly validated', () => {
     artist: '周杰伦',
   })
   assert.equal(signature(media('am:535824738', '晴天')), undefined)
+
+  const room = new Room()
+  room.connect('a', false)
+  room.apply('a', { op: 'name', value: '小林' })
+  const cover = 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/aa/bb/160x160bb.jpg'
+  assert.equal(
+    room.apply('a', { op: 'add', id: 'am:535824738', value: '晴天 · 周杰伦', artwork: cover }),
+    undefined
+  )
+  assert.equal(
+    room.apply('a', {
+      op: 'add',
+      id: 'am:535824739',
+      value: '七里香 · 周杰伦',
+      artwork: 'https://evil.example.org/a.jpg',
+    }),
+    undefined
+  )
+  const snap = room.snapshot()
+  assert.equal(snap.tracks.find((t) => t.id === 'am:535824738').artwork, cover)
+  assert.equal(snap.tracks.find((t) => t.id === 'am:535824739').artwork, undefined)
+  const merged = searchSongs(snap.tracks, '晴天', 'all', [
+    {
+      ...media('am:535824738', '晴天'),
+      artist: '周杰伦',
+      label: '晴天 · 周杰伦',
+      artwork: cover,
+    },
+  ]).find((t) => t.id === 'am:535824738')
+  assert.equal(merged.artwork, cover)
+  assert.equal(merged.title, '晴天')
+  assert.equal(merged.artist, '周杰伦')
 })
 
 test('Apple developer token signs valid ES256 JWT bound to public origin and caches search results', async (t) => {
@@ -98,11 +132,13 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
   assert.equal(localPayload.origin, undefined)
 
   let calls = 0
+  const langs = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls++
     const u = new URL(url)
     assert.equal(u.hostname, 'api.music.apple.com')
     assert.equal(u.pathname, '/v1/catalog/cn/search')
+    langs.push(u.searchParams.get('l'))
     assert.ok(options.headers.Authorization.startsWith('Bearer '))
     assert.equal(options.redirect, 'manual')
     if (u.searchParams.get('term').startsWith('RateLimited'))
@@ -136,18 +172,19 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
     })
   })
 
-  const search = (q, storefront = 'cn') =>
+  const search = (q, storefront = 'cn', lang) =>
     mediaRequest(
       new Request('https://ktvtower.huaweilin.dev/api/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q, enabled: ['am'], storefront }),
+        body: JSON.stringify({ q, enabled: ['am'], storefront, ...(lang ? { lang } : {}) }),
       }),
       env
     )
 
   const first = await search('晴天')
   assert.equal(first.status, 200)
+  assert.ok(langs.every((l) => l === 'zh-Hans-CN'))
   const body = await first.json()
   assert.equal(body.tracks.length, 2)
   assert.equal(body.tracks[0].id, 'am:535824738')
@@ -161,6 +198,9 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
   const callsAfterFirst = calls
   assert.equal((await search('  晴天 ')).status, 200)
   assert.equal(calls, callsAfterFirst)
+  assert.equal((await search('晴天', 'cn', 'en-US')).status, 200)
+  assert.ok(calls > callsAfterFirst)
+  assert.equal(langs.at(-1), 'en-US')
 
   assert.equal((await search('RateLimited')).status, 502)
   const callsAfter429 = calls

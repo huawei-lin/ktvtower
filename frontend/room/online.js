@@ -120,7 +120,7 @@ export function searchFor(peer, touch) {
       current = null
     }
   }
-  async function run({ q, id, mv }, enabled, storefront) {
+  async function run({ q, id, mv }, enabled, storefront, lang) {
     cancel()
     const reply = (tracks, done, partial) =>
       peer.send({ type: 'results', id, tracks, done, partial })
@@ -150,6 +150,7 @@ export function searchFor(peer, touch) {
               mv: !!mv,
               enabled,
               ...(storefront ? { storefront } : {}),
+              ...(lang ? { lang } : {}),
             }),
           })
         )

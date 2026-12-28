@@ -1,6 +1,12 @@
 import { editionQuery } from '../../shared/edition.js'
 import { qqVideos, karaoke } from './discovery.js'
-import { appleDeveloperToken, appleTracks, hasApple, validStorefront } from './apple.js'
+import {
+  appleDeveloperToken,
+  appleTracks,
+  hasApple,
+  validAppleLang,
+  validStorefront,
+} from './apple.js'
 import { media, parseShare, validQuery } from '../../shared/media.js'
 
 const YOUTUBE_CACHE_TTL = 24 * 60 * 60 * 1000
@@ -118,7 +124,8 @@ export async function mediaRequest(request, env) {
     if (enabled.includes('yt')) queries.push(karaoke(title, options))
     if (enabled.includes('am') && hasApple(env) && !body.mv) {
       const storefront = validStorefront(body.storefront) ? body.storefront : undefined
-      for (const term of terms) queries.push(appleTracks(term, storefront, env, options))
+      const lang = validAppleLang(body.lang) ? body.lang : undefined
+      for (const term of terms) queries.push(appleTracks(term, storefront, lang, env, options))
     }
     for (const [name, key] of [
       ['youtube', env.YOUTUBE_API_KEY],

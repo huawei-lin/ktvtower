@@ -368,6 +368,15 @@ small,
   width: 22px;
   height: 22px;
 }
+#appleLang {
+  background: #17142d;
+  color: var(--ink);
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+}
 .quiet header {
   opacity: 0;
   pointer-events: none;

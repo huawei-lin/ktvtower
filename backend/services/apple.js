@@ -23,8 +23,14 @@ export function hasApple(env) {
   )
 }
 
+const APPLE_LANGS = new Set(['zh-Hans-CN', 'zh-Hant-TW', 'en-US', 'ja-JP', 'ko-KR'])
+
 export function validStorefront(value) {
   return typeof value === 'string' && /^[a-z]{2}$/.test(value)
+}
+
+export function validAppleLang(value) {
+  return typeof value === 'string' && APPLE_LANGS.has(value)
 }
 
 function base64url(bytes) {
@@ -108,10 +114,12 @@ function normalizeQuery(q) {
   return q.trim().normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
 }
 
-function cacheRequest(storefront, key) {
+function cacheRequest(storefront, lang, key) {
   return new Request(
     'https://cache.ktvtower.internal/api/apple/search?s=' +
       encodeURIComponent(storefront) +
+      '&l=' +
+      encodeURIComponent(lang) +
       '&q=' +
       encodeURIComponent(key)
   )
@@ -137,14 +145,14 @@ function writeMemoryCache(cacheKey, tracks, ttl) {
   }
 }
 
-async function readSearchCache(storefront, key) {
-  const cacheKey = storefront + ':' + key
+async function readSearchCache(storefront, lang, key) {
+  const cacheKey = storefront + ':' + lang + ':' + key
   const mem = readMemoryCache(cacheKey)
   if (mem) return mem
   try {
     const store = globalThis.caches?.default
     if (!store) return null
-    const hit = await store.match(cacheRequest(storefront, key))
+    const hit = await store.match(cacheRequest(storefront, lang, key))
     if (!hit?.ok) return null
     const data = await hit.json()
     if (!Array.isArray(data?.tracks)) return null
@@ -159,15 +167,15 @@ async function readSearchCache(storefront, key) {
   }
 }
 
-async function writeSearchCache(storefront, key, tracks) {
-  const cacheKey = storefront + ':' + key
+async function writeSearchCache(storefront, lang, key, tracks) {
+  const cacheKey = storefront + ':' + lang + ':' + key
   const ttl = tracks.length ? SEARCH_CACHE_TTL : SEARCH_EMPTY_TTL
   writeMemoryCache(cacheKey, tracks, ttl)
   try {
     const store = globalThis.caches?.default
     if (!store) return
     await store.put(
-      cacheRequest(storefront, key),
+      cacheRequest(storefront, lang, key),
       Response.json(
         { tracks },
         { headers: { 'Cache-Control': 'public, max-age=' + Math.floor(ttl / 1000) } }
@@ -184,18 +192,19 @@ function formatArtwork(raw) {
   return validArtwork(candidate) ? candidate : undefined
 }
 
-export async function appleTracks(query, storefront, env, options) {
+export async function appleTracks(query, storefront, lang, env, options) {
   const region = validStorefront(storefront)
     ? storefront
     : /\p{Script=Han}/u.test(query)
       ? 'cn'
       : 'us'
+  const locale = validAppleLang(lang) ? lang : 'zh-Hans-CN'
   const key = normalizeQuery(query)
-  const cached = await readSearchCache(region, key)
+  const cached = await readSearchCache(region, locale, key)
   if (cached) return cached
   if (Date.now() < searchCooldownUntil) throw Error('Apple Music search throttled')
   const { token } = await appleDeveloperToken(env)
-  const params = new URLSearchParams({ term: query, types: 'songs', limit: '10' })
+  const params = new URLSearchParams({ term: query, types: 'songs', limit: '10', l: locale })
   const response = await fetch(
     'https://api.music.apple.com/v1/catalog/' + region + '/search?' + params,
     {
@@ -224,6 +233,6 @@ export async function appleTracks(query, storefront, env, options) {
       item.duration = Math.round(attrs.durationInMillis / 1000)
     tracks.push(item)
   }
-  await writeSearchCache(region, key, tracks)
+  await writeSearchCache(region, locale, key, tracks)
   return tracks
 }

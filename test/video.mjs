@@ -82,6 +82,7 @@ try {
     parent.postMessage({type:'ready',playerSpecifyId:params.get('playerSpecifyId')},params.get('origin'))
   </script>`
   const queries = [],
+    appleLangs = [],
     lyricQueries = []
   let simulateMissing = false
   let applePreviewOnly = true
@@ -90,7 +91,7 @@ try {
     const listeners = new Map();
     const emit = (type, detail) => { for (const fn of [...(listeners.get(type) || [])]) fn(detail); };
     const instance = {
-      isAuthorized: false,
+      isAuthorized: localStorage.getItem('mock.apple.auth') === '1',
       previewOnly: false,
       storefrontId: 'cn',
       playbackState: 0,
@@ -104,6 +105,7 @@ try {
         this.lastReferrerPolicy = document.querySelector('meta[name="referrer"]')?.content;
         this.isAuthorized = true;
         this.previewOnly = window.__applePreviewOnly === true;
+        if (!this.previewOnly) localStorage.setItem('mock.apple.auth', '1');
         return 'mock-user-token';
       },
       async hasMusicSubscription() {
@@ -112,6 +114,7 @@ try {
       async unauthorize() {
         this.isAuthorized = false;
         this.previewOnly = false;
+        localStorage.removeItem('mock.apple.auth');
       },
       async setQueue(opts) {
         this.commands.push({ op: 'setQueue', song: opts.song });
@@ -211,7 +214,8 @@ try {
       if (target.port === '23330') errors.push('Unexpected local desktop connection')
       if (target.origin === origin) {
         if (target.pathname === '/api/search') {
-          const { q, enabled } = request.postDataJSON()
+          const { q, enabled, lang } = request.postDataJSON()
+          if (lang) appleLangs.push(lang)
           if (
             p !== host ||
             request.method() !== 'POST' ||
@@ -635,7 +639,7 @@ try {
     }, index)
   }
   await scrollToLine(1)
-  await phone.screenshot({path: 'test-results/phone-calibration.png'})
+  await phone.screenshot({ path: 'test-results/phone-calibration.png' })
   await align.click()
   await live.filter({ hasText: '测试标记 B' }).waitFor()
   await phone.click('#delayLine')
@@ -656,7 +660,7 @@ try {
   await host.mouse.move(200, 80)
   await host.click('#settings')
   await host.uncheck('#shared')
-  await phone.waitForSelector('#timingTools', {state:'hidden'})
+  await phone.waitForSelector('#timingTools', { state: 'hidden' })
   assert.ok(await align.isHidden())
   await host.check('#shared')
   await host.click('#close')
@@ -1010,6 +1014,9 @@ try {
     'no-referrer'
   )
   assert.equal(await host.isChecked('#sourceAM'), true)
+  assert.equal(await host.inputValue('#appleLang'), 'zh-Hans-CN')
+  await host.selectOption('#appleLang', 'zh-Hant-TW')
+  assert.equal(await host.inputValue('#appleLang'), 'zh-Hant-TW')
   await host.uncheck('#sourceAM')
   await host.check('#sourceAM')
   await host.click('#close')
@@ -1019,9 +1026,14 @@ try {
   await phone.waitForFunction(
     () => document.querySelector('#songs img[src*="mzstatic.com"]')?.naturalWidth > 0
   )
+  assert.equal(appleLangs.at(-1), 'zh-Hant-TW')
   await phone.getByRole('button', { name: /点歌 苹果测试 .*Apple Music/ }).click()
   await host.locator('#line').filter({ hasText: '苹果歌词 A' }).waitFor()
   await host.locator('#after').filter({ hasText: '苹果歌词 B' }).waitFor()
+  // Cover must stay visible in search results after queuing and in history/queue views.
+  await phone.waitForFunction(
+    () => document.querySelector('#songs img[src*="mzstatic.com"]')?.naturalWidth > 0
+  )
   await phone.click('#lyricsTab')
   await phone.locator('#phoneLyrics strong').filter({ hasText: '苹果歌词 A' }).waitFor()
   await phone.click('#advanceLine')
@@ -1034,9 +1046,31 @@ try {
   await phone.click('[data-cmd=restart]')
   await host.evaluate(() => window.MusicKit.getInstance().__emitEnded())
   await host.waitForSelector('#first:visible')
+  await phone.click('#pending')
+  await phone.click('#sung')
+  await phone.waitForFunction(
+    () => document.querySelector('#songs img[src*="mzstatic.com"]')?.naturalWidth > 0
+  )
+  assert.equal(
+    await host.evaluate(() => localStorage.getItem('ktvtower.host.v1').includes('mzstatic.com')),
+    false
+  )
+  // Reload host and confirm Apple Music stays logged in without re-authenticating.
+  await host.reload()
+  await host.waitForSelector('#roomNumber:visible')
   await host.click('#settings')
   await host.click('#platforms summary')
+  await host.waitForSelector('#appleLogout:visible')
+  assert.equal(await host.isChecked('#sourceAM'), true)
+  assert.equal(await host.inputValue('#appleLang'), 'zh-Hant-TW')
   await host.click('#appleLogout')
+  await host.waitForSelector('#appleLogin:visible')
+  assert.equal(await host.isDisabled('#sourceAM'), true)
+  await host.click('#close')
+  await host.reload()
+  await host.waitForSelector('#roomNumber:visible')
+  await host.click('#settings')
+  await host.click('#platforms summary')
   await host.waitForSelector('#appleLogin:visible')
   assert.equal(await host.isDisabled('#sourceAM'), true)
   await host.click('#close')

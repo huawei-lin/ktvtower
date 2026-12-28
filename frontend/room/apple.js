@@ -1,8 +1,26 @@
 import { lookup } from './picker.js'
 
 const SDK_URL = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'
+const REMEMBER_KEY = 'ktvtower.apple.v1'
 
 let sdkPromise
+
+function isRemembered() {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function setRemembered(value) {
+  try {
+    if (value) localStorage.setItem(REMEMBER_KEY, '1')
+    else localStorage.removeItem(REMEMBER_KEY)
+  } catch {
+    // Storage may be disabled by the browser.
+  }
+}
 
 function loadSdk() {
   if (window.MusicKit) return Promise.resolve(window.MusicKit)
@@ -78,6 +96,7 @@ export function createApple() {
   let tokenExpires = 0
   let storefront = ''
   let busy = false
+  let restoring = null
 
   async function ensureConfigured() {
     const kit = await loadSdk()
@@ -93,9 +112,30 @@ export function createApple() {
     return { kit, music: instance }
   }
 
+  async function verifySubscription(music) {
+    const subscribed =
+      typeof music.hasMusicSubscription === 'function'
+        ? await music.hasMusicSubscription().catch(() => null)
+        : null
+    if (
+      subscribed === false ||
+      music.previewOnly === true ||
+      music.subscriptionStatus === 'inactive'
+    ) {
+      await music.unauthorize?.().catch(() => {})
+      setRemembered(false)
+      return false
+    }
+    storefront = normalizeStorefront(music.storefrontCountryCode || music.storefrontId)
+    return true
+  }
+
   return {
     get authorized() {
       return Boolean(instance?.isAuthorized && !instance?.previewOnly)
+    },
+    get remembered() {
+      return isRemembered()
     },
     get storefront() {
       return (
@@ -104,6 +144,28 @@ export function createApple() {
     },
     get busy() {
       return busy
+    },
+    async restore() {
+      if (this.authorized) return { storefront: this.storefront }
+      if (!isRemembered()) return null
+      if (restoring) return restoring
+      restoring = (async () => {
+        try {
+          const { music } = await ensureConfigured()
+          if (!music.isAuthorized) {
+            setRemembered(false)
+            return null
+          }
+          if (!(await verifySubscription(music))) return null
+          return { storefront }
+        } catch {
+          tokenExpires = 0
+          return null
+        } finally {
+          restoring = null
+        }
+      })()
+      return restoring
     },
     async connect() {
       if (busy) throw Error('正在连接 Apple Music…')
@@ -119,19 +181,9 @@ export function createApple() {
           setReferrerPolicy('no-referrer')
         }
         if (!music.isAuthorized) throw Error('未完成 Apple Music 授权')
-        const subscribed =
-          typeof music.hasMusicSubscription === 'function'
-            ? await music.hasMusicSubscription().catch(() => null)
-            : null
-        if (
-          subscribed === false ||
-          music.previewOnly === true ||
-          music.subscriptionStatus === 'inactive'
-        ) {
-          await music.unauthorize?.().catch(() => {})
+        if (!(await verifySubscription(music)))
           throw Error('需要有效的 Apple Music 订阅才能完整播放，请先开通订阅后再登录。')
-        }
-        storefront = normalizeStorefront(music.storefrontCountryCode || music.storefrontId)
+        setRemembered(true)
         return { storefront }
       } catch (err) {
         tokenExpires = 0
@@ -142,6 +194,7 @@ export function createApple() {
     },
     async disconnect() {
       storefront = ''
+      setRemembered(false)
       if (!instance) return
       try {
         await instance.stop?.()
