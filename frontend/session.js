@@ -63,10 +63,11 @@ export function hostSession(saved, offline) {
       data.offline = offline
       save()
     },
-    capture({ current, queue, history, sharedControls }, position) {
+    capture({ current, queue, history, sharedControls, tracks }, position) {
       // Never restore guest permissions or old data channel identities.
       const entry = ({ id, name }) => ({ id, name })
       data.playlist = {
+        media: tracks.filter((track) => track.provider).map(({ id, title }) => ({ id, title })),
         current: current ? entry(current) : null,
         queue: queue.map(entry),
         history: history.map(entry),

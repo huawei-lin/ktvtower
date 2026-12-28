@@ -1101,3 +1101,123 @@ body:has(#pin:not([hidden])) h1.long {
     padding: 8px;
   }
 }
+
+.sources {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 12px 0 8px;
+  flex-wrap: wrap;
+}
+.sources a,
+.sources button {
+  color: #eee8ff;
+  font-size: 13px;
+  padding: 9px 12px;
+  border-radius: 20px;
+  border: 1px solid #ffffff21;
+  text-decoration: none;
+  background: #ffffff0b;
+}
+.sources a:first-child {
+  color: #ffb5b6;
+  background: #fc415517;
+}
+.sources #bili {
+  color: #99deff;
+  background: #49bbff15;
+}
+.sources button {
+  margin-left: auto;
+  color: var(--accent);
+}
+.sources :is(a, button):hover {
+  background: #fff2;
+}
+#pickHint {
+  color: #c6bedc;
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 10px 0;
+}
+#results a {
+  color: var(--accent);
+}
+.preview {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  border: 1px solid #ffffff1c;
+  background: #b38eff12;
+  border-radius: 18px;
+  padding: 16px;
+}
+.preview small {
+  grid-column: 1/-1;
+  color: #d9cbfa;
+}
+.preview input {
+  min-width: 0;
+}
+.preview button {
+  padding: 9px 14px;
+  font-size: 14px;
+}
+#remote.manual {
+  grid-template-columns: 1fr 1fr;
+}
+.video .lyrics {
+  display: none;
+}
+#cinema {
+  position: absolute;
+  inset: clamp(82px, 12vh, 128px) var(--pad) clamp(106px, 15vh, 170px);
+  pointer-events: auto;
+  display: grid;
+  grid-template-rows: minmax(200px, 1fr) auto;
+  gap: 8px;
+  color: #eee7ff;
+  font-size: 14px;
+}
+#videoFrame {
+  min-width: 200px;
+  min-height: 200px;
+}
+#videoFrame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #040407;
+  display: block;
+}
+#videoNext {
+  margin-left: 16px;
+}
+body.video > #toast {
+  bottom: 3vh;
+}
+body.video #update {
+  top: auto;
+  bottom: 1vh;
+}
+@media (min-width: 741px) and (min-height: 476px) {
+  body:has(#pin:not([hidden])) #cinema {
+    right: calc(var(--pad) + clamp(135px, 11.8vw, 230px) + 24px);
+  }
+}
+@media (max-height: 475px) {
+  .video footer {
+    display: none;
+  }
+  #cinema {
+    top: 64px;
+    bottom: 4px;
+  }
+}
+@media (max-width: 370px) {
+  .sources a,
+  .sources button {
+    padding: 9px 8px;
+    font-size: 12px;
+  }
+}

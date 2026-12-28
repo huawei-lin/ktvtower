@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0e0c21">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2316142c'/%3E%3Cpath d='M7 18v7m7-12v16m7-22v26m7-20v14m6-8v4' stroke='%23d6b9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src 'self' blob:; worker-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://ktvtower.huaweilin.dev wss://ktvtower.huaweilin-cs.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src 'self' blob: https://*.jamendo.com; frame-src https://www.youtube-nocookie.com https://player.bilibili.com; worker-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://ktvtower.huaweilin.dev wss://ktvtower.huaweilin-cs.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="description" content="在电脑浏览器创建 KTV 房间，用手机扫码点歌，投屏到电视跟着同步歌词一起唱。开源、免安装、无需注册。">
 <title>KTV Tower · 手机点歌，大屏开唱</title>
 <style>/*STYLE*/</style>
@@ -27,6 +27,10 @@
 </header>
 <button hidden id="pin" title="放大点歌码"><canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span><small id="pinRoom"></small></button>
 <main id="stage">
+  <section id="cinema" hidden>
+    <div id="videoFrame"></div>
+    <div><span id="videoNote" role="status"></span><button id="videoNext" class="secondary">切歌</button></div>
+  </section>
   <section class="lyrics" id="lyricBox">
     <div id="before"></div><h1 id="line"></h1><div id="after"></div>
   </section>

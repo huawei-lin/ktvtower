@@ -5,6 +5,8 @@ export function server() {
   const music = new Set(readdirSync('dist/music').map((f) => '/music/' + f))
   return http.createServer((req, res) => {
     const path = req.url === '/' ? '/index.html' : req.url
+    if (path === '/api/sources')
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
     if (path !== '/index.html' && path !== '/version.json' && !music.has(path))
       return res.writeHead(404).end()
     const bytes = readFileSync('dist' + path)

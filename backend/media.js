@@ -1,0 +1,80 @@
+import { media, parseShare } from '../shared/media.js'
+
+function json(body, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+  })
+}
+
+// Lookup is deliberately separate from room signaling. No room parameters or cookies
+// are forwarded, and the server only contacts fixed provider endpoints.
+export async function mediaRequest(request, env) {
+  const url = new URL(request.url)
+  if (request.method !== 'GET') return json({}, 405)
+  const route = url.pathname
+  const get = (key) => url.searchParams.get(key) || ''
+  const options = { redirect: 'manual', signal: AbortSignal.timeout(5500) }
+  try {
+    if (route === '/api/sources') return json({ jamendo: !!env.JAMENDO_CLIENT_ID })
+    if (route === '/api/b23' && /^[A-Za-z0-9_-]{3,32}$/.test(get('code'))) {
+      const result = await fetch('https://b23.tv/' + get('code'), options)
+      const target = parseShare(result.headers.get('location') || '')
+      await result.body?.cancel()
+      if (target?.provider === 'bv') return json({ id: target.id })
+      return json({}, 404)
+    }
+    if (route === '/api/title' && media(get('id'))?.provider === 'yt') {
+      const params = new URLSearchParams({
+        format: 'json',
+        url: 'https://www.youtube.com/watch?v=' + get('id').slice(3),
+      })
+      const result = await fetch('https://www.youtube.com/oembed?' + params, options)
+      if (!result.ok) return json({}, 404)
+      return json({ title: media(get('id'), (await result.json()).title).title })
+    }
+    if (route === '/api/jamendo' && env.JAMENDO_CLIENT_ID) {
+      const single = media(get('id'))?.provider === 'jm'
+      const search = get('q').trim()
+      if (!single && (!search || search.length > 80)) return json({}, 400)
+      const params = new URLSearchParams({
+        client_id: env.JAMENDO_CLIENT_ID,
+        format: 'json',
+        audioformat: 'mp32',
+        ...(single ? { id: get('id').slice(3) } : { search, limit: '10' }),
+      })
+      const result = await fetch('https://api.jamendo.com/v3.0/tracks/?' + params, options)
+      if (!result.ok) return json({}, 502)
+      const data = await result.json()
+      if (data.headers?.status !== 'success') return json({}, 502)
+      const tracks = []
+      for (const row of data.results) {
+        const track = media('jm:' + row.id, row.name + ' · ' + row.artist_name)
+        if (!track) continue
+        if (single) {
+          if (track.id !== get('id')) continue
+          if (get('metadata') === '1') {
+            tracks.push(track)
+            continue
+          }
+          const stream = new URL(row.audio)
+          if (
+            stream.protocol !== 'https:' ||
+            !stream.hostname.endsWith('.jamendo.com') ||
+            stream.username ||
+            stream.password ||
+            stream.port ||
+            stream.href.includes(env.JAMENDO_CLIENT_ID)
+          )
+            continue
+          track.stream = stream.href
+        }
+        tracks.push(track)
+      }
+      return json({ tracks })
+    }
+    return json({}, 404)
+  } catch {
+    return json({}, 502)
+  }
+}

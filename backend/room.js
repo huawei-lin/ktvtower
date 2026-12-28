@@ -1,3 +1,5 @@
+import { media } from '../shared/media.js'
+
 // Only the host owns this state. A peer identity is bound to its data channel.
 export class Room {
   guests = new Map()
@@ -48,8 +50,14 @@ export class Room {
     } else if (op === 'name' && guest) {
       guest.name = String(cmd.value).trim().slice(0, 16) || guest.name
     } else if (op === 'add') {
-      if (!this.tracks.some((t) => t.id === id)) return '未找到歌曲'
+      if (!this.tracks.length) return '大屏正在加载曲库，请稍后再点'
+      const extra = media(id, cmd.value)
+      const known = this.tracks.some((t) => t.id === id)
+      if (!known && !extra) return '未找到歌曲'
       if (this.current?.id === id || this.queue.some((t) => t.id === id)) return '这首歌已点过'
+      if (extra && this.queue.filter((t) => media(t.id)).length >= 24)
+        return '在线歌曲已排满 24 首，请稍后再点'
+      if (!known) this.tracks.push(extra)
       const entry = { id, peer, name: guest?.name || '房主', seq: ++this.serial }
       if (this.current) this.queue.push(entry)
       else this.current = entry
@@ -77,6 +85,12 @@ export class Room {
 
   restore(saved) {
     if (!saved || !Array.isArray(saved.queue) || !Array.isArray(saved.history)) return
+    if (Array.isArray(saved.media)) {
+      for (const item of saved.media.slice(0, 55)) {
+        const track = media(item?.id, item?.title)
+        if (track && !this.tracks.some((t) => t.id === track.id)) this.tracks.push(track)
+      }
+    }
     const valid = new Set(this.tracks.map((t) => t.id))
     const restoreEntry = (item) => ({
       id: item.id,
@@ -89,7 +103,7 @@ export class Room {
       .slice(0, 30)
       .filter((item) => valid.has(item?.id))
       .map(restoreEntry)
-    for (const item of [saved.current, ...saved.queue]) {
+    for (const item of [saved.current, ...saved.queue.slice(0, 27)]) {
       if (!valid.delete(item?.id)) continue
       const entry = restoreEntry(item)
       if (!this.current) this.current = entry
@@ -98,6 +112,8 @@ export class Room {
   }
 
   snapshot() {
+    const used = new Set([this.current, ...this.queue, ...this.history].map((t) => t?.id))
+    this.tracks = this.tracks.filter((track) => !track.provider || used.has(track.id))
     return {
       tracks: this.tracks,
       current: this.current,

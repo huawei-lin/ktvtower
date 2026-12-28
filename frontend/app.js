@@ -8,6 +8,8 @@ import { quickJoin, validInvitation } from './quick.js'
 import { landscape } from './landscape.js'
 import { invite, connect } from './pair.js'
 import { catalog } from './catalog.js'
+import { picker, lookup } from './picker.js'
+import { createVideo } from './video.js'
 import { lines } from './lyrics.js'
 
 function paint() {
@@ -98,9 +100,12 @@ function publishLibrary() {
   }))
   worker.postMessage({ type: 'library', tracks, saved: restoring })
 }
+let video
+const paused = () => video?.paused ?? audio.paused
+const position = () => video?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
 function savePlayback() {
   if (leaving || !session || !state.tracks.length) return
-  session.capture(state, bufferUrl ? audio.currentTime : pendingSeek)
+  session.capture(state, position())
 }
 function host(saved, offline) {
   session = hostSession(saved, offline)
@@ -122,10 +127,10 @@ function host(saved, offline) {
   })
   document.addEventListener('visibilitychange', savePlayback)
   setInterval(() => {
-    if (!leaving && !audio.paused) savePlayback()
+    if (!leaving && !paused()) savePlayback()
   }, 5000)
   setInterval(() => {
-    if (!leaving && audio.paused) session.save()
+    if (!leaving && paused()) session.save()
   }, 60000)
   enterStage()
   document.body.classList.add('hosting')
@@ -163,7 +168,7 @@ function host(saved, offline) {
         if (restoring) {
           const pos = restoring.current?.id === state.current?.id ? restoring.position : 0
           pendingSeek = Number.isFinite(pos)
-            ? Math.max(0, Math.min(pos, library.get(state.current.id).duration || 0))
+            ? Math.max(0, Math.min(pos, library.get(state.current.id)?.duration ?? 86400))
             : 0
         }
         switchTrack(!!restoring)
@@ -265,7 +270,15 @@ function phone() {
         renderList()
       }
       if (msg.type === 'tick') {
-        $('nowLabel').textContent = msg.idle ? '等你开唱' : msg.paused ? '已暂停' : '正在唱'
+        $('remote').querySelector('[data-cmd="play"]').hidden = !!msg.manual
+        $('remote').classList.toggle('manual', !!msg.manual)
+        $('nowLabel').textContent = msg.manual
+          ? 'MV · 哔哩哔哩'
+          : msg.idle
+            ? '等你开唱'
+            : msg.paused
+              ? '已暂停'
+              : '正在唱'
         $('mobileSong').textContent = msg.title
         $('mobileLine').textContent = msg.lyric
         playback = msg
@@ -356,6 +369,8 @@ function changeRoom(invitation, restart = false, keep = false) {
   leaving = true
   admission?.stop()
   worker?.terminate()
+  playAttempt++
+  video?.destroy()
   audio.pause()
   if (!keep) broadcast({ type: 'ended' })
   // Give connected phones time to receive the notice before unloading.
@@ -403,9 +418,16 @@ function show(page) {
   const area = $('phoneList')
   area.innerHTML =
     (view === 'library'
-      ? '<input id="search" type="search" placeholder="搜索歌名或歌手" aria-label="搜索歌名或歌手">'
+      ? '<input id="search" type="search" maxlength="1600" placeholder="搜索歌名，或粘贴 MV 分享链接" aria-label="搜索歌曲或粘贴视频链接">'
       : '') + '<div id="songs"></div>'
-  if ($('search')) $('search').oninput = renderList
+  if ($('search'))
+    return picker($('search'), renderList, (item) => {
+      if (!channel) return toast('请先连接大屏')
+      if (state.current?.id === item.id || state.queue.some((t) => t.id === item.id))
+        return toast('这首歌已点过')
+      send('add', item.id, item.title)
+      show('queue')
+    })
   renderList()
 }
 function renderList() {
@@ -423,7 +445,7 @@ function renderList() {
       '<div class="empty">' +
       {
         library: query
-          ? '没有找到这首歌，试试歌手名'
+          ? '本场歌单里还没有这首歌'
           : channel || !guest
             ? '曲库加载中，请稍候'
             : '连接后，曲库会显示在这里',
@@ -459,7 +481,15 @@ function renderList() {
       view === 'library'
         ? t.artist +
           ' · ' +
-          (current ? '正在唱' : queued ? '已点' : t.lyrics ? '同步歌词' : '无歌词')
+          (current
+            ? '正在唱'
+            : queued
+              ? '已点'
+              : t.lyrics
+                ? '同步歌词'
+                : t.provider === 'bv' || t.provider === 'yt'
+                  ? 'MV'
+                  : '无歌词')
         : '来自 ' + item.name
     function action(key, label, op, id) {
       const b = document.createElement('button')
@@ -497,10 +527,14 @@ function range(el, value) {
 function tick(force = false) {
   if (!track) return
   const { current } = state
-  const pos = bufferUrl ? audio.currentTime || 0 : pendingSeek
+  const pos = position()
   const duration = Number.isFinite(audio.duration) ? audio.duration : track.duration || 0
   const preview = !current
-  const line = lines(track.rows, preview ? 5 : pos + (offsets.get(track.id) || 0), track.title)
+  const line = lines(
+    track.rows || [],
+    preview ? 5 : pos + (offsets.get(track.id) || 0),
+    track.title
+  )
   for (const [i, id] of ['before', 'line', 'after'].entries()) {
     if ($(id).textContent !== line[i]) $(id).textContent = line[i]
   }
@@ -511,8 +545,16 @@ function tick(force = false) {
   $('duration').textContent = fmt(duration)
   $('seek').max = duration || 1
   if (!scrubbing) range($('seek'), pos)
-  if ($('localPlay')) $('localPlay').textContent = audio.paused ? '继续' : '暂停'
-  if (!audio.paused || !current) $('hint').hidden = true
+  if ($('localPlay')) {
+    $('localPlay').textContent = video?.manual ? '请在视频中操作' : paused() ? '继续' : '暂停'
+    $('localPlay').disabled = !!video?.manual
+  }
+  if ($('volume')) $('volume').disabled = !!video?.manual
+  if ($('early')) {
+    $('early').parentElement.hidden = !!track.provider
+    $('offset').parentElement.hidden = !!track.provider
+  }
+  if (video || !paused() || !current) $('hint').hidden = true
   else if ($('hint').hidden) {
     $('hint').textContent = '已暂停 · 点击继续'
     $('hint').hidden = false
@@ -520,8 +562,9 @@ function tick(force = false) {
   const msg = {
     type: 'tick',
     title: current ? track.title + ' · 来自 ' + current.name : '想唱哪首歌？',
-    lyric: current ? line[1] : '点歌曲旁的 ＋，音乐会在电脑上播放',
-    paused: audio.paused,
+    manual: !!video?.manual,
+    lyric: video?.notice ?? (current ? line[1] : '点歌曲旁的 ＋，音乐会在电脑上播放'),
+    paused: paused(),
     idle: !current,
   }
   if (force || JSON.stringify(playback) !== JSON.stringify(msg)) broadcast(msg)
@@ -530,6 +573,7 @@ function tick(force = false) {
 function setVolume(value) {
   if (!Number.isFinite(value)) return
   audio.volume = Math.max(0, Math.min(1, value))
+  video?.volume(audio.volume)
   if ($('volume')) range($('volume'), audio.volume)
 }
 let pendingSeek = 0,
@@ -562,15 +606,18 @@ function claimPlayer() {
 }
 function switchTrack(restored = false) {
   playAttempt++
+  video?.destroy()
+  video = null
   audio.pause()
   $('hint').hidden = true
   download?.abort()
   loading = null
-  if (bufferUrl) URL.revokeObjectURL(bufferUrl)
+  if (bufferUrl?.startsWith('blob:')) URL.revokeObjectURL(bufferUrl)
   bufferUrl = null
   audio.removeAttribute('src')
   audio.load()
-  track = state.current ? library.get(state.current.id) : previewTrack
+  track = state.current ? library.get(state.current.id) || song(state.current.id) : previewTrack
+  $('timeline').hidden = ['yt', 'bv'].includes(track?.provider)
   wake()
   if (state.current) {
     if (!restored) start()
@@ -595,6 +642,22 @@ async function start() {
     return
   }
   try {
+    if (track.provider === 'yt' || track.provider === 'bv') {
+      if (video) return video.play()
+      const seq = state.current.seq
+      video = createVideo(
+        track,
+        pendingSeek,
+        audio.volume,
+        () => tick(),
+        () => {
+          if (state.current?.seq === seq) send('finished', seq)
+        }
+      )
+      pendingSeek = 0
+      tick(true)
+      return
+    }
     // The host's CDN may ignore Range headers. Buffer this short track
     // once in memory to make seeking reliable without writing files.
     if (!bufferUrl) {
@@ -603,14 +666,20 @@ async function start() {
       if (!loading) {
         download = new AbortController()
         const signal = AbortSignal.any([download.signal, AbortSignal.timeout(20000)])
-        loading = fetch(track.src, { signal, cache: 'no-store' }).then((response) => {
-          if (!response.ok) throw Error('Song unavailable')
-          return response.blob()
-        })
+        loading =
+          track.provider === 'jm'
+            ? lookup('jamendo?id=' + track.id, signal).then(({ tracks }) => {
+                if (!tracks?.[0]?.stream) throw Error('Song unavailable')
+                return tracks[0].stream
+              })
+            : fetch(track.src, { signal, cache: 'no-store' }).then((response) => {
+                if (!response.ok) throw Error('Song unavailable')
+                return response.blob()
+              })
       }
-      const blob = await loading
+      const source = await loading
       if (attempt !== playAttempt) return
-      bufferUrl = URL.createObjectURL(blob)
+      bufferUrl = track.provider === 'jm' ? source : URL.createObjectURL(source)
       audio.src = bufferUrl
       audio.currentTime = pendingSeek
       pendingSeek = 0
@@ -621,6 +690,9 @@ async function start() {
     if (attempt === playAttempt && e.name === 'NotAllowedError') {
       $('hint').textContent = '点击这里开启声音'
       $('hint').hidden = false
+    } else if (attempt === playAttempt && track.provider === 'jm') {
+      toast('Jamendo 曲目不可用，已跳过')
+      send('finished', state.current.seq)
     } else if (attempt === playAttempt && !bufferUrl) {
       loading = null
       $('hint').textContent = '歌曲加载失败，检查网络后点这里重试'
@@ -631,6 +703,16 @@ async function start() {
 function run(op) {
   if (!track) return
   if (!state.current) return send('add', track.id)
+  if (video) {
+    if (op === 'restart') {
+      if (video.manual) switchTrack()
+      else video.restart()
+    } else if (!video.manual) {
+      if (op === 'pause' || (op === 'play' && !video.paused)) video.pause()
+      else video.play()
+    }
+    return
+  }
   if (op === 'pause') {
     playAttempt++
     return audio.pause()
@@ -650,7 +732,7 @@ audio.ontimeupdate =
       if (!guest) tick()
     }
 audio.onended = () => {
-  if (audio.ended && state.current) send('finished', state.current.seq)
+  if (!video && audio.ended && state.current) send('finished', state.current.seq)
 }
 audio.onerror = () => {
   if (state.current && audio.error && audio.currentSrc === bufferUrl) {
@@ -675,6 +757,7 @@ $('seek').onchange = (e) => {
   } else audio.currentTime = e.target.value
 }
 $('hint').onclick = () => (track ? run('resume') : loadCatalog())
+$('videoNext').onclick = () => send('next')
 $('try').onclick = () => run('play')
 $('enlarge').onclick = () => $('invite').click()
 $('fullscreen').onclick = async () => {
@@ -699,7 +782,7 @@ function wake() {
   clearTimeout(quietTimer)
   if (!guest && state.current)
     quietTimer = setTimeout(() => {
-      if (!$('panel').open && !audio.paused) document.body.classList.add('quiet')
+      if (!$('panel').open && !paused()) document.body.classList.add('quiet')
     }, 3500)
 }
 document.onpointermove = document.onpointerdown = wake
@@ -777,7 +860,7 @@ $('settings').onclick =
         showMemory()
       }
       $('volume').oninput = (e) => setVolume(Number(e.target.value))
-      setVolume(audio.volume)
+      range($('volume'), audio.volume)
       if ($('localPlay')) {
         $('localPlay').onclick = () => run('play')
         $('localRestart').onclick = () => run('restart')

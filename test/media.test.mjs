@@ -1,0 +1,112 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { media, parseShare, frameURL } from '../shared/media.js'
+import { mediaRequest } from '../backend/media.js'
+import { Room } from '../backend/room.js'
+
+const yt = 'yt:TestVideo01',
+  bv = 'bv:BV1test00001:2'
+test('share text becomes a canonical ID and drops tracking and playlist parameters', () => {
+  for (const url of [
+    'https://youtu.be/TestVideo01?si=private',
+    'https://www.youtube.com/watch?list=abc&v=TestVideo01',
+    'https://m.youtube.com/shorts/TestVideo01',
+  ])
+    assert.equal(parseShare(url).id, yt)
+  const track = parseShare(
+    '【示例】 https://www.bilibili.com/video/BV1test00001/?p=2&spm_id_from=test'
+  )
+  assert.equal(track.id, bv)
+  assert.equal(track.title, '示例')
+  assert.equal(parseShare('https://b23.tv/example?abc').short, 'example')
+  assert.equal(parseShare('https://www.jamendo.com/track/1234/example').id, 'jm:1234')
+  assert.equal(frameURL(yt, 'https://example.org', 12.2).searchParams.get('start'), '12')
+  assert.equal(frameURL(bv, 'https://example.org').searchParams.get('p'), '2')
+  assert.equal(media(yt, 'a\u202eb\n').title, 'a b')
+})
+test('untrusted links and malformed identifiers never become iframe sources', () => {
+  for (const url of [
+    'https://youtu.be.example.com/TestVideo01',
+    'https://x@youtu.be/TestVideo01',
+    'https://youtu.be/TestVideo01/extra',
+    'https://b23.tv/../a/b',
+    'https://www.bilibili.com/video/BV1test00001?p=0',
+    'javascript:alert(1)',
+  ])
+    assert.equal(parseShare(url), undefined)
+  for (const id of [
+    'yt:TestVideo01?bad',
+    'bv:BV1test00001:0',
+    'jm:122?key',
+    'https://example.org',
+    'yt:TestVideo01:2',
+    {},
+  ]) {
+    assert.equal(media(id), undefined)
+    assert.throws(() => frameURL(id, 'https://example.org'))
+  }
+})
+test('mixed queue is serialized, bounded, restored without URLs and pruned', () => {
+  const room = new Room()
+  room.connect('a', false)
+  room.connect('b', false)
+  room.tracks = [{ id: 'original' }]
+  const add = (peer, id) => room.apply(peer, { op: 'add', id, value: '示例' })
+  assert.equal(add('a', yt), undefined)
+  assert.equal(add('b', yt), '这首歌已点过')
+  assert.equal(add('b', bv), undefined)
+  assert.equal(add('b', 'yt:notvalid'), '未找到歌曲')
+  assert.equal(room.apply('b', { op: 'remove', id: room.queue[0].seq }), undefined)
+  assert.equal(room.snapshot().tracks.length, 2)
+  for (let i = 1; i <= 24; i++) assert.equal(add('a', 'jm:' + i), undefined)
+  assert.match(add('b', bv), /24/)
+  assert.equal(add('b', 'original'), undefined)
+  const restored = new Room()
+  restored.tracks = [{ id: 'original' }]
+  restored.restore({ ...room.snapshot(), media: [...room.tracks, { id: 'https://example.org' }] })
+  assert.equal(restored.current.id, yt)
+  assert.equal(restored.queue.length, 25)
+  assert.deepEqual(restored.snapshot().tracks, room.tracks)
+})
+test('metadata endpoints only address approved hosts, never follow arbitrary redirects or expose credentials', async (t) => {
+  const req = (path, env = {}) => mediaRequest(new Request('https://example.org/api/' + path), env)
+  const env = { JAMENDO_CLIENT_ID: 'test-credential' }
+  const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.redirect, 'manual')
+    if (url === 'https://b23.tv/test')
+      return Response.redirect('https://www.bilibili.com/video/BV1test00001/?p=2')
+    if (url === 'https://b23.tv/fake') return Response.redirect('https://example.org/bad')
+    if (url.startsWith('https://www.youtube.com/oembed?'))
+      return Response.json({ title: '测试', html: 'unsafe' })
+    assert.ok(url.startsWith('https://api.jamendo.com/v3.0/tracks/?'))
+    const audio = [
+      'https://cdn.jamendo.com/mock',
+      'https://example.org/bad',
+      'https://cdn.jamendo.com/mock?client_id=test-credential',
+    ]
+    return Response.json({
+      headers: { status: 'success' },
+      results: audio.map((audio, i) => ({
+        id: String(i + 1),
+        audio,
+        name: 'Demo',
+        artist_name: 'Artist',
+      })),
+    })
+  })
+  assert.deepEqual(await (await req('sources')).json(), { jamendo: false })
+  assert.equal((await req('jamendo?q=abc')).status, 404)
+  assert.equal((await req('title?id=bad')).status, 404)
+  assert.equal(mock.mock.calls.length, 0)
+  assert.deepEqual(await (await req('title?id=' + yt)).json(), { title: '测试' })
+  assert.deepEqual(await (await req('b23?code=test')).json(), { id: bv })
+  assert.equal((await req('b23?code=fake')).status, 404)
+  const results = await (await req('jamendo?q=demo', env)).json()
+  assert.equal(results.tracks.length, 3)
+  assert.ok(!JSON.stringify(results).includes('stream'))
+  for (const id of [1, 2, 3]) {
+    const body = await (await req('jamendo?id=jm:' + id, env)).json()
+    assert.equal(body.tracks.length, id === 1 ? 1 : 0)
+    assert.ok(!JSON.stringify(body).includes('test-credential'))
+  }
+})
