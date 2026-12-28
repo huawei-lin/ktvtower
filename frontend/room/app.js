@@ -605,12 +605,13 @@ function phone(resumingUpdate) {
       if (msg.type === 'nameResult') {
         if (!msg.error) {
           nickname = msg.name
-          memory.remember(nickname, ticket)
+          memory.remember(nickname, ticket, msg.request === 'restore')
           $('nickname').querySelector('span').textContent = nickname
         }
         if (msg.request === 'restore' && msg.error) {
           memory.clear()
           editName()
+          $('name').select()
           toast(msg.error)
         }
         if (pendingName?.id === msg.request) pendingName.finish(msg.error)
@@ -672,8 +673,10 @@ function phone(resumingUpdate) {
         admin = msg.admin
         $('nickname').querySelector('span').textContent = '填写昵称'
         const saved = memory.previous
+        const preferred = memory.preferredName
         if (saved && ticket)
           channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
+        else if (preferred) send('name', 'restore', preferred)
         else editName()
         if (firstEntry) {
           firstEntry = false
@@ -800,14 +803,14 @@ function editName(added) {
   if (!channel) return toast('请先连接大屏')
   modal(
     nickname ? '修改昵称' : '填写昵称',
-    '<p class="help">昵称显示在歌单中，房间内不可重名。</p><input id="name" maxlength="16" autocomplete="off" placeholder="填写昵称" aria-label="昵称" enterkeyhint="done"><div class="actions"><button class="primary" id="save"></button></div>',
+    '<p class="help">此浏览器会记住昵称，加入其他房间时自动使用。房间内不能重名。</p><input id="name" maxlength="16" autocomplete="off" placeholder="填写昵称" aria-label="昵称" enterkeyhint="done"><div class="actions"><button class="primary" id="save"></button></div>',
     () => {
       clearTimeout(pendingName?.timer)
       pendingName = null
     }
   )
   const input = $('name')
-  input.value = nickname
+  input.value = nickname || memory.preferredName
   input.focus({ preventScroll: true })
   $('save').textContent = added ? '确认并点歌' : nickname ? '保存' : '开始点歌'
   input.onkeydown = (e) => {

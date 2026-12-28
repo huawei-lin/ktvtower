@@ -45,7 +45,7 @@ export const homeCopy = {
       },
       {
         title: '手机扫码加入',
-        body: '所有人共用一张二维码。加入后填写昵称，同一房间内不能重名。',
+        body: '所有人共用一张二维码。首次加入时填写昵称，同一房间内不能重名。',
       },
       {
         title: '搜索与点歌',
@@ -89,7 +89,7 @@ export const homeCopy = {
         summary: '房间信息保存在哪里？',
         paragraphs: [
           '无需自建服务器。本站不建立用户档案，不将昵称、歌单或点歌记录写入云端数据库。房间成员可以看到昵称和歌单。',
-          '房主浏览器默认保存房间密钥、歌单和播放进度。解散房间时清除，最后一次操作后 72 小时自动过期。手机在当前标签页暂存昵称和重连凭据，收到解散或移除通知时清除。',
+          '房主浏览器默认保存房间密钥、歌单和播放进度。解散房间时清除，最后一次操作后 72 小时自动过期。手机浏览器在本机记住昵称，方便下次加入。重连凭据仅在当前标签页暂存，收到解散或移除通知时清除。',
           '手机和大屏通过网络连接。Cloudflare 托管网站并转发加密消息，可能留存 IP 和连接时间。请勿公开邀请链接。',
           '手机将搜索词加密发送给大屏。大屏直接或经本站接口查询音乐平台。搜索服务会收到关键词，本站会临时缓存部分搜索结果。开启同步歌词后，大屏会向 LRCLIB 查询歌名和歌手。歌词仅在手机显示。提交反馈时，反馈与选填的姓名、邮箱会保留在开发者邮箱中。封面和视频平台可见内容编号和网络地址。',
         ],
@@ -143,7 +143,7 @@ export const homeCopy = {
       },
       {
         title: 'Scan with phones to join',
-        body: 'Everyone scans the same QR code. Enter a nickname to join—names must be unique within a room.',
+        body: 'Everyone scans the same QR code. Choose a nickname the first time you join. Names must be unique within a room.',
       },
       {
         title: 'Search and queue songs',
@@ -187,7 +187,7 @@ export const homeCopy = {
         summary: 'Where is room data stored?',
         paragraphs: [
           'No self-hosted server is required. This site does not create user profiles or store nicknames, playlists, or song history in a cloud database. Room members can see nicknames and the room playlist.',
-          'By default, the host browser saves the room key, playlist, and playback position locally. Ending the room clears the saved record. It expires after 72 hours of inactivity. Phones keep your nickname and reconnect token only in the current tab, and clear them when the room ends or you are removed.',
+          'By default, the host browser saves the room key, playlist, and playback position locally. Ending the room clears the saved record. It expires after 72 hours of inactivity. Your phone browser remembers your nickname locally for future visits. The reconnect token stays in the current tab and is cleared when the room ends or you are removed.',
           'Phones and the big screen connect over the internet. Cloudflare hosts the site and relays encrypted messages, and may log IP addresses and connection timestamps. Do not share invitation links publicly.',
           "Phones send search terms to the big screen over the encrypted channel. The big screen queries music catalogs directly or through this site's API. Search providers receive the query terms, and this site temporarily caches some search results. When synced lyrics are enabled, the big screen queries LRCLIB with the song title and artist. Synced lyrics appear on phones. Feedback and optional contact details are kept in the developer’s inbox. Cover art and video platforms can see content IDs and network addresses.",
         ],

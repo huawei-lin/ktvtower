@@ -137,7 +137,9 @@ try {
         document.querySelector('#presence').textContent === '已连接'
     )
     assert.equal(await lost.isVisible('#name'), false)
-    assert.ok(!(await lost.evaluate(() => JSON.stringify(localStorage).includes('断线测试'))))
+    assert.deepEqual(await lost.evaluate(() => ({ ...localStorage })), {
+      'ktvtower.nickname.v1': '断线测试',
+    })
   }
   await host.click('#settings')
   await host.click('#manage')

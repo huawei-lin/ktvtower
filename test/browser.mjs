@@ -298,6 +298,8 @@ try {
   assert.equal(await host.locator('audio').evaluate((a) => a.paused), false)
   await Promise.all([host.waitForResponse('**/version.json'), checkUpdate(host)])
   assert.equal(await host.isVisible('#update'), false)
+  // Keep the previous mock release out of the next room's startup check.
+  await host.unroute('**/version.json')
   await phone.locator('[data-cmd=play]').click()
   await host.waitForFunction(() => document.querySelector('#audio').paused)
   await host.mouse.move(200, 80)
@@ -476,7 +478,7 @@ try {
   await updateGuest.getByRole('button', { name: '点歌 测试甲' }).click()
   await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
   await host.locator('audio').evaluate((a) => (a.currentTime = 12))
-  await checkUpdate(host)
+  await stageRelease(host)
   await applyRelease(host)
   assert.ok(await host.locator('audio').evaluate((a) => !a.paused && a.currentTime >= 12))
   assert.equal(await updateGuest.textContent('#presence'), '已连接')

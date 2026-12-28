@@ -1,6 +1,9 @@
 import { displayName } from '../../shared/name.js'
 import { lifetime } from '../session.js'
 
+// Only a display preference crosses tabs and rooms. It never proves membership.
+const nicknameKey = 'ktvtower.nickname.v1'
+
 // One entry per tab, scoped to the latest invitation. Neither the guest link
 // nor any administrator permission is stored. Storage can be unavailable.
 export function phoneMemory(token) {
@@ -38,9 +41,22 @@ export function phoneMemory(token) {
     get previous() {
       return entry
     },
-    remember(name, ticket) {
-      entry = { scope, name: displayName(name), ticket, until: Date.now() + lifetime }
+    get preferredName() {
+      try {
+        return displayName(localStorage.getItem(nicknameKey))
+      } catch {
+        return ''
+      }
+    },
+    remember(name, ticket, restoring = false) {
+      const accepted = displayName(name)
+      if (!accepted) return
+      entry = { scope, name: accepted, ticket, until: Date.now() + lifetime }
       save()
+      try {
+        // Reconnecting an old tab must not overwrite a newer deliberate rename.
+        if (!restoring || !this.preferredName) localStorage.setItem(nicknameKey, accepted)
+      } catch {}
     },
     rotate(token) {
       scope = token.slice(0, 32)

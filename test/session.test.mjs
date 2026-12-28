@@ -51,7 +51,7 @@ test('72h local host lease, code rotation and expiry', (t) => {
 
 import { phoneMemory, monitorConnection } from '../frontend/room/recovery.js'
 
-test('guest nickname stays within its invitation and tab, follows rotation and expires', (t) => {
+test('guest ticket stays within its invitation and tab, follows rotation and expires', (t) => {
   const storage = new Map()
   t.mock.timers.enable({ apis: ['Date'], now: 123456 })
   Object.defineProperty(globalThis, 'sessionStorage', {
@@ -136,4 +136,36 @@ test('foreground probes leave a healthy link alone and replace a silent one only
   assert.equal(drops, 1)
   window.dispatchEvent(new Event('online'))
   assert.equal(checks, 1)
+})
+
+test('only a confirmed display name persists across rooms, never tickets or privileges', (t) => {
+  const local = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => local.get(k),
+      setItem: (k, v) => local.set(k, v),
+    },
+  })
+  t.after(() => delete globalThis.localStorage)
+  const first = phoneMemory('a'.repeat(96))
+  first.remember('  测试一 ', 'receipt')
+  first.clear()
+  const second = phoneMemory('b'.repeat(96))
+  assert.equal(second.preferredName, '测试一')
+  assert.ok(!second.previous)
+  second.remember('测试二', 'new receipt')
+  first.remember('测试一', 'old receipt', true)
+  assert.deepEqual([...local], [['ktvtower.nickname.v1', '测试二']])
+  local.clear()
+  assert.equal(second.preferredName, '')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new Error('storage disabled')
+    },
+  })
+  assert.equal(second.preferredName, '')
+  second.remember('测试三', 'ephemeral')
+  assert.equal(second.previous.name, '测试三')
 })
