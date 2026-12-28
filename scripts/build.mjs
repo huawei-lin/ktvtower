@@ -166,4 +166,4 @@ await writeFile('dist/_headers', await readFile('public/_headers'))
 await cp('public/music', 'dist/music', { recursive: true })
 await cp('public/effects', 'dist/effects', { recursive: true })
 
-await writeFile('dist/version.json', JSON.stringify({ version, runtime, schema: 2, files }))
+await writeFile('dist/version.json', JSON.stringify({ version, runtime, schema: 3, files }))

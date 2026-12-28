@@ -11,7 +11,7 @@
 ## Quick Start
 
 1. **Create a room on a computer.** Open the homepage (`/` in Chinese, `/en` in English) and click **Create Room** to open the big screen (`/screen`). Click the fullscreen icon next to Settings to mirror your screen or connect to a TV via HDMI. Keep the big-screen page open while singing.
-2. **Join from phones via QR code.** Scan the QR code on the big screen or open the full invitation link to open the mobile remote (`/remote`). Entering the path directly will not join a room. Click the QR code on the big screen or tap **Copy invite** in the phone's Queue tab to share it. Works over both Wi-Fi and cellular networks. The six-digit room number is for verification only and cannot be used to join.
+2. **Join from phones via QR code.** Scan the QR code on the big screen or open the full invitation link to open the mobile remote (`/remote`). Entering the path directly will not join a room. Tap **Share invite** in the upper right of any phone tab to display the same QR code as the screen or use **Copy invite**. The dialog closes when the room locks, the connection drops or the host replaces the code. Works over both Wi-Fi and cellular networks. The six-digit room number is for verification only and cannot be used to join.
 3. **Enter a nickname and queue songs.** Online nicknames must be unique within a room. Type a song title or artist and tap **+** next to a track. It plays immediately when idle; otherwise it queues in order. Duplicate requests for the same version are added only once.
 4. **Dissolve the room when finished.** On the big screen, open **Room settings → End room** and confirm. Connected phones exit and the local room record is deleted. Return to the homepage to start a new room.
 
@@ -24,11 +24,11 @@
 | Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
 | Picks | Tap **+** beside a featured MV to queue it, or browse songs and artists by category |
 
-The initial song list and Top MVs group videos with the same title and artist across platforms. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. Browse 1,200 distinct song titles in 16 categories, up to 12 per page. Tap a featured title, album cover or artist portrait to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
+The initial song list and Top MVs group videos with the same title and artist. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. The 16 song categories contain 3,456 distinct titles. Eight artist categories feature 1,422 artists and groups, with some overlap between popular and regional lists. Each category has 216 entries in pages of 12. You can also enter an artist directly in Search. Tap a featured title, album cover or artist portrait to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
 
 Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Check the cover, progress, and next song. With playback permission, you can pause, resume, restart, or skip. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
 
-While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. During MVs, reactions appear along the sides, leaving space for captions. Fullscreen inside the player requires browser support for popovers. Use the top bar’s fullscreen button if you can’t see reactions. Reduced motion replaces the animation with a static badge. The badge still appears if the browser blocks audio.
+While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. During MVs, reactions appear along the sides, leaving space for captions. Fullscreen inside the player requires browser support for popovers. Use the top bar’s fullscreen button if you can’t see reactions. Reactions animate even when reduced motion is enabled. The visuals still appear if the browser blocks audio.
 
 <img src="docs/phone-en.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
 
@@ -44,9 +44,10 @@ If no match is found, timestamps are missing, or the service is temporarily unav
 
 Open **Room Settings → Music Sources** on the big screen to enable multiple platforms at once. Changes sync to all phones while keeping the current track and upcoming queue intact. Tracks with the same title from different sources may be different versions—check the artist, cover art, and platform badge.
 
-- **QQ Music MV** uses public search suggestions and the Tencent Video player, automatically advancing when the main video finishes. Some songs do not have an available MV.
 - **YouTube** supports the platform player and mobile remote controls. If the browser blocks autoplay, click play inside the big-screen video.
 - **Apple Music (optional)** When the server is configured with MusicKit keys, the host can sign in to their own active Apple Music subscription under **Room Settings → Music Sources** to play full tracks on the big screen with LRCLIB synced lyrics on both the screen and phones. Guest phones do not need Apple Music accounts.
+
+QQ Music has been removed from search and playback. Restoring an older room skips retired tracks and preserves the order of the remaining queue. QQ Music still provides artwork for Picks.
 
 Only MVs that support automatic next-song playback are listed. When relevance ties, versions with HD metadata are prioritized; actual resolution depends on the platform and network. The top bar on the big screen shows **Title · Requester**, Up Next, and the QR code, with the online phone count displayed beneath the KTV Tower brand name on the top left.
 

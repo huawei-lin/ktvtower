@@ -17,7 +17,7 @@ export function phoneMemory(token) {
   let page = ['library', 'recommend', 'queue', 'history', 'lyrics'].includes(entry?.page)
     ? entry.page
     : 'library'
-  let filter = ['all', 'original', 'karaoke', 'singer', 'mv', 'lyrics'].includes(entry?.filter)
+  let filter = ['all', 'original', 'karaoke', 'mv', 'lyrics'].includes(entry?.filter)
     ? entry.filter
     : 'all'
   let collection = typeof entry?.collection === 'string' ? entry.collection : ''

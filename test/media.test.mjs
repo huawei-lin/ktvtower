@@ -22,9 +22,7 @@ test('share text becomes a canonical ID and drops tracking and playlist paramete
   assert.equal(parseShare('https://www.jamendo.com/track/1234/example').id, 'jm:1234')
   assert.equal(frameURL(yt, 'https://example.org', 12.2).searchParams.get('start'), '12')
   assert.throws(() => frameURL(bv, 'https://example.org'))
-  const qq = frameURL('qq:TestVideo01', 'https://example.org')
-  assert.equal(qq.searchParams.get('autoplay'), 'true')
-  assert.equal(qq.searchParams.get('show1080p'), '1')
+  assert.throws(() => frameURL('qq:TestVideo01', 'https://example.org'))
   assert.equal(frameURL(yt, 'https://example.org').searchParams.get('autoplay'), '1')
   assert.equal(media(yt, 'a\u202eb\n').title, 'a b')
 })
@@ -60,12 +58,13 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   assert.equal(add('a', yt), undefined)
   assert.equal(add('b', yt), '歌曲已在歌单中')
   assert.match(add('b', bv), /自动接歌/)
-  assert.equal(add('b', 'qq:TestVideo01'), undefined)
+  assert.equal(add('b', 'qq:TestVideo01'), '未找到歌曲')
+  assert.equal(add('b', 'yt:TestVideo02'), undefined)
   assert.equal(add('b', 'yt:notvalid'), '未找到歌曲')
   assert.equal(room.apply('b', { op: 'remove', id: room.queue[0].seq }), undefined)
   assert.equal(room.snapshot().tracks.length, 2)
   for (let i = 1; i <= 24; i++) assert.equal(add('a', 'jm:' + i), undefined)
-  assert.match(add('b', 'qq:TestVideo01'), /24/)
+  assert.match(add('b', 'yt:TestVideo02'), /24/)
   assert.equal(add('b', 'original'), undefined)
   const restored = new Room()
   restored.tracks = [{ id: 'original' }]
@@ -73,6 +72,28 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   assert.equal(restored.current.id, yt)
   assert.equal(restored.queue.length, 25)
   assert.deepEqual(restored.snapshot().tracks, room.tracks)
+})
+test('retired videos are dropped from the current song, queue, history and saved media', () => {
+  const room = new Room()
+  const retired = { id: 'qq:TestVideo01' }
+  const next = { id: yt }
+  const last = { id: 'jm:123' }
+  room.restore({
+    current: retired,
+    queue: [next, retired, last],
+    history: [retired, last],
+    media: [retired, next, last],
+  })
+  assert.equal(room.current.id, yt)
+  assert.deepEqual(
+    room.queue.map((t) => t.id),
+    [last.id]
+  )
+  assert.deepEqual(
+    room.history.map((t) => t.id),
+    [last.id]
+  )
+  assert.ok(!room.snapshot().tracks.some((t) => t.id === retired.id))
 })
 test('metadata endpoints only address approved hosts, never follow arbitrary redirects or expose credentials', async (t) => {
   const req = (path, env = {}) => mediaRequest(new Request('https://example.org/api/' + path), env)

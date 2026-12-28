@@ -1,3 +1,4 @@
+import { roomSettings } from './settings.js'
 import { tr, label, setLanguage, bindTemplate, attribute } from './language.js'
 import {
   progressSubscription,
@@ -27,7 +28,7 @@ import { claimHost, hostSession, remembered } from '../session.js'
 import { home } from '../home/home.js'
 import { homeCopy, pageLang } from '../home/copy.js'
 import { $, modal, close, icon, toast } from '../ui.js'
-import { invitations, copyInvite } from './invitation.js'
+import { invitations, shareInvitation } from './invitation.js'
 import { quickJoin, validInvitation, checkRoom } from './quick.js'
 import { landscape } from '../landscape.js'
 import { catalog } from './catalog.js'
@@ -409,8 +410,8 @@ function host(saved) {
     .catch(() => {})
   if (Array.isArray(session.data.enabled)) {
     enabled = providers.filter((p) => p !== 'am' && session.data.enabled.includes(p))
-    if (session.data.enabled.includes('bv') && !enabled.some((p) => videoProviders.includes(p)))
-      enabled.push('qq')
+    // Discard retired providers without re-enabling sources the host turned off.
+    session.data.enabled = [...enabled]
   }
   restoring = session.data.playlist
   // Timers can be suspended when a laptop sleeps. Check before accepting input too.
@@ -603,6 +604,8 @@ function phone(resumingUpdate) {
   function controls(connected) {
     card.hidden = connected
     tabs.hidden = $('nickname').hidden = $('phoneList').hidden = !connected
+    $('phoneShare').hidden = !connected
+    $('phoneShare').disabled = !connected || !shareUrl
     $('online').disabled = !connected
     $('retry').hidden = $('checkRoom').hidden = $('phoneHome').hidden = true
   }
@@ -690,6 +693,7 @@ function phone(resumingUpdate) {
   }
   attribute($('online'), 'title', '连接状态')
   $('nickname').onclick = () => editName()
+  $('phoneShare').onclick = () => shareInvitation(() => shareUrl)
   for (const [key, page] of Object.entries(phoneTabs)) {
     $(key).onclick = () => show(page)
   }
@@ -734,9 +738,10 @@ function phone(resumingUpdate) {
   }
   function updateInvitation(msg) {
     const token = msg.url?.split('#r=')[1]
-    if ($('shareText')?.value && msg.url !== shareUrl) close()
-    shareUrl = validInvitation(token) ? invitationUrl(token) : null
-    if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
+    const url = validInvitation(token) ? invitationUrl(token) : null
+    if (url !== shareUrl && ($('phoneQR') || $('shareText')?.value)) close()
+    shareUrl = url
+    $('phoneShare').disabled = !url
     if (shareUrl && token !== sharedCode) {
       memory.rotate(token)
       sharedCode = token
@@ -1036,7 +1041,6 @@ function show(page, query = '') {
     $('songs').insertAdjacentHTML(
       'beforebegin',
       '<div class="queueTools"><button id="waiting">待播</button><button id="sung">已唱</button>' +
-        '<button id="phoneCopy">复制邀请链接</button>' +
         (admin ? '<button id="phoneManage">管理成员</button>' : '') +
         '</div>'
     )
@@ -1044,8 +1048,6 @@ function show(page, query = '') {
     $(page === 'history' ? 'sung' : 'waiting').setAttribute('aria-pressed', 'true')
     $('waiting').onclick = () => show('queue')
     $('sung').onclick = () => show('history')
-    $('phoneCopy').disabled = !shareUrl
-    $('phoneCopy').onclick = () => copyInvite(() => shareUrl)
     if (admin) $('phoneManage').onclick = () => openMembers((id) => send('kick', id))
   } else
     findSongs = picker(
@@ -1142,7 +1144,7 @@ function tick(force = false) {
     elapsed: timed ? Math.floor(pos) : undefined,
     duration: timed && duration > 0 ? Math.ceil(duration) : undefined,
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
-    platform: { yt: 'YouTube', qq: 'QQ 音乐', am: 'Apple Music' }[track?.provider],
+    platform: { yt: 'YouTube', am: 'Apple Music' }[track?.provider],
     sheet,
     position: sheet && timed ? lyricPosition : undefined,
     offset,
@@ -1453,51 +1455,10 @@ $('settings').onclick =
   $('info').onclick =
   $('online').onclick =
     () => {
-      modal(
-        '房间设置',
-        '<div class="bar roomLanguage"><span>房间语言</span><div role="group" aria-label="房间语言">' +
-          '<button id="roomZh" lang="zh-CN">中文</button><button id="roomEn" lang="en">English</button></div></div>' +
-          '<p class="help languageHelp">大屏和房间内的所有手机一起切换。</p>' +
-          '<div class="homeReturn"><button id="backHome" class="secondary">返回首页</button><span>暂停播放，保留歌单和手机连接</span></div>' +
-          '<div class="bar"><span>音量</span><input type="range" id="volume" min="0" max="1" step=".01" aria-label="音量"></div>' +
-          (state.current
-            ? '<div class="actions"><button id="localRestart">重唱</button><button id="localPlay">暂停</button><button id="localSkip">切歌</button></div>'
-            : '') +
-          '<label class="bar"><span>LRCLIB 同步歌词</span><input type="checkbox" id="lrclib"></label>' +
-          '<p class="help">使用歌名和歌手查询歌词。匹配后可在手机「歌词」页查看和校准。</p>' +
-          '<div class="bar lyricSize"><span>大屏歌词字号</span>' +
-          '<div role="group" aria-label="大屏歌词字号">' +
-          '<button id="smallerLyrics" aria-label="减小歌词字号">A−</button>' +
-          '<output id="lyricSize" aria-label="当前字号"></output>' +
-          '<button id="largerLyrics" aria-label="增大歌词字号">A+</button></div></div>' +
-          '<details id="platforms"><summary>音乐来源</summary><p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>' +
-          '<label class="bar">QQ 音乐 MV<input type="checkbox" id="sourceQQ" value="qq"></label>' +
-          '<label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt"></label>' +
-          '<label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm"></label>' +
-          '<label hidden class="bar">Apple Music<input type="checkbox" id="sourceAM" value="am"></label>' +
-          '<label hidden id="appleLangRow" class="bar"><span>Apple Music 语言</span><select id="appleLang" aria-label="Apple Music 语言">' +
-          '<option value="zh-Hans-CN">简体中文</option>' +
-          '<option value="zh-Hant-TW">繁體中文</option>' +
-          '<option value="en-US">English</option>' +
-          '<option value="ja-JP">日本語</option>' +
-          '<option value="ko-KR">한국어</option>' +
-          '</select></label>' +
-          '<p id="appleStatus" hidden role="status" class="help"></p>' +
-          '<div id="appleActions" hidden class="actions"><button id="appleLogin" class="secondary">登录 Apple Music</button><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button></div>' +
-          '<p class="help">仅使用自有或已获授权的音乐。</p></details>' +
-          '<label class="bar"><span>允许所有人控歌</span><input type="checkbox" id="shared"></label>' +
-          '<p id="permissionHint" class="help"></p>' +
-          '<label class="bar"><span>允许新成员加入</span><input type="checkbox" id="allowNew"></label>' +
-          '<p class="help" id="networkHint"></p>' +
-          '<h3 id="memberCount"></h3><p class="help">管理员可控歌、删除待播歌曲和移除普通成员。断线后权限失效。</p>' +
-          '<div class="actions"><button id="manage">管理成员</button></div>' +
-          '<h3>管理房间</h3>' +
-          '<div class="actions"><button id="end">解散房间</button></div>',
-        () => {
-          if ($('panel').contains($('timeline')))
-            document.querySelector('footer').prepend($('timeline'))
-        }
-      )
+      modal('房间设置', roomSettings(!!state.current), () => {
+        if ($('panel').contains($('timeline')))
+          document.querySelector('footer').prepend($('timeline'))
+      })
       label($('heading'), '房间设置 · {0}', roomNumber)
       label($('memberCount'), '房间成员 · {0} 人在线', peers.size)
       const languages = { zh: $('roomZh'), en: $('roomEn') }
@@ -1790,7 +1751,6 @@ export function upgrade(next) {
   function apply(module) {
     install(module)
     if (guest) {
-      findSongs?.refresh?.()
       renderList()
     } else if (worker) tick()
     window.scrollTo(0, scroll)

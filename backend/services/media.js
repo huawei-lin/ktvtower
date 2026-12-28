@@ -1,6 +1,6 @@
 import { searchBodyBytes } from '../../shared/limits.js'
 import { editionQuery } from '../../shared/edition.js'
-import { qqVideos, karaoke } from './discovery.js'
+import { karaoke } from './discovery.js'
 import {
   appleDeveloperToken,
   appleTracks,
@@ -43,7 +43,7 @@ async function search(request, env) {
   const query = body?.q
   if (!validQuery(query)) return json({}, 400)
   const options = { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(4800) }
-  const enabled = Array.isArray(body.enabled) ? body.enabled : ['qq', 'yt', 'jm']
+  const enabled = Array.isArray(body.enabled) ? body.enabled : ['yt', 'jm']
   const queries = []
   const { title, preference } = editionQuery(query)
   // Only the submitted song gets an additional lookup. A tag change is local.
@@ -52,7 +52,6 @@ async function search(request, env) {
       ? query
       : title + (/\p{Script=Han}/u.test(title) ? ' 伴奏' : ' karaoke')
   const terms = [...new Set([title, backing].filter(validQuery))]
-  if (enabled.includes('qq')) for (const term of terms) queries.push(qqVideos(term, options))
   if (enabled.includes('yt')) queries.push(karaoke(title, options))
   if (enabled.includes('am') && hasApple(env) && !body.mv) {
     const storefront = validStorefront(body.storefront) ? body.storefront : undefined

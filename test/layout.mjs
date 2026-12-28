@@ -282,6 +282,24 @@ try {
     await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary')
     assert.ok(
       await p.evaluate(() =>
+        ['shared', 'allowNew', 'lrclib'].every((id) => {
+          const box = document.getElementById(id)
+          const caption = document.getElementById(box.getAttribute('aria-labelledby'))
+          const help = document.getElementById(box.getAttribute('aria-describedby'))
+          const gap = help.getBoundingClientRect().top - caption.getBoundingClientRect().bottom
+          return (
+            box.parentElement.contains(help) &&
+            gap >= 0 &&
+            gap <= 9 &&
+            help.textContent.trim() &&
+            (id !== 'allowNew' || getComputedStyle(box.parentElement).borderTopWidth === '1px')
+          )
+        })
+      )
+    )
+
+    assert.ok(
+      await p.evaluate(() =>
         [...document.querySelectorAll('#panel input[type=checkbox]')]
           .filter((el) => el.offsetWidth)
           .every((el) => {

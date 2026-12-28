@@ -3,6 +3,13 @@ import portraits from './recommendation-art.json' with { type: 'json' }
 import groups from './recommendations.json' with { type: 'json' }
 import { videoProviders } from '../../shared/media.js'
 
+export const songCategories = [
+  ['KTV 必唱', '抖音神曲', '情歌对唱', '影视金曲'],
+  ['80 年代', '90 年代', '00 年代', '10 年代', '20 年代'],
+  ['粤语', '英语', '日语', '韩语'],
+  ['乐队金曲', '华语男声', '华语女声'],
+]
+
 // Input is already ranked and filtered by source. Prefer a copy already in
 // the room so the visible + reflects its playing/queued state.
 export function browseSongs(tracks, state) {
@@ -81,12 +88,12 @@ export function recommendations(root, memory, search, render) {
   function choose(type, category) {
     last.set(type, category)
     memory.collection = category
-    for (const b of categories.children)
+    for (const b of categories.querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(b.value === category))
     const items = groups[type][category]
     const total = Math.ceil(items.length / pageSize)
     pager.hidden = total <= 1
-    setLabel(hint, type === '歌曲' ? '共 {0} 首' : '点歌手搜索相关歌曲', items.length)
+    setLabel(hint, type === '歌曲' ? '共 {0} 首' : '共 {0} 位', items.length)
     function page(index) {
       memory.collectionPage = index
       previous.disabled = index === 0
@@ -123,8 +130,13 @@ export function recommendations(root, memory, search, render) {
       setLabel(hint, '点歌名查看其他版本，点「＋」直接点歌')
       return
     }
-    for (const group of Object.keys(groups[type])) {
-      categories.append(button('pickGroup', group, () => choose(type, group)))
+    const songs = type === '歌曲'
+    categories.classList.toggle('songGroups', songs)
+    const rows = songs ? songCategories : [Object.keys(groups[type])]
+    for (const row of rows) {
+      const parent = songs ? document.createElement('div') : categories
+      for (const group of row) parent.append(button('pickGroup', group, () => choose(type, group)))
+      if (songs) categories.append(parent)
     }
     choose(type, last.get(type) || Object.keys(groups[type])[0])
   }

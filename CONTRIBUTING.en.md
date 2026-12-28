@@ -74,17 +74,19 @@ Allow 100 pending tracks including up to 24 online tracks. Exclude the current t
 
 ### FIND · Recommendations and search
 
-Group matching videos by artist and title while preserving access to editions. Keep at least a thousand distinct recommendations. Check every page, page restoration, lazy artwork without referrers and missing-image fallback. Typing filters locally. Choosing a featured title, song or artist performs the same online search as pressing Enter. Query enabled sources for regular and accompaniment versions concurrently, sending only needed keywords. Never crawl the catalog in the background.
+Group matching videos by artist and title while preserving access to editions. Keep over 200 entries per song and artist category. Group all decades in chronological order in one row. Browse artists in Picks and support direct artist searches. Check every page, page restoration, lazy artwork without referrers and missing-image fallback. Typing filters locally. Choosing a featured title, song or artist performs the same online search as pressing Enter. Query enabled sources for regular and accompaniment versions concurrently, sending only needed keywords. Never crawl the catalog in the background.
 
 Keep complete nonempty preset searches in host memory, separated by sources, mode, storefront and language. Clear on source change or dissolution. Deduplicate platform IDs, preserve versions and avoid repeated queries across filters. Classify accompaniment by public titles and catalogs. Check Chinese and English, duplicates, empty and partial responses, reload and 彩虹 伴奏. Cache normalized YouTube queries with a short cooldown on 403/429. Follow the [privacy disclosure](README.en.md#connection--privacy).
 
 ### PLAY · Players and reactions
 
-Only admit video sources with reliable content-end events to search, discovery, enqueue and recovery. Prefer HD on ties and advance on player events. Validate window, origin and sequence or player ID. Test ads, errors, duplicate endings and stale windows. Tencent uses send for play, pause and duration, and playStateChange for status. Avoid desktop-player integration. New providers must meet isolation and end-event requirements.
+Only admit video sources with reliable content-end events to search, discovery, enqueue and recovery. Prefer HD on ties and advance on player events. Validate window, origin and sequence or player ID. Test ads, errors, duplicate endings and stale windows. Skip retired sources when restoring rooms. Avoid desktop-player integration. New providers must meet isolation and end-event requirements.
 
 Keep the full brand, aligned phone count, title, smaller requester separated by a middle dot, next song, settings, a single fullscreen control and an open-room QR code above the full-width MV. Show updates on a separate line without reloading the player.
 
-The center phone tab opens a playback sheet. Close it with an outside tap, close button or Escape while preserving the view. Support pause and resume for audio, YouTube and QQ Music. Show actual read-only progress, omit fractions for unknown duration and clear stale progress. Keep reactions on one accessible emoji row. Verify overlays, caption clearance, sounds, throttling, reduced motion and unavailable audio in normal, fullscreen and simulated MV modes.
+Keep the phone share button in the upper right. Verify that the visible code on narrow phones and the copy button match the screen invite. Clear old invites on lock, rotation and disconnect. Group each setting with its description and separate adjacent rows.
+
+The center phone tab opens a playback sheet. Close it with an outside tap, close button or Escape while preserving the view. Support pause and resume for audio and YouTube. Show actual read-only progress, omit fractions for unknown duration and clear stale progress. Keep reactions on one accessible emoji row. Verify motion on both sides of the video even with reduced motion enabled. Verify overlays, caption clearance, sounds, throttling, reduced motion and unavailable audio in normal, fullscreen and simulated MV modes.
 
 Load MusicKit on demand after explicit host login. Require an active subscription and reject previewOnly. Sign short-lived origin-bound tokens server-side with Web Crypto ES256. Keep private keys off clients. Center the current lyric with at most five lines on each side and verify phone sync.
 

@@ -3,13 +3,13 @@ import { searchFor } from '../frontend/room/online.js'
 import assert from 'node:assert/strict'
 import { media, artwork, frameURL } from '../shared/media.js'
 import { mediaRequest, resetYouTubeCache } from '../backend/services/media.js'
-import { searchSongs, singers } from '../frontend/room/search.js'
+import { searchSongs } from '../frontend/room/search.js'
 import groups from '../frontend/room/songbook.json' with { type: 'json' }
 
 test('songbook never includes media URLs, malformed or duplicate IDs', () => {
   const all = groups.flatMap((g) => g.songs)
   assert.equal(searchSongs([]).length, all.length)
-  assert.equal(new Set(singers).size, groups.length)
+  assert.equal(new Set(groups.map((group) => group.artist)).size, groups.length)
   for (const [title, id] of all) {
     assert.ok(title && media(id))
     assert.ok(!title.includes('://'))
@@ -20,10 +20,10 @@ test('local matching handles singers, pinyin, traditional Chinese and distinct e
     const items = searchSongs([], query)
     assert.deepEqual(
       items.map((x) => x.provider),
-      ['yt', 'qq']
+      ['yt']
     )
   }
-  assert.equal(searchSongs([], '林俊傑 修煉愛情')[0].title, '修炼爱情')
+  assert.equal(searchSongs([], '林俊傑 她說')[0].title, '她说')
   const original = { id: 'silence', title: '测试曲目', artist: 'KTV Tower', lyrics: true }
   assert.deepEqual(
     searchSongs([original], '测试', 'lyrics').map((t) => t.id),
@@ -108,7 +108,7 @@ test('metadata search forwards only the query to selected providers and handles 
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const u = new URL(url)
     calls.push(u.hostname)
-    assert.equal(options.cache, 'no-store')
+    if (u.hostname === 'karaokenerds.com') assert.equal(options.cache, 'no-store')
     assert.equal(options.redirect, 'manual')
     assert.equal(options.headers, undefined)
     assert.ok(!url.includes('private'))
@@ -116,18 +116,14 @@ test('metadata search forwards only the query to selected providers and handles 
       return new Response(
         '<select name="webFilter"></select><tr class="group"><a href="/Song/Hello/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
       )
-    assert.equal(u.hostname, 'c.y.qq.com')
-    if (u.searchParams.get('key').startsWith('Error')) throw Error('provider unavailable')
+    assert.equal(u.hostname, 'api.jamendo.com')
+    if (u.searchParams.get('search').startsWith('Error')) throw Error('provider unavailable')
     return Response.json({
-      code: 0,
-      data: {
-        mv: {
-          itemlist: [
-            { name: 'Hello', vid: 'TestVideo01', singer: '歌手' },
-            { name: 'error', vid: 'bad' },
-          ],
-        },
-      },
+      headers: { status: 'success' },
+      results: [
+        { id: '12', name: 'Hello', artist_name: 'Artist' },
+        { id: 'bad', name: 'bad' },
+      ],
     })
   })
   const search = (q, enabled) =>
@@ -137,24 +133,27 @@ test('metadata search forwards only the query to selected providers and handles 
         headers: { 'Content-Type': 'application/json', Cookie: 'private' },
         body: JSON.stringify({ q, enabled, room: 'private' }),
       }),
-      {}
+      { JAMENDO_CLIENT_ID: 'test' }
     )
   for (const q of ['', '   ', 123, '#r=abc', 'https://example.com', 'x'.repeat(81)])
     assert.equal((await search(q)).status, 400)
   assert.equal(calls.length, 0)
-  const response = await search('Hello', ['qq', 'yt'])
+  assert.deepEqual((await (await search('Hello', ['qq'])).json()).tracks, [])
+  assert.equal(calls.length, 0)
+  const response = await search('Hello', ['qq', 'jm', 'yt'])
+  assert.ok(!calls.some((host) => host.endsWith('qq.com')))
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual(
     (await response.json()).tracks.map((x) => x.id),
-    ['qq:TestVideo01', 'yt:TestVideo01']
+    ['yt:TestVideo01', 'jm:12']
   )
-  assert.equal((await (await search('Error', ['qq', 'yt'])).json()).partial, true)
-  assert.equal((await search('Error', ['qq'])).status, 502)
+  assert.equal((await (await search('Error', ['jm', 'yt'])).json()).partial, true)
+  assert.equal((await search('Error', ['jm'])).status, 502)
   calls.length = 0
   await search('Hello', ['yt'])
   assert.deepEqual(calls, ['karaokenerds.com'])
-  assert.equal(frameURL('qq:TestVideo01').hostname, 'v.qq.com')
-  assert.ok(artwork('qq:TestVideo01').includes('qqvideo_ori'))
+  assert.throws(() => frameURL('qq:TestVideo01'))
+  assert.equal(artwork('qq:TestVideo01'), undefined)
   assert.equal(artwork('qq:../../bad'), undefined)
 })
 test('a canceled lookup cannot publish results, track metadata is isolated per phone', async (t) => {
@@ -170,15 +169,16 @@ test('a canceled lookup cannot publish results, track metadata is isolated per p
       })
     return Response.json({
       tracks: [
-        { id: 'qq:TestVideo01', title: q, stream: 'private' },
+        { id: 'qq:TestVideo01', title: 'retired' },
+        { id: 'jm:12', title: q, stream: 'private' },
         { id: 'yt:TestVideo01', title: 'disabled' },
       ],
     })
   })
   const a = searchFor({ send: (x) => first.push(x) }, () => {})
   const b = searchFor({ send: (x) => second.push(x) }, () => {})
-  const job = a.run({ id: 1, q: 'first' }, ['qq'])
-  await b.run({ id: 1, q: 'second' }, ['qq'])
+  const job = a.run({ id: 1, q: 'first' }, ['jm'])
+  await b.run({ id: 1, q: 'second' }, ['jm'])
   a.cancel()
   finish()
   await job
@@ -269,10 +269,11 @@ test('a submitted accompaniment search checks the requested version and the base
         '<select name="webFilter"></select><tr class="group"><a href="/Song/Fire/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
       )
     }
-    calls.push(u.searchParams.get('key'))
+    assert.equal(u.hostname, 'api.jamendo.com')
+    calls.push(u.searchParams.get('search'))
     return Response.json({
-      code: 0,
-      data: { mv: { itemlist: [{ name: 'Fire', vid: 'TestVideo02', singer: 'Artist' }] } },
+      headers: { status: 'success' },
+      results: [{ id: '1', name: 'Fire', artist_name: 'Artist' }],
     })
   })
   const search = async (enabled, q = 'Fire 伴奏') =>
@@ -283,21 +284,21 @@ test('a submitted accompaniment search checks the requested version and the base
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ q, enabled }),
         }),
-        {}
+        { JAMENDO_CLIENT_ID: 'demo' }
       )
     ).json()
-  const both = await search(['qq', 'yt'])
-  assert.deepEqual(calls, ['Fire', 'Fire 伴奏', 'Fire'])
+  const both = await search(['jm', 'yt'])
+  assert.deepEqual(calls, ['Fire', 'Fire', 'Fire 伴奏'])
   assert.equal(both.tracks.length, 2)
   assert.equal(searchSongs([], 'Fire 伴奏', 'mv', both.tracks)[0].source, 'Karaoke Nerds')
   calls.length = 0
   await search(['yt'])
   assert.deepEqual(calls, ['Fire'])
   calls.length = 0
-  await search(['qq'], '夜空')
+  await search(['jm'], '夜空')
   assert.deepEqual(calls, ['夜空', '夜空 伴奏'])
   calls.length = 0
-  await search(['qq'], 'Moon')
+  await search(['jm'], 'Moon')
   assert.deepEqual(calls, ['Moon', 'Moon karaoke'])
 })
 

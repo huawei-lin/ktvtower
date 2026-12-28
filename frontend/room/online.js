@@ -162,11 +162,7 @@ export function searchFor(peer, touch) {
       touch()
       const signal = AbortSignal.any([job.signal, AbortSignal.timeout(7500)])
       const queries = []
-      if (
-        enabled.includes('qq') ||
-        enabled.includes('yt') ||
-        (!mv && (enabled.includes('jm') || enabled.includes('am')))
-      )
+      if (enabled.includes('yt') || (!mv && (enabled.includes('jm') || enabled.includes('am'))))
         queries.push(
           json('/api/search', signal, {
             method: 'POST',
