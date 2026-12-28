@@ -1,0 +1,192 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import jsQR from 'jsqr'
+import { PNG } from 'pngjs'
+import { mkdir } from 'node:fs/promises'
+import { mockCatalog } from './silence.mjs'
+import { identify, mockArt, openPlayer, closePlayer } from './phone.mjs'
+import { observe } from './controls.mjs'
+import { reactions } from '../frontend/room/reactions.js'
+
+const url = process.env.TEST_SITE || 'https://127.0.0.1:8848/'
+const browser = await chromium.launch()
+const errors = []
+async function device(mobile = false) {
+  const p = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    isMobile: mobile,
+    hasTouch: mobile,
+    ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
+  })
+  p.setDefaultTimeout(12000)
+  p.on('pageerror', (e) => errors.push(e.message))
+  await observe(p)
+  await mockArt(p)
+  await mockCatalog(p)
+  await p.addInitScript(() => {
+    window.effects = []
+    const AudioElement = window.Audio
+    window.Audio = class extends AudioElement {
+      constructor(src) {
+        super(src)
+        if (src?.startsWith('/effects/'))
+          this.addEventListener('playing', () => window.effects.push(src))
+      }
+    }
+  })
+  return p
+}
+async function room() {
+  const host = await device()
+  await host.goto(url)
+  await host.click('#createRoom')
+  await host.waitForSelector('#pinCode:visible')
+  const png = PNG.sync.read(
+    Buffer.from(
+      await host.locator('#pinCode').evaluate((el) => el.toDataURL().split(',')[1]),
+      'base64'
+    )
+  )
+  const invite = jsQR(png.data, png.width, png.height).data
+  const connect = async (name) => {
+    const p = await device(true)
+    await p.goto(invite)
+    await identify(p, name)
+    await p.waitForSelector('#songs .row')
+    return p
+  }
+  return { host, connect }
+}
+try {
+  await mkdir('test-results', { recursive: true })
+  const { host, connect } = await room()
+  const phone = await connect('互动甲')
+  const second = await connect('互动乙')
+  const other = await room()
+  assert.ok(await phone.isHidden('#playbackCard'))
+  await openPlayer(phone)
+  assert.ok(await phone.isHidden('#reactions'))
+  assert.ok(await phone.isHidden('#remote'))
+  assert.equal(await phone.textContent('#phoneRoom'), await host.textContent('#roomNumber'))
+  await phone.keyboard.press('Escape')
+  await phone.waitForSelector('#panel', { state: 'hidden' })
+  await phone.getByRole('button', { name: '点歌 测试甲' }).tap()
+  await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
+  await phone.getByRole('button', { name: '点歌 测试乙' }).tap()
+  await phone.getByText('已点 1').waitFor()
+  await phone.fill('#search', '周杰伦')
+  const scroll = await phone.evaluate(() => {
+    window.scrollTo(0, 220)
+    return scrollY
+  })
+  assert.ok(scroll > 0)
+  await phone.tap('#nowPlaying')
+  await phone.tap('#heading')
+  assert.ok(await phone.isVisible('#panel #mobileSong'))
+  await phone.touchscreen.tap(60, 70)
+  await phone.waitForSelector('#panel', { state: 'hidden' })
+  assert.equal(await phone.inputValue('#search'), '周杰伦')
+  assert.equal(await phone.evaluate(() => scrollY), scroll)
+  assert.ok(await phone.isVisible('#pick[aria-current=page]'))
+  await phone.click('#recommend')
+  await phone.click('.pickTabs button:text-is("歌曲")')
+  await phone.waitForSelector('#toast', { state: 'hidden' })
+  await openPlayer(phone)
+  await phone.locator('#phoneNext').filter({ hasText: '测试乙' }).waitFor()
+  for (const [width, height] of [
+    [320, 568],
+    [667, 375],
+    [768, 1024],
+    [1280, 720],
+    [1920, 1080],
+    [390, 844],
+  ]) {
+    await phone.setViewportSize({ width, height })
+    await phone.waitForFunction(() => document.querySelector('#panel').getAnimations().length === 0)
+    const layout = await phone.evaluate(() => {
+      const panel = document.querySelector('#panel')
+      const r = panel.getBoundingClientRect()
+      const buttons = [...panel.querySelectorAll('#reactions button')]
+      return (
+        Math.abs(r.bottom - innerHeight) < 2 &&
+        panel.scrollWidth <= panel.clientWidth + 1 &&
+        buttons.length === 6 &&
+        buttons.every(
+          (b) => b.offsetTop === buttons[0].offsetTop && b.offsetWidth >= 44 && b.offsetHeight >= 44
+        ) &&
+        [...panel.querySelectorAll('button:not([hidden])')].every((b) => {
+          b.scrollIntoView({ block: 'nearest' })
+          const rect = b.getBoundingClientRect()
+          return b.contains(
+            document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+          )
+        })
+      )
+    })
+    assert.ok(layout, 'sheet layout ' + width)
+    if ([320, 390, 667].includes(width))
+      await phone.screenshot({
+        path: 'test-results/player-' + width + '.png',
+        mask: [phone.locator('#phoneRoom')],
+        maskColor: '#583661',
+      })
+  }
+  await host.mouse.move(200, 80)
+  await host.click('#settings')
+  await host.uncheck('#shared')
+  await host.click('#close')
+  await phone.waitForSelector('#remote', { state: 'hidden' })
+  await openPlayer(second)
+  const triggered = []
+  for (const [kind, [icon, label]] of Object.entries(reactions)) {
+    const button = phone.getByRole('button', { name: label, exact: true })
+    assert.equal(await button.textContent(), icon)
+    const reduced = kind === 'six'
+    await host.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+    await button.tap()
+    await host.waitForSelector('#audience[data-kind=' + kind + ']')
+    assert.equal(await host.textContent('#audience strong'), icon + ' 互动甲')
+    assert.equal(await phone.locator('#reactions button:disabled').count(), 6)
+    assert.equal((await host.locator('#audience span').count()) === 0, reduced)
+    if (kind === 'clap') {
+      await second.tap('#reactions button[data-action=heart]')
+      await second.getByText('请稍后再互动').waitFor()
+    }
+    triggered.push('/effects/' + kind + '.wav')
+    await host.waitForFunction((count) => window.effects.length >= count, triggered.length)
+    assert.deepEqual(await host.evaluate(() => window.effects), triggered)
+    assert.equal(await host.locator('#audience').count(), 1)
+    if (kind === 'heart') {
+      await host.waitForTimeout(650)
+      await host.screenshot({
+        path: 'test-results/audience.png',
+        mask: [host.locator('#pin,#roomNumber')],
+        maskColor: '#36284f',
+      })
+    }
+    await host.waitForSelector('#audience', { state: 'detached' })
+    assert.ok(await host.evaluate(() => !document.querySelector('audio').paused))
+    assert.equal(await host.textContent('#title'), '测试甲')
+    assert.equal(await host.textContent('#upNext'), '测试乙')
+  }
+  for (const page of [other.host, phone, second]) {
+    assert.deepEqual(await page.evaluate(() => window.effects), [])
+    assert.equal(await page.locator('#audience').count(), 0)
+  }
+  await closePlayer(phone)
+  assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
+  await host.route('**/effects/clap.wav', (r) => r.abort())
+  await second.tap('#reactions button[data-action=clap]')
+  await host.waitForSelector('#audience[data-kind=clap]')
+  await host.mouse.move(200, 80)
+  await host.click('#settings')
+  await host.click('#localSkip')
+  await host.waitForSelector('#audience', { state: 'detached' })
+  await second.locator('#mobileSong').filter({ hasText: '测试乙' }).waitFor()
+  assert.deepEqual(errors, [])
+  console.log(
+    'Passed: bottom sheet, outside tap, six single-row reactions, audio playback, reduced motion and room isolation'
+  )
+} finally {
+  await browser.close()
+}

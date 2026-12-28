@@ -20,9 +20,10 @@ export function phoneMemory(token) {
   let filter = ['all', 'original', 'karaoke', 'singer', 'mv', 'lyrics'].includes(entry?.filter)
     ? entry.filter
     : 'all'
+  let collection = typeof entry?.collection === 'string' ? entry.collection : ''
   function save() {
     try {
-      if (entry) sessionStorage.setItem(key, JSON.stringify({ ...entry, page, filter }))
+      if (entry) sessionStorage.setItem(key, JSON.stringify({ ...entry, page, filter, collection }))
       else sessionStorage.removeItem(key)
     } catch {}
   }
@@ -32,6 +33,14 @@ export function phoneMemory(token) {
     },
     get filter() {
       return filter
+    },
+    get collection() {
+      return collection
+    },
+    set collection(value) {
+      if (collection === value) return
+      collection = value
+      if (entry) save()
     },
     visit(next, mode = 'all') {
       page = next

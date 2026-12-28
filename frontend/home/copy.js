@@ -51,7 +51,7 @@ export const homeCopy = {
       },
       {
         title: '搜索与点歌',
-        body: '输入歌名、歌手或拼音首字母，点「＋」加入歌单。在「播放」页调整顺序。',
+        body: '输入歌名、歌手或拼音首字母，点「＋」加入歌单。在「播放」页调整顺序，点底栏中间的声波查看当前歌曲。',
       },
     ],
     faqTitle: '常见问题',
@@ -149,7 +149,7 @@ export const homeCopy = {
       },
       {
         title: 'Search and queue songs',
-        body: 'Search by title, artist, or initials, then tap "+" to queue. Reorder upcoming songs in the Playing tab.',
+        body: 'Search by title, artist, or initials, then tap "+" to queue. Reorder songs in Playing. Tap the center waveform to see what’s playing.',
       },
     ],
     faqTitle: 'FAQ',

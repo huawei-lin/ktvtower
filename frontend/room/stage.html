@@ -43,10 +43,9 @@
   </div>
 </footer>
 <section id="mobile" hidden>
-  <div class="mini">
+  <div id="playbackCard" class="mini">
     <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">手机点歌台</span><span id="phoneRoom"></span></div>
-    <strong id="mobileSong">等待连接</strong>
-    <p id="mobileLine"></p>
+    <div class="phoneHero"><div><strong id="mobileSong">等待连接</strong><p id="mobileLine"></p></div></div>
     <div id="phoneTime" hidden>
       <span id="phoneElapsed"></span>
       <progress id="phoneProgress" value="0" max="1" aria-label="播放进度"></progress>
@@ -58,10 +57,12 @@
       <button data-cmd="next"><i data-lucide="skip-forward"></i>切歌</button>
     </div>
     <div id="phoneNext" hidden></div>
+    <div id="reactions" hidden role="group" aria-label="为歌手加油"></div>
   </div>
   <button id="retry" hidden class="primary">重新连接</button><button hidden id="checkRoom">检查房间状态</button><button hidden id="phoneHome">返回首页</button><div class="tabs" role="navigation" aria-label="点歌台">
     <button id="pending"><i data-lucide="list-music"></i>播放<span id="queueCount" hidden></span></button>
     <button id="lyricsTab"><i data-lucide="mic-vocal"></i>歌词</button>
+    <button id="nowPlaying" aria-label="当前播放" aria-controls="panel" aria-haspopup="dialog" aria-expanded="false"><i data-lucide="audio-lines"></i></button>
     <button id="pick"><i data-lucide="search"></i>搜索</button>
     <button id="recommend"><i data-lucide="library"></i>推荐</button>
   </div>

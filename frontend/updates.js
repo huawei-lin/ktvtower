@@ -68,7 +68,7 @@ export function updates(onAccept, canAutoUpdate, prepareReload) {
       const release = await manifest()
       if (navigating) return
       const { version } = release
-      if (release.schema !== 1 || !/^[a-f0-9]{20}$/.test(version)) return
+      if (release.schema !== 2 || !/^[a-f0-9]{20}$/.test(version)) return
       if (version === document.documentElement.dataset.version) return clear()
       if (version === ready?.version) return tryAutoUpdate()
       clear()

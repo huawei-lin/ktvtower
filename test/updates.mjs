@@ -1,3 +1,4 @@
+import { openPlayer, closePlayer } from './phone.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import jsQR from 'jsqr'
@@ -142,8 +143,10 @@ try {
   await outdated(host)
   await host.waitForSelector('#upgrade:visible')
   assert.equal(partial, false)
+  await openPlayer(phone)
   await phone.tap('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
+  await closePlayer(phone)
   await host.waitForTimeout(1200)
   assert.equal(await host.isVisible('#upgrade'), true)
   assert.equal(await host.getAttribute('html', 'data-version'), '0'.repeat(20))
@@ -157,7 +160,9 @@ try {
     }
   })
   await phone.tap('#pick')
+  await openPlayer(phone)
   await phone.tap('[data-cmd=next]')
+  await closePlayer(phone)
   await host.waitForFunction(() => !!window.finishClose)
   await phone.getByRole('button', { name: '点歌 测试丙' }).click()
   await host.waitForFunction(() => document.querySelector('#title').textContent === '测试丙')
@@ -172,6 +177,7 @@ try {
       sessionStorage.setItem('closedBeforeReload', String(event.code))
     )
   })
+  await openPlayer(phone)
   await Promise.all([host.waitForEvent('load'), phone.tap('[data-cmd=next]')])
   assert.equal(await host.evaluate(() => sessionStorage.getItem('closedBeforeReload')), '1000')
   await host.waitForSelector('#pinCode:visible')

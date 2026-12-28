@@ -1,6 +1,8 @@
+import { openPlayer, closePlayer } from './phone.mjs'
 import { stageRelease, applyRelease } from './release.mjs'
 import { mockCatalog, silence } from './silence.mjs'
 import { observe } from './controls.mjs'
+import collections from '../frontend/room/recommendations.json' with { type: 'json' }
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
 import { once } from 'node:events'
@@ -347,6 +349,14 @@ try {
   await phone.click('#save')
   await phone.getByText('请填写昵称').waitFor()
   await phone.click('#close')
+  const checkPicks = async (count) => {
+    const titles = await phone.locator('#songs strong').allTextContents()
+    assert.equal(titles.length, count)
+    for (const name of ['晴天', '光年之外', '稻香'])
+      assert.equal(titles.filter((title) => title === name).length, 1, name)
+    assert.equal(new Set(titles).size, count)
+  }
+  await checkPicks(18)
   await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('确认并点歌').waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
@@ -361,6 +371,96 @@ try {
   )
   await phone.click('#recommend')
   await phone.getByText('精选 MV').waitFor()
+  await checkPicks(20)
+  await phone.waitForSelector('#toast', { state: 'hidden' })
+  const tab = (name) => phone.locator('.pickTabs').getByText(name, { exact: true })
+  const category = (name) => phone.locator('.pickGroups').getByText(name, { exact: true })
+  await phone.locator('button.meta').filter({ hasText: '晴天' }).click()
+  assert.equal(await phone.inputValue('#search'), '晴天')
+  assert.equal(await phone.locator('#songs strong').getByText('晴天', { exact: true }).count(), 2)
+  await phone.click('#recommend')
+  for (const [type, groups] of Object.entries(collections)) {
+    await tab(type).click()
+    assert.equal(await phone.isVisible('#songs'), false)
+    for (const [label, items] of Object.entries(groups)) {
+      await category(label).click()
+      assert.equal(await category(label).getAttribute('aria-pressed'), 'true')
+      assert.deepEqual(
+        await phone.locator('.pickNames button').allTextContents(),
+        items.map((item) => (Array.isArray(item) ? item.join('') : item))
+      )
+    }
+  }
+  for (const [type, label, name] of [
+    ['歌曲', '英语', 'Love Story'],
+    ['歌曲', '抖音神曲', '跳楼机'],
+    ['歌手', '热门歌手', '周杰伦'],
+  ]) {
+    await tab(type).click()
+    await category(label).click()
+    await phone.locator('.pickNames button').filter({ hasText: name }).press('Enter')
+    assert.equal(await phone.inputValue('#search'), name)
+    assert.ok(await phone.isVisible('#pick[aria-current=page]'))
+    assert.ok(await phone.isVisible('[data-mode=all][aria-pressed=true]'))
+    assert.ok(await phone.isVisible('#searchStatus'))
+    assert.equal((await phone.locator('#songs .row').count()) > 0, name !== '跳楼机')
+    assert.ok(await phone.evaluate((q) => !JSON.stringify(sessionStorage).includes(q), name))
+    await phone.click('#recommend')
+    assert.equal(await category(label).getAttribute('aria-pressed'), 'true')
+  }
+  for (const [width, height] of [
+    [320, 568],
+    [667, 375],
+    [768, 1024],
+    [1440, 900],
+    [1920, 1080],
+    [390, 844],
+  ]) {
+    await phone.setViewportSize({ width, height })
+    for (const [type, label] of [
+      ['歌曲', '情歌对唱'],
+      ['歌手', '欧美歌手'],
+    ]) {
+      await phone.evaluate(() => window.scrollTo(0, 0))
+      await tab(type).click()
+      await category(label).click()
+      assert.ok(
+        await phone.evaluate(
+          () =>
+            document.querySelector('.pickNames button').getBoundingClientRect().bottom <=
+            document.querySelector('#mobile .tabs').getBoundingClientRect().top
+        ),
+        type + ' first result below navigation at ' + width
+      )
+      if (width === 390 || width === 320) {
+        await phone.mouse.move(0, 0)
+        await phone.screenshot({
+          path: 'test-results/picks-' + type + width + '.png',
+          animations: 'disabled',
+          mask: [phone.locator('#phoneRoom')],
+        })
+      }
+      assert.ok(
+        await phone.locator('.picks button').evaluateAll((buttons) =>
+          buttons.every((b) => {
+            b.scrollIntoView({ block: 'center' })
+            const r = b.getBoundingClientRect()
+            return (
+              r.left >= 0 &&
+              r.right <= innerWidth &&
+              b.scrollWidth <= b.clientWidth + 1 &&
+              b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+            )
+          })
+        ),
+        type + ' ' + width
+      )
+    }
+  }
+  await tab('精选 MV').click()
+  await checkPicks(20)
+  assert.ok(await phone.isHidden('#queueCount'))
+  assert.ok((await phone.textContent('#mobileSong')).includes('测试乙'))
   await phone.click('#nickname')
   await phone.fill('#name', '合唱测试')
   await phone.click('#save')
@@ -416,9 +516,11 @@ try {
     { type: 'bug', message: '测试问题', name: '测试员', email: 'test+feedback@example.org' },
   ])
   assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
+  await openPlayer(phone)
   await phone.click('[data-cmd=next]')
   await host.locator('#first:visible').waitFor()
   await phone.waitForSelector('#phoneTime', { state: 'hidden' })
+  await closePlayer(phone)
   assert.deepEqual(queries, [])
   await host.click('#settings')
   await host.click('#platforms summary')
@@ -600,7 +702,8 @@ try {
         const pane = document.querySelector('#phoneLyrics').getBoundingClientRect()
         return (
           pane.height > 90 &&
-          pane.top >= document.querySelector('.mini').getBoundingClientRect().bottom &&
+          !document.querySelector('.mini').offsetHeight &&
+          pane.top >= document.querySelector('header').getBoundingClientRect().bottom &&
           pane.bottom <= document.querySelector('.tabs').getBoundingClientRect().top &&
           document.documentElement.scrollWidth <= innerWidth
         )
@@ -619,8 +722,10 @@ try {
   await phone.click('#delayLine')
   await live.filter({ hasText: '测试标记 A' }).waitFor()
   assert.equal(await phone.locator('#pickLine, #resetLine').count(), 0)
+  await openPlayer(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
+  await closePlayer(phone)
   await centered()
   await list.locator('[data-line="1"]').click()
   assert.ok(await align.isHidden())
@@ -669,8 +774,10 @@ try {
   await phone.waitForSelector('#timingTools:visible')
   await centered()
   await scrollToLine(0)
+  await openPlayer(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('正在播放', { exact: true }).first().waitFor()
+  await closePlayer(phone)
   await host.click('#settings')
   assert.equal(await host.locator('#early,#late,#offset,#ocrToggle').count(), 0)
   await host.uncheck('#lrclib')
@@ -683,6 +790,7 @@ try {
   await host.uncheck('#lrclib')
   await host.click('#close')
   await phone.click('#pick')
+  await openPlayer(phone)
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.locator('[data-cmd=play]').click()
@@ -693,6 +801,7 @@ try {
   assert.ok(
     await phone.evaluate(() => document.querySelector('#phoneProgress').position === 18 / 240)
   )
+  await closePlayer(phone)
   await phone.fill('#search', '林俊傑 修煉愛情')
   await phone.getByRole('button', { name: /点歌 修炼爱情 .*QQ 音乐/ }).click()
   await host.locator('#upNext').filter({ hasText: '修炼爱情' }).waitFor({ state: 'attached' })
@@ -909,6 +1018,7 @@ try {
     emit('VIDEO_PLAYING')
     emit('timeupdate', 'ktvtower', [{ currentTime: 7 }])
   })
+  await openPlayer(phone)
   await phone.locator('#phoneElapsed').filter({ hasText: '00:07' }).waitFor()
   assert.equal(await phone.isVisible('#phoneProgress'), false)
   await firstQQ.waitForFunction(() => Number.isInteger(window.durationSeq))
@@ -930,6 +1040,7 @@ try {
   assert.equal(await phone.textContent('#phoneElapsed'), '00:12')
   await phone.click('[data-cmd=play]')
   await phone.locator('#playLabel').filter({ hasText: '暂停' }).waitFor()
+  await closePlayer(phone)
   assert.deepEqual(
     await firstQQ.evaluate(() => commands.filter((x) => ['pause', 'play'].includes(x))),
     ['pause', 'play']
@@ -1114,12 +1225,14 @@ try {
   await phone.locator('#phoneLyrics strong').filter({ hasText: '苹果歌词 B' }).waitFor()
   assert.equal(await host.textContent('#before span:last-child'), '苹果歌词 A')
   assert.equal(await host.textContent('#after span:first-child'), '苹果歌词 C')
+  await openPlayer(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.click('[data-cmd=play]')
   await phone.getByText('正在播放', { exact: true }).first().waitFor()
   await phone.click('[data-cmd=restart]')
   await host.evaluate(() => window.MusicKit.getInstance().__emitEnded())
+  await closePlayer(phone)
   await host.waitForSelector('#first:visible')
   assert.equal(await host.locator('#lyricBox span').count(), 0)
   assert.ok(await host.isHidden('#videoInfo'))

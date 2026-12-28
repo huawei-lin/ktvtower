@@ -18,6 +18,7 @@ import { displayName } from '../../shared/name.js'
 import { searchFor, stopSearches } from './online.js'
 import { openMembers, updateMembers } from './members.js'
 import { picker, lookup } from './picker.js'
+import { reactionButtons, react, clearReaction } from './reactions.js'
 import { createApple } from './apple.js'
 import { createVideo } from './video.js'
 import { presentation, install } from './live.js'
@@ -214,6 +215,14 @@ function register(id, peer) {
         burst = 0
       }
       if (++burst > 12 || JSON.stringify(cmd).length > 512) return
+      if (cmd.op === 'react') {
+        if (!member.name || !state.current || cmd.id !== state.current.seq || homePage.isConnected)
+          return
+        const accepted = react(cmd.value, member.name, audio.volume)
+        if (accepted) session.touch()
+        else if (accepted === false) peer.send({ type: 'notice', message: '请稍后再互动' })
+        return
+      }
       if (cmd.op === 'lyricSheet') {
         if (cmd.id && cmd.id === playback.sheet && member.lastSheet !== cmd.id) {
           member.lastSheet = cmd.id
@@ -496,6 +505,8 @@ function startPhoneAtTop() {
   requestAnimationFrame(reset)
 }
 
+const phoneTabs = { pending: 'queue', lyricsTab: 'lyrics', pick: 'library', recommend: 'recommend' }
+
 function phone(resumingUpdate) {
   bindFeedback()
   let ended = false,
@@ -512,7 +523,33 @@ function phone(resumingUpdate) {
   $('nickname').hidden = false
   $('nickname').querySelector('span').textContent = nickname
   const tabs = document.querySelector('#mobile .tabs')
+  const card = $('playbackCard')
+  const now = $('nowPlaying')
+  reactionButtons($('reactions'), (kind) => {
+    if (!channel || !state.current || playback.browsing) return false
+    if (!nickname) return toast('请先填写昵称')
+    send('react', state.current.seq, kind)
+    return true
+  })
+  const hero = card.querySelector('.phoneHero')
+  function refreshCover() {
+    hero.querySelector('.songArt')?.remove()
+    if (!card.hidden && state.current) hero.prepend(songArt(song(state.current.id)))
+  }
+  now.onclick = () => {
+    if (!channel || $('panel').open) return
+    modal('当前播放', '', () => {
+      card.hidden = true
+      $('mobile').prepend(card)
+      now.setAttribute('aria-expanded', 'false')
+    })
+    $('body').append(card)
+    card.hidden = false
+    refreshCover()
+    now.setAttribute('aria-expanded', 'true')
+  }
   function controls(connected) {
+    card.hidden = connected
     tabs.hidden = $('nickname').hidden = $('phoneList').hidden = !connected
     $('online').disabled = !connected
     $('retry').hidden = $('checkRoom').hidden = $('phoneHome').hidden = true
@@ -586,12 +623,7 @@ function phone(resumingUpdate) {
   }
   $('online').title = '连接状态'
   $('nickname').onclick = () => editName()
-  for (const [key, page] of [
-    ['pick', 'library'],
-    ['pending', 'queue'],
-    ['lyricsTab', 'lyrics'],
-    ['recommend', 'recommend'],
-  ]) {
+  for (const [key, page] of Object.entries(phoneTabs)) {
     $(key).onclick = () => show(page)
   }
   $('remote').onclick = (e) => {
@@ -713,11 +745,14 @@ function phone(resumingUpdate) {
       }
       if (msg.type === 'notice') toast(msg.message)
       if (msg.type === 'state') {
-        if (state.current?.seq !== msg.state.current?.seq) {
+        const changed = state.current?.seq !== msg.state.current?.seq
+        if (changed) {
           inbox.select()
           playback = {}
         }
         state = msg.state
+        if (changed) refreshCover()
+        $('reactions').hidden = !state.current || !!playback.browsing
         renderPhoneLyrics()
         $('remote').hidden =
           !!playback.browsing || !state.current || !(admin || state.sharedControls)
@@ -728,6 +763,7 @@ function phone(resumingUpdate) {
         renderList()
       }
       if (msg.type === 'tick') {
+        $('reactions').hidden = !state.current || !!msg.browsing
         $('remote').hidden = !!msg.browsing || !state.current || !(admin || state.sharedControls)
         $('remote').querySelector('[data-cmd="play"]').hidden = !!msg.manual
         $('remote').classList.toggle('manual', !!msg.manual)
@@ -740,7 +776,16 @@ function phone(resumingUpdate) {
               : msg.paused
                 ? '已暂停'
                 : '正在播放'
-        $('mobileSong').textContent = msg.title
+        now.classList.toggle('playing', !msg.idle && !msg.paused && !msg.browsing)
+        const title = $('mobileSong')
+        if (title.textContent !== msg.title) {
+          const by = state.current && ' · 来自 ' + state.current.name
+          if (by && msg.title.endsWith(by)) {
+            const small = document.createElement('small')
+            small.textContent = by
+            title.replaceChildren(msg.title.slice(0, -by.length), small)
+          } else title.textContent = msg.title
+        }
         $('mobileLine').textContent = msg.lyric
         renderPhoneTime(msg)
         playback = msg
@@ -754,12 +799,16 @@ function phone(resumingUpdate) {
     leave() {
       alive()
       close()
+      controls(false)
+      now.classList.remove('playing')
+      hero.querySelector('.songArt')?.remove()
       updateMembers([])
       findSongs?.dispose?.()
       shareUrl = null
       channel = null
       $('presence').textContent = ended ? '已结束' : '已断开'
       document.body.classList.add('offline')
+      $('reactions').hidden = true
       $('remote').hidden = true
       $('phoneNext').hidden = true
       $('nowLabel').textContent = '手机点歌台'
@@ -867,6 +916,7 @@ function editName(added) {
   }
 }
 function endRoom() {
+  clearReaction()
   if (leaving) return
   leaving = true
   captions.clear()
@@ -897,7 +947,10 @@ function renderPhoneLyrics() {
   ]
   lyricView.render(text, playback, lines, inbox.times, admin || state.sharedControls)
 }
-function show(page) {
+function openSearch(name) {
+  show('library', name)
+}
+function show(page, query = '') {
   lyricView?.dispose()
   lyricView = null
   findSongs?.dispose?.()
@@ -906,9 +959,9 @@ function show(page) {
   if (memory.page !== page) memory.visit(page)
   const playing = page === 'queue' || page === 'history'
   $('mobile').dataset.view = playing ? 'queue' : page
-  for (const [i, b] of [...$('mobile').querySelectorAll('.tabs button')].entries()) {
-    const active =
-      i === ['queue', 'lyrics', 'library', 'recommend'].indexOf($('mobile').dataset.view)
+  for (const [id, target] of Object.entries(phoneTabs)) {
+    const b = $(id)
+    const active = target === $('mobile').dataset.view
     b.classList.toggle('active', active)
     if (active) b.setAttribute('aria-current', 'page')
     else b.removeAttribute('aria-current')
@@ -939,11 +992,51 @@ function show(page) {
       $('songs'),
       renderList,
       (cmd) => channel?.send(cmd),
-      page === 'recommend',
       () => enabled,
-      memory
+      memory,
+      page === 'recommend' ? openSearch : null
     )
+  if (query) {
+    $('search').value = query
+    findSongs.reset()
+    $('onlineSearch').focus()
+    return
+  }
   renderList()
+}
+function songArt(t) {
+  const art = document.createElement('canvas')
+  art.width = art.height = 88
+  art.className = 'thumb'
+  art.getContext('2d').drawImage($('cover'), 0, 0, 88, 88)
+  art.style.filter =
+    'hue-rotate(' + [...t.id].reduce((n, c) => n + c.charCodeAt(0), 0) * 17 + 'deg)'
+  const cover = document.createElement('span')
+  cover.className = 'songArt'
+  cover.append(art)
+  const src =
+    artwork(t.id) ||
+    (t.provider === 'am' ? (validArtwork(t.artwork) ? t.artwork : appleArt.get(t.id)) : undefined)
+  if (src) {
+    cover.classList.add('photo')
+    const img = new Image()
+    img.alt = ''
+    img.loading = 'lazy'
+    img.referrerPolicy = 'no-referrer'
+    img.onerror = () => {
+      const backup = artwork(t.id, true)
+      if (backup && backup !== img.src) img.src = backup
+      else img.remove()
+    }
+    img.onload = () => {
+      // Tencent can return its 213×120 "no picture" placeholder with HTTP 200.
+      if (t.provider === 'qq' && img.naturalWidth === 213 && img.naturalHeight === 120)
+        img.onerror()
+    }
+    img.src = src
+    cover.append(img)
+  }
+  return cover
 }
 function renderList() {
   $('queueCount').textContent = '已点 ' + state.queue.length
@@ -951,9 +1044,7 @@ function renderList() {
   const root = $('songs')
   if (!root || (!guest && !$('panel').open)) return
   const query = $('search')?.value.trim() || ''
-  const entries = findSongs
-    ? findSongs(state.tracks, state.ready ?? state.tracks.length > 0)
-    : state[view]
+  const entries = findSongs ? findSongs(state, state.ready ?? state.tracks.length > 0) : state[view]
   root.replaceChildren()
 
   if (!entries.length) {
@@ -985,51 +1076,27 @@ function renderList() {
   for (const item of entries) {
     const row = document.createElement('div')
     row.className = 'row'
-    row.innerHTML = '<div class="meta"><strong></strong><small></small></div>'
     const t = findSongs ? item : song(item.id)
+    const meta = document.createElement(view === 'recommend' ? 'button' : 'div')
+    meta.className = 'meta'
+    meta.innerHTML = '<strong></strong><small></small>'
+    meta.querySelector('strong').textContent = t.title
+    if (view === 'recommend') {
+      meta.dataset.action = 'pickMV'
+      meta.onclick = () => openSearch(t.title)
+    }
+    row.append(meta)
     const current = state.current?.id === item.id
     const queued = state.queue.some((s) => s.id === item.id)
-    const art = document.createElement('canvas')
-    art.width = art.height = 88
-    art.className = 'thumb'
-    art.getContext('2d').drawImage($('cover'), 0, 0, 88, 88)
-    art.style.filter =
-      'hue-rotate(' + [...item.id].reduce((n, c) => n + c.charCodeAt(0), 0) * 17 + 'deg)'
-    const cover = document.createElement('span')
-    cover.className = 'songArt'
-    cover.append(art)
-    const src =
-      artwork(t.id) ||
-      (t.provider === 'am' ? (validArtwork(t.artwork) ? t.artwork : appleArt.get(t.id)) : undefined)
-    if (src) {
-      cover.classList.add('photo')
-      const img = new Image()
-      img.alt = ''
-      img.loading = 'lazy'
-      img.referrerPolicy = 'no-referrer'
-      img.onerror = () => {
-        const backup = artwork(t.id, true)
-        if (backup && backup !== img.src) img.src = backup
-        else img.remove()
-      }
-      img.onload = () => {
-        // Tencent can return its 213×120 "no picture" placeholder with HTTP 200.
-        if (t.provider === 'qq' && img.naturalWidth === 213 && img.naturalHeight === 120)
-          img.onerror()
-      }
-      img.src = src
-      cover.append(img)
-    }
-    row.prepend(cover)
+    row.prepend(songArt(t))
     row.classList.toggle('singing', current && view === 'library')
-    row.querySelector('strong').textContent = t.title
     if (t.provider === 'jm') {
       const details = document.createElement('a')
       details.href = 'https://www.jamendo.com/track/' + t.id.slice(3)
       details.rel = 'noopener noreferrer'
       details.target = '_blank'
       details.textContent = '查看许可 ↗'
-      row.querySelector('.meta').append(details)
+      meta.append(details)
     }
     const source =
       { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
@@ -1042,7 +1109,7 @@ function renderList() {
       t.definition === 'hd' ? '高清' : null,
       current ? '正在播放' : queued ? '已点' : null,
     ]
-    row.querySelector('small').textContent = findSongs
+    meta.querySelector('small').textContent = findSongs
       ? line.filter(Boolean).join(' · ')
       : '来自 ' + item.name
     function action(key, label, op, id) {
@@ -1243,6 +1310,7 @@ function claimPlayer() {
   return claiming
 }
 function switchTrack(restored = false) {
+  clearReaction()
   sheets.update([])
   captions.clear()
   playAttempt++

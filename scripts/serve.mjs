@@ -9,6 +9,7 @@ export function server() {
       .map((f) => '/' + f)
   )
   const music = new Set(readdirSync('dist/music').map((f) => '/music/' + f))
+  const effects = new Set(readdirSync('dist/effects').map((f) => '/effects/' + f))
   return localPair(
     http.createServer((req, res) => {
       if (req.url === '/en/') return res.writeHead(302, { Location: '/en' }).end()
@@ -25,17 +26,20 @@ export function server() {
         path !== '/en.html' &&
         path !== '/version.json' &&
         !music.has(path) &&
+        !effects.has(path) &&
         !modules.has(path)
       )
         return res.writeHead(404).end()
       const bytes = readFileSync('dist' + path)
       const type = modules.has(path)
         ? 'text/javascript'
-        : path.endsWith('.mp3')
-          ? 'audio/mpeg'
-          : path.endsWith('.json')
-            ? 'application/json'
-            : 'text/html; charset=utf-8'
+        : effects.has(path)
+          ? 'audio/wav'
+          : path.endsWith('.mp3')
+            ? 'audio/mpeg'
+            : path.endsWith('.json')
+              ? 'application/json'
+              : 'text/html; charset=utf-8'
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
       const start = range ? Number(range[1]) : 0
       const end = range?.[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1

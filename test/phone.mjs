@@ -17,3 +17,14 @@ export async function mockArt(page) {
     })
   )
 }
+
+export async function openPlayer(p) {
+  await p.click('#nowPlaying')
+  await p.waitForSelector('#panel #playbackCard:visible')
+  assert.equal(await p.getAttribute('#nowPlaying', 'aria-expanded'), 'true')
+}
+export async function closePlayer(p) {
+  await p.click('#close')
+  await p.waitForSelector('#panel', { state: 'hidden' })
+  assert.equal(await p.getAttribute('#nowPlaying', 'aria-expanded'), 'false')
+}

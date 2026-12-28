@@ -1,20 +1,18 @@
-body.landing {
-  color-scheme: light;
-  background: #fafaff;
-  color: #19182c;
+body.landing,
+#home {
+  color-scheme: dark;
+  --ink: #fbf9ff;
+  --muted: #bebad4;
+  --purple: #d1b2ff;
+  --line: #e7d7ff22;
+  color: var(--ink);
+  background: #0d0c1d;
 }
 .landing > :is(header, footer, #stage, #land, #pin) {
   display: none;
 }
 body:not(.landing) #home {
   display: none;
-}
-#home {
-  --ink: #19182c;
-  --muted: #615f76;
-  --purple: #653cea;
-  --line: #deddec;
-  background: #fdfdff;
 }
 #home a {
   text-decoration: none;
@@ -32,7 +30,7 @@ body:not(.landing) #home {
   margin: auto;
   padding: 0 32px;
   height: 68px;
-  color: #504e63;
+  color: #d1cbe7;
   font-size: 14px;
 }
 .homeBar .brand {
@@ -45,7 +43,7 @@ body:not(.landing) #home {
   scale: 0.82;
   transform-origin: left;
   margin-right: -6px;
-  filter: saturate(2) brightness(0.7);
+  filter: drop-shadow(0 0 10px #bb98ff55);
 }
 .homeBar a {
   white-space: nowrap;
@@ -66,7 +64,7 @@ body:not(.landing) #home {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-top: 1px solid #efedf7;
+  border-top: 1px solid var(--line);
 }
 .intro::before,
 .intro::after {
@@ -79,13 +77,17 @@ body:not(.landing) #home {
 }
 .intro::before {
   background:
-    radial-gradient(ellipse 47% 73% at 72% 0%, #eddfff, transparent),
-    radial-gradient(ellipse 52% 69% at 32% 6%, #dfe6ff, transparent), #f6f4ff;
+    radial-gradient(ellipse 54% 60% at 68% 34%, #823c803b, transparent),
+    radial-gradient(ellipse 55% 68% at 26% 48%, #5638aa62, transparent),
+    linear-gradient(#100e25, #191436);
 }
 .intro::after {
-  background: radial-gradient(#70529b1f 0.8px, transparent 1px) center / 22px 22px;
+  background:
+    radial-gradient(#f7eaff55 0.7px, transparent 1px) 0 0 / 91px 89px,
+    radial-gradient(#a5a4ff44 0.8px, transparent 1px) 43px 31px / 137px 103px;
 }
 #wave {
+  filter: brightness(1.45) saturate(1.35) drop-shadow(0 0 9px #9565ff66);
   position: absolute;
   top: 175px;
   left: 0;
@@ -100,10 +102,10 @@ body:not(.landing) #home {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: #ffffffc7;
-  border: 1px solid #fff;
+  background: #c7bbff0e;
+  border: 1px solid var(--rim);
   box-shadow: 0 2px 5px #50367e09;
-  color: #514874;
+  color: #e3dbff;
   line-height: 28px;
   font-size: 13px;
   border-radius: 30px;
@@ -113,17 +115,11 @@ body:not(.landing) #home {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #1eae80;
+  background: #62e4ca;
+  box-shadow: 0 0 10px #62e4ca66;
 }
 .pitch h1 {
-  font:
-    800 clamp(42px, 6.25vw, 92px)/1.22 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Microsoft YaHei',
-    'WenQuanYi Zen Hei',
-    sans-serif;
+  font: 800 clamp(42px, 6.25vw, 92px)/1.22 var(--ui);
   letter-spacing: -0.018em;
   text-shadow: none;
   color: var(--ink);
@@ -132,16 +128,16 @@ body:not(.landing) #home {
 .pitch .roomWord {
   display: inline-block;
   white-space: nowrap;
-  background: linear-gradient(110deg, #d95b26 8%, #e6466d);
+  background: linear-gradient(110deg, #c2afff, #f4b1ef 70%, #ffcca4);
   background-clip: text;
   color: transparent;
 }
 .pitch em {
-  font-family: Arial, sans-serif;
+  font-family: var(--ui);
   display: inline-block;
   font-style: normal;
   letter-spacing: -0.025em;
-  background: linear-gradient(110deg, #5133de 8%, #964ae6);
+  background: linear-gradient(110deg, #c2afff, #f4b1ef 70%, #ffcca4);
   background-clip: text;
   color: transparent;
 }
@@ -153,7 +149,7 @@ body:not(.landing) #home {
 }
 .pitch p {
   font-size: clamp(17px, 1.5vw, 21px);
-  color: #585571;
+  color: var(--muted);
   letter-spacing: 0.025em;
   line-height: 1.7;
   margin: 0;
@@ -178,11 +174,12 @@ body:not(.landing) #home {
     transform 0.2s;
 }
 #createRoom {
-  color: white;
-  background: linear-gradient(120deg, #5938e7, #7b45f2);
+  color: #251433;
+  background: linear-gradient(105deg, #e0d2ff, #f5bdf6);
   box-shadow:
-    0 6px 18px #6b3cea40,
-    inset 0 1px 0 #ffffff55;
+    0 6px 36px #be78ff44,
+    inset 0 1px 0 #ffffff99;
+  border-radius: 100px;
 }
 .homeActions button:hover {
   transform: translateY(-2px);
@@ -190,7 +187,7 @@ body:not(.landing) #home {
 }
 #homeHint,
 .homePreview figcaption {
-  color: #716c86;
+  color: var(--muted);
   font-size: 13px;
 }
 .homePreview {
@@ -209,12 +206,12 @@ body:not(.landing) #home {
 .screenDemo {
   width: 87%;
   padding: 0.75em;
-  background: #ffffffbd;
-  border: 1px solid white;
+  background: #ffffff0e;
+  border: 1px solid #ffffff35;
   border-radius: 2.3em;
   box-shadow:
-    0 18px 70px #43208d1c,
-    0 3px 12px #3c167e15,
+    0 18px 70px #0006,
+    0 3px 12px #7645cc22,
     0 0 0 1px #6444ba15;
 }
 .browserBar {
@@ -323,7 +320,7 @@ body:not(.landing) #home {
 .phoneBar {
   position: relative;
   padding: 0 0.5em;
-  font: 600 1.13em/1.1 Arial;
+  font: 600 1.13em/1.1 var(--ui);
 }
 .phoneBar span {
   margin-left: auto;
@@ -343,7 +340,7 @@ body:not(.landing) #home {
   height: 1.35em;
 }
 .demoBrand {
-  font: bold 1.58em Arial;
+  font: bold 1.58em var(--ui);
   letter-spacing: -0.04em;
   margin: 1.35em 0 1em;
 }
@@ -477,7 +474,12 @@ body:not(.landing) #home {
   margin: 0;
   text-align: left;
 }
+#guide li {
+  border-top: 1px solid #cfb8ff44;
+  padding-top: 24px;
+}
 #guide svg {
+  filter: drop-shadow(0 3px 12px #ab70ff66);
   width: 28px;
   height: 28px;
   color: var(--purple);
@@ -528,19 +530,6 @@ body:not(.landing) #home {
 .homeBottom {
   border-top: 1px solid var(--line);
   justify-content: space-between;
-}
-.landing #panel {
-  background: white;
-  color: #24213a;
-  box-shadow: 0 20px 80px #23195235;
-}
-.landing #raw {
-  background: #f8f7ff;
-  border-color: #dcd9ec;
-}
-.landing #go {
-  color: white;
-  background: #603de1;
 }
 .landing #toast {
   color: white;
@@ -740,7 +729,7 @@ header #update button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #524488;
+  color: var(--muted);
   font-size: 13px;
   margin-top: 8px;
   line-height: 1.6;
@@ -754,12 +743,14 @@ header #update button {
   scroll-margin-top: 16px;
 }
 .landing .help {
-  color: #554f69;
+  color: var(--muted);
 }
 .landing #raw::placeholder {
   color: #706985;
 }
 .landing #update {
+  background: #292042;
+  color: white;
   position: static;
   transform: none;
   margin: 12px auto;
@@ -826,22 +817,22 @@ header #update button {
   margin: 16px auto 8px;
   padding: 6px 12px;
   max-width: 26em;
-  color: #52496d;
+  color: var(--muted);
   border-radius: 14px;
   line-height: 1.65;
   text-wrap: balance;
 }
 #homeHint.phoneHint strong {
   display: block;
-  color: #39227b;
+  color: #f7f2ff;
   font-size: 15px;
   font-weight: 650;
   margin-bottom: 3px;
 }
 #homeHint.phoneHint:has(strong) {
   padding-block: 12px;
-  border: 1px solid #d6c9fa;
-  background: #f5f1ff;
+  border: 1px solid #a48bd3aa;
+  background: #27203e;
 }
 
 .theater:has(#update:not([hidden])) {

@@ -1,0 +1,96 @@
+export const reactions = {
+  clap: ['👏', '鼓掌'],
+  cheer: ['🥳', '喝彩'],
+  heart: ['💗', '比心'],
+  flower: ['🌹', '送花'],
+  six: ['🔥', '666'],
+  party: ['🎉', '礼炮'],
+}
+
+const cooldown = 2000
+export function reactionButtons(root, submit) {
+  for (const [kind, [symbol, label]] of Object.entries(reactions)) {
+    const b = document.createElement('button')
+    b.dataset.action = kind
+    b.setAttribute('aria-label', label)
+    b.textContent = symbol
+    b.onclick = () => {
+      if (!submit(kind)) return
+      for (const item of root.children) item.disabled = true
+      setTimeout(() => {
+        for (const item of root.children) item.disabled = false
+      }, cooldown)
+    }
+    root.append(b)
+  }
+}
+
+// Only the host renders effects. Never give a guest control of a URL or markup.
+let active,
+  until = 0
+export function clearReaction() {
+  if (!active) return
+  clearTimeout(active.timer)
+  active.sound.pause()
+  active.layer.remove()
+  active = null
+}
+
+export function react(kind, name, volume) {
+  if (typeof kind !== 'string' || !Object.hasOwn(reactions, kind)) return
+  if (performance.now() < until) return false
+  until = performance.now() + cooldown
+  clearReaction()
+  const [symbol] = reactions[kind]
+  const layer = document.createElement('div')
+  layer.id = 'audience'
+  layer.dataset.kind = kind
+  const badge = document.createElement('strong')
+  badge.textContent = symbol + ' ' + name
+  layer.append(badge)
+  document.body.append(layer)
+  const sound = new Audio('/effects/' + kind + '.wav')
+  sound.volume = volume * ({ clap: 0.62, six: 0.21, heart: 0.25 }[kind] ?? 0.38)
+  sound.play().catch(() => {}) // Autoplay restrictions must not interrupt the song.
+  active = { layer, sound, timer: setTimeout(clearReaction, cooldown) }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const burst = kind === 'party' || kind === 'cheer'
+    const petals = kind === 'flower'
+    const shapes = {
+      cheer: ['🥳', '✨', '⭐'],
+      party: ['🎉', '✨', '🎊'],
+      flower: ['🌹', '🌸', '💐'],
+    }
+    const symbols = shapes[kind] || [symbol]
+    for (let i = 0; i < (burst ? 36 : 20); i++) {
+      const particle = document.createElement('span')
+      particle.textContent = symbols[i % symbols.length]
+      const side = i % 2 ? 1 : -1
+      const drift = -side * (4 + Math.random() * (burst ? 20 : 7))
+      particle.style.left = 50 + side * (burst ? 45 : 30 + 16 * Math.random()) + '%'
+      particle.style.top = petals ? '-8%' : '100%'
+      layer.append(particle)
+      const y = (petals ? 1 : -1) * (60 + Math.random() * 40)
+      const frame = (x, y, turn, scale) =>
+        'translate(' + x + 'vw,' + y + 'vh) rotate(' + turn + 'deg) scale(' + scale + ')'
+      particle.animate(
+        [
+          { transform: frame(0, 0, 0, 0.5), opacity: 0 },
+          {
+            transform: frame(drift * 0.35, y * (burst ? 0.72 : 0.35), side * 20, 1),
+            opacity: 1,
+            offset: 0.35,
+          },
+          {
+            transform: frame(drift * 0.7, y * (burst ? 1 : 0.7), -side * 20, 1.2),
+            opacity: 1,
+            offset: 0.7,
+          },
+          { transform: frame(drift, burst ? y + 18 : y, side * 45, 0.7), opacity: 0 },
+        ],
+        { duration: 1100 + Math.random() * 400, delay: Math.random() * 450, fill: 'both' }
+      )
+    }
+  }
+  return true
+}

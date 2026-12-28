@@ -4,18 +4,18 @@
 :root {
   color-scheme: dark;
   --pad: clamp(22px, 4.3vw, 88px);
-  --soft: #c1bcd6;
-  --accent: #d2c1ff;
-  --rim: #ffffff1c;
-  --glass: #ffffff0e;
-  font:
-    16px/1.5 -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'PingFang SC',
-    'Microsoft YaHei',
-    'WenQuanYi Zen Hei',
-    sans-serif;
+  --accent: #d7bfff;
+  --soft: #c3bed9;
+  --rim: #d9caff21;
+  --glass: #d4c7ff0e;
+  --highlight: linear-gradient(112deg, #f2d3ff, #c4adff);
+  --surface: linear-gradient(125deg, #ffffff0d, #ffffff03);
+  --depth: 0 16px 64px #07041555, inset 0 1px #fff1;
+  --ui:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'PingFang SC', 'Microsoft YaHei',
+    'Noto Sans CJK SC', 'WenQuanYi Zen Hei', sans-serif;
+  font: 16px/1.5 var(--ui);
+  -webkit-font-smoothing: antialiased;
   color: #fcfaff;
   background: #100e21;
 }
@@ -112,9 +112,7 @@ nav,
 }
 .brand {
   white-space: nowrap;
-  font:
-    750 25px/1 Arial,
-    sans-serif;
+  font: 750 25px/1 var(--ui);
   letter-spacing: -1.15px;
   gap: 12px;
 }
@@ -281,9 +279,7 @@ footer {
 #timeline {
   width: 100%;
   gap: 17px;
-  font:
-    13px/1.4 Arial,
-    sans-serif;
+  font: 13px/1.4 var(--ui);
   font-variant-numeric: tabular-nums;
   color: #ece8f6;
 }
@@ -541,8 +537,17 @@ textarea {
 .guest #land {
   opacity: 0.25;
 }
-.guest {
-  background: linear-gradient(transparent, #0b0a18 86%) fixed;
+body.guest {
+  background:
+    radial-gradient(ellipse at 15% -5%, #4e377457, transparent 50%),
+    radial-gradient(ellipse at 105% 45%, #8e38652e, transparent 42%), #100e21;
+  background-attachment: fixed;
+}
+.guest #land {
+  opacity: 0.11;
+}
+.guest header {
+  box-shadow: inset 0 -1px #ffffff0b;
 }
 .guest #nickname {
   max-width: 35%;
@@ -1375,7 +1380,7 @@ body.theater #presence {
   height: 42px;
   padding: 0;
   color: var(--accent);
-  font: 600 15px Arial, sans-serif;
+  font: 600 15px var(--ui);
 }
 #largerLyrics {
   font-size: 19px;
@@ -1495,6 +1500,77 @@ body.theater #presence {
 #singers button {
   padding: 11px 18px;
 }
+.picks {
+  margin-top: 16px;
+}
+.picks > div {
+  display: grid;
+  gap: 6px;
+}
+.picks button {
+  min-height: 42px;
+  padding: 7px 3px;
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #d3cbea;
+  border-radius: 12px;
+}
+.pickTabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--glass);
+  border-radius: 15px;
+  padding: 4px;
+}
+.pickTabs button[aria-pressed='true'] {
+  background: #d9caff;
+  color: #251c38;
+  font-weight: 600;
+}
+.pickGroups {
+  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.pickGroups button {
+  border: 1px solid var(--rim);
+}
+.pickGroups button[aria-pressed='true'] {
+  background: #af85ff26;
+  border-color: #c9acff96;
+  color: white;
+}
+@media (max-width: 374px) {
+  .pickGroups button {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+}
+.picks p {
+  margin: 14px 0 8px;
+}
+.pickNames {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pickNames button {
+  display: block;
+  scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
+  background: var(--glass);
+  padding: 12px;
+  text-align: left;
+  font-size: 15px;
+  color: inherit;
+}
+.pickNames small {
+  display: block;
+  margin-top: 3px;
+}
+.row button.meta {
+  padding: 0;
+  text-align: left;
+  justify-content: stretch;
+  border-radius: 6px;
+  color: inherit;
+}
 #searchTools {
   justify-content: space-between;
   min-height: 33px;
@@ -1603,10 +1679,6 @@ body.theater #presence {
   margin: 3px 0 0;
   font-size: 13px;
 }
-#mobile:not([data-view='queue']) #phoneNext,
-#mobile[data-view='lyrics'] #mobileLine {
-  display: none;
-}
 #remote {
   margin-top: 12px;
 }
@@ -1638,6 +1710,66 @@ body.theater #presence {
   background: #d7c2ff19;
   color: #dec8ff;
   font-weight: 600;
+}
+.guest .tabs #nowPlaying {
+  flex: 0 0 50px;
+  height: 50px;
+  align-self: center;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #f2d4ff, #baa1ff);
+  color: #271541;
+  box-shadow: 0 3px 18px #9c6aff42;
+}
+#nowPlaying svg {
+  width: 27px;
+  height: 27px;
+}
+html:has(#panel[open] #playbackCard) {
+  overflow: hidden;
+}
+#panel:has(#playbackCard) {
+  width: min(100%, 640px);
+  max-width: 100%;
+  margin: auto auto 0;
+  border-radius: 26px 26px 0 0;
+  border-bottom: 0;
+  padding: 16px clamp(16px, 5vw, 28px) calc(26px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(ellipse at 105% -10%, #864b74, transparent 60%),
+    radial-gradient(ellipse at 0% 10%, #493280, transparent 80%), #18132f;
+}
+#panel:has(#playbackCard) #body {
+  margin-top: 10px;
+}
+#panel #playbackCard {
+  padding: 0;
+  background: none;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(32dvh, 300px);
+}
+#panel #mobileSong {
+  font-size: clamp(20px, 5.8vw, 26px);
+}
+#panel #phoneTime,
+#panel #remote {
+  margin-top: 20px;
+}
+#panel #remote button {
+  min-height: 48px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #panel[open]:has(#playbackCard) {
+    animation: slideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes slideUp {
+    from {
+      transform: translateY(100%);
+    }
+  }
 }
 #queueCount {
   position: absolute;
@@ -1786,11 +1918,11 @@ body.theater #presence {
   background: transparent;
 }
 #phoneProgress::-webkit-progress-value {
-  background: #e5ceff;
+  background: linear-gradient(90deg, #bea7ff, #ffa5dd);
   border-radius: 8px;
 }
 #phoneProgress::-moz-progress-bar {
-  background: #e5ceff;
+  background: linear-gradient(90deg, #bea7ff, #ffa5dd);
   border-radius: 8px;
 }
 
@@ -1910,30 +2042,6 @@ body.theater #presence {
 #phoneLyrics.full strong {
   font-size: inherit;
   font-weight: 750;
-}
-@media (max-height: 520px) {
-  #mobile[data-view='lyrics'] .mini {
-    display: grid;
-    grid-template-columns: 1fr 1.4fr;
-    align-items: center;
-    gap: 4px 12px;
-    padding-block: 6px;
-  }
-  #mobile[data-view='lyrics'] .mini .caption {
-    display: none;
-  }
-  #mobile[data-view='lyrics'] #remote {
-    grid-area: 1/2/3/3;
-    margin: 0;
-  }
-  #mobile[data-view='lyrics'] #phoneTime {
-    margin: 0;
-  }
-  #mobile[data-view='lyrics'] .mini strong {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   #phoneLyrics.full div {
@@ -2071,5 +2179,295 @@ body.theater #presence {
   .feedbackContact label,
   .feedbackContact input {
     min-width: 0;
+  }
+}
+
+#reactions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 20px;
+  gap: 6px;
+}
+#reactions button {
+  padding: 0;
+  height: 48px;
+  font-size: clamp(24px, 7vw, 30px);
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  border-radius: 14px;
+}
+#reactions button:hover:enabled {
+  background: #ffffff22;
+}
+@media (max-width: 360px) {
+  #panel:has(#playbackCard) {
+    padding-inline: 14px;
+  }
+  #reactions {
+    gap: 5px;
+  }
+}
+#audience {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+#audience strong {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+  top: clamp(60px, 17%, 18vh);
+  width: max-content;
+  max-width: 78vw;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 0.45em 1.1em;
+  font-size: clamp(16px, 2vw, 38px);
+  border-radius: 2em;
+  color: white;
+  background: #271742e6;
+  border: 1px solid #ffe4ff6e;
+}
+#audience span {
+  position: absolute;
+  font-size: clamp(26px, 4vw, 88px);
+  line-height: 1;
+  margin-left: -0.5em;
+}
+.guest .tabs {
+  background: #141126ee;
+  box-shadow: 0 -9px 36px #0c082833;
+}
+.guest .tabs button.active {
+  background: linear-gradient(#b895ff2b, #d5bcff0a);
+  color: #f2e6ff;
+}
+.guest .tabs #nowPlaying,
+#remote [data-cmd='play'],
+.primary,
+#filters button[aria-pressed='true'],
+.pickTabs button[aria-pressed='true'] {
+  background: var(--highlight);
+  color: #241630;
+  box-shadow: 0 4px 22px #af76f92b;
+}
+.guest .searchBox input#search {
+  background: #100b2159;
+  box-shadow: inset 0 2px 8px #0001;
+}
+#onlineSearch {
+  border-radius: 14px;
+}
+.pickTabs {
+  box-shadow: inset 0 0 0 1px var(--rim);
+}
+.pickNames button {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px #e5ceff10;
+}
+.pickNames button:has(small) {
+  border-left: 2px solid #d3acff80;
+}
+.pickNames button:has(small):nth-child(4n + 2),
+.pickNames button:has(small):nth-child(4n + 3) {
+  border-color: #f4aace88;
+}
+.queueTools button[aria-pressed='true'],
+.pickGroups button[aria-pressed='true'] {
+  background: #ceacff22;
+  color: #f7ecff;
+  box-shadow: inset 0 0 0 1px #ceabff44;
+}
+.guest .row {
+  border-color: #d6c4ff14;
+}
+.guest .row .add {
+  background: #d8baff12;
+  border-color: #dbbfff35;
+}
+.guest .songArt {
+  border-radius: 12px;
+  box-shadow: 0 5px 14px #0002;
+}
+.guest .row small {
+  color: #b8b1cd;
+}
+.guest #phoneLyrics.full div[aria-current] strong {
+  color: #fff7ff;
+  text-shadow: 0 0 28px #e9b1ff88;
+}
+.guest:has(#phoneLyrics) {
+  background: radial-gradient(ellipse at 50% 52%, #45265788, transparent 64%), #0e0d20;
+}
+#panel {
+  background:
+    radial-gradient(ellipse at 100% 0%, #6f46674f, transparent 55%),
+    linear-gradient(140deg, #2c2448, #17132d);
+  box-shadow: var(--depth);
+  color: #faf7ff;
+}
+#panel #close {
+  background: #ffffff0d;
+  color: #eee4ff;
+}
+#panel #body input:not([type='checkbox']):not([type='range']),
+#panel textarea {
+  background: #100d213d;
+}
+#panel summary {
+  font-weight: 600;
+}
+#panel .actions button:not(.primary):not(#end) {
+  background: var(--surface);
+}
+#toast {
+  box-shadow: var(--depth);
+}
+.theater header {
+  background: linear-gradient(110deg, #281d46, #141125 45%, #271931);
+  box-shadow: inset 0 -1px #c6b3ff13;
+}
+.hosting .mark {
+  filter: drop-shadow(0 0 10px #b67dff44);
+}
+.hosting:not(.theater) > #pin {
+  background: #17102899;
+  box-shadow: var(--depth);
+}
+.hosting #videoInfo small {
+  color: #ccc2e6;
+}
+.hosting #line {
+  text-shadow: 0 4px 30px #180a4277;
+}
+.hosting:not(.theater) footer {
+  background: linear-gradient(transparent, #0e0a22aa);
+}
+.hosting #settings,
+.hosting #screenMode {
+  background: #daceff0c;
+  box-shadow: inset 0 0 0 1px #e0cfff20;
+}
+
+#panel .phoneHero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+#panel .phoneHero .songArt > * {
+  width: clamp(56px, 18vw, 76px);
+  height: clamp(56px, 18vw, 76px);
+}
+#panel .phoneHero .songArt {
+  border-radius: 16px;
+  box-shadow: 0 8px 26px #0b082a70;
+}
+#panel #mobileSong small {
+  font-weight: 500;
+}
+#panel #mobileLine {
+  margin-top: 5px;
+}
+#panel #playbackCard .caption {
+  margin-bottom: 0;
+}
+#audience strong {
+  box-shadow: 0 0 25px #d985fb50;
+}
+#audience span {
+  filter: drop-shadow(0 0 10px #ff78bf66);
+}
+.theater #audience {
+  top: calc(var(--topbar) + var(--update-height, 0px));
+}
+.theater #audience strong {
+  top: 6%;
+}
+#audience span:nth-child(3n + 1) {
+  font-size: clamp(18px, 2.3vw, 54px);
+}
+#audience span:nth-child(5n) {
+  font-size: clamp(22px, 3vw, 68px);
+}
+#audience span:nth-child(3n)::after {
+  content: '✦';
+  position: absolute;
+  font-size: 0.36em;
+  top: -0.3em;
+  color: #ffdfef;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #audience strong {
+    animation: cheerIn 2s both;
+  }
+  @keyframes cheerIn {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, 20px) scale(0.88);
+    }
+    14%,
+    74% {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -16px);
+    }
+  }
+  #nowPlaying.playing svg path {
+    transform-origin: center;
+    animation: meter 0.75s ease-in-out infinite alternate;
+  }
+  #nowPlaying.playing svg path:nth-child(odd) {
+    animation-delay: -0.5s;
+  }
+  #nowPlaying.playing svg path:nth-child(3n) {
+    animation-duration: 0.5s;
+  }
+  @keyframes meter {
+    from {
+      transform: scaleY(0.48);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+  .pickNames button,
+  #phoneList > .searchBox,
+  .queueTools,
+  #timingTools {
+    animation: appear 0.2s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.45;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .homeActions button:hover {
+    box-shadow: 0 8px 42px #c895ff66;
+  }
+  #reactions button:active {
+    transform: scale(0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  button:active,
+  .homeActions button:hover {
+    transform: none;
   }
 }

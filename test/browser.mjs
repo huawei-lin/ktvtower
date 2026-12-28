@@ -1,3 +1,4 @@
+import { openPlayer, closePlayer } from './phone.mjs'
 import { stageRelease, applyRelease, checkUpdate } from './release.mjs'
 import { mockCatalog } from './silence.mjs'
 import { identify, mockArt } from './phone.mjs'
@@ -140,7 +141,8 @@ try {
       })
     )
     await host.getByText('2 人在线').waitFor()
-    for (const p of group) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
+    for (const p of group)
+      await p.locator('#phoneRoom').filter({ hasText: room }).waitFor({ state: 'attached' })
     assert.ok((await decode(host, '#pinCode')) === shared)
     await host.click('#settings')
     assert.ok((await decode(host, '#pinCode')) === shared)
@@ -171,7 +173,8 @@ try {
   const phone = process.env.TEST_SITE ? await singleScan() : await pair(host)
   const admin = await pair(host)
   await host.getByText('2 人在线').waitFor()
-  for (const p of [phone, admin]) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
+  for (const p of [phone, admin])
+    await p.locator('#phoneRoom').filter({ hasText: room }).waitFor({ state: 'attached' })
   await identify(phone, '小林')
   assert.equal(new URL(phone.url()).pathname, '/remote')
   await stageRelease(phone, { auto: true })
@@ -239,7 +242,9 @@ try {
     )
   )
   assert.equal(await extra.locator('audio').evaluate((a) => a.paused), true)
+  await openPlayer(admin)
   await admin.getByText('测试甲 · 来自', { exact: false }).waitFor()
+  await closePlayer(admin)
   await admin.getByRole('button', { name: '点歌 测试丙' }).click()
   await host
     .locator('#upNext')
@@ -266,15 +271,19 @@ try {
     .locator('#upNext')
     .filter({ hasText: /^测试丙$/ })
     .waitFor()
+  await openPlayer(phone)
   await phone.locator('[data-cmd=restart]').click()
   await host.waitForFunction(() => document.querySelector('#audio').currentTime < 1)
   await phone.waitForTimeout(300)
+  await openPlayer(admin)
   await Promise.all(
     [phone, admin].map((p) => p.locator('[data-cmd=next]').evaluate((b) => b.click()))
   )
   await phone.locator('#mobileLine').filter({ hasText: '标记 1' }).waitFor()
   await phone.locator('#mobileLine').filter({ hasText: '标记 2' }).waitFor()
+  await closePlayer(phone)
   assert.equal(await host.textContent('#line'), '测试丙')
+  await closePlayer(admin)
   await phone.click('#lyricsTab')
   await admin.click('#lyricsTab')
   await phone.click('#delayLine')
@@ -300,14 +309,17 @@ try {
   assert.equal(await host.isVisible('#update'), false)
   // Keep the previous mock release out of the next room's startup check.
   await host.unroute('**/version.json')
+  await openPlayer(phone)
   await phone.locator('[data-cmd=play]').click()
   await host.waitForFunction(() => document.querySelector('#audio').paused)
   await host.mouse.move(200, 80)
   await host.click('#settings')
   await host.uncheck('#shared')
   await phone.locator('#remote').waitFor({ state: 'hidden' })
+  await closePlayer(phone)
   assert.equal(await phone.locator('button[title="删除"]').count(), 0)
   await host.click('#close')
+  await openPlayer(admin)
   await admin.getByText('继续', { exact: true }).waitFor()
   const pausedAt = await admin.textContent('#phoneElapsed')
   await admin.waitForTimeout(1100)
@@ -327,6 +339,7 @@ try {
   await admin.waitForTimeout(1000)
   await admin.locator('[data-cmd=next]').click()
   await host.waitForSelector('#first:visible')
+  await closePlayer(admin)
   await extra.waitForFunction(
     async () =>
       !(await navigator.locks.query()).held.some((lock) => lock.name === 'ktvtower-player')
@@ -352,7 +365,9 @@ try {
     await otherPhone.goto(link)
   } else otherPhone = await pair(other)
   await identify(otherPhone, '小林')
+  await openPlayer(otherPhone)
   await otherPhone.locator('#phoneRoom').filter({ hasText: otherRoom }).waitFor({ timeout: 22000 })
+  await closePlayer(otherPhone)
   await Promise.all([
     admin.getByRole('button', { name: '点歌 测试甲' }).click(),
     otherPhone.getByRole('button', { name: '点歌 测试丙' }).click(),
@@ -363,6 +378,7 @@ try {
   assert.equal(await other.textContent('#title'), '测试丙')
   await admin.getByRole('button', { name: '点歌 测试乙' }).click()
   await host.locator('#upNext').filter({ hasText: '测试乙' }).waitFor()
+  await openPlayer(admin)
   await admin.locator('[data-cmd=play]').click()
   await host.waitForFunction(() => document.querySelector('#audio').paused)
   assert.equal(await other.textContent('#upNext'), '暂无待播歌曲')
@@ -387,6 +403,7 @@ try {
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
   await stageRelease(other)
+  await openPlayer(otherPhone)
   await otherPhone.locator('[data-cmd=play]').click()
   await other.waitForFunction(() => document.querySelector('audio').paused)
   await other.waitForSelector('#update', { state: 'hidden', timeout: 5000 })
@@ -395,9 +412,12 @@ try {
   await otherPhone.getByText('继续', { exact: true }).waitFor()
   await otherPhone.locator('[data-cmd=play]').click()
   await other.waitForFunction(() => !document.querySelector('audio').paused)
+  await closePlayer(otherPhone)
   await stageRelease(otherPhone, { auto: true })
+  await openPlayer(otherPhone)
   await otherPhone.locator('[data-cmd=next]').click()
   await other.waitForSelector('#first:visible')
+  await closePlayer(otherPhone)
   await otherPhone.waitForSelector('#update', { state: 'hidden' })
   assert.equal(
     await otherPhone.evaluate(() =>
@@ -441,7 +461,9 @@ try {
     await other.evaluate(() => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires),
     pausedDeadline
   )
+  await openPlayer(otherPhone)
   await otherPhone.getByText('等待大屏返回').waitFor()
+  await closePlayer(otherPhone)
   await otherPhone.getByRole('button', { name: '点歌 测试丙' }).click()
   await otherPhone.getByText('已点 2').waitFor()
   await other.click('#langSwitch')
@@ -451,8 +473,10 @@ try {
   await other.waitForSelector('#hint:visible')
   assert.equal(other.url(), new URL('/screen', url).href)
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
+  await openPlayer(otherPhone)
   await otherPhone.locator('[data-cmd=play]').click()
   await other.waitForFunction(() => !document.querySelector('#audio').paused)
+  await closePlayer(otherPhone)
   console.log('Passed: browse homepage and resume without disconnecting or losing the queue')
   const expiry = () =>
     other.evaluate(() => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires)

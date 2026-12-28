@@ -17,10 +17,16 @@ Queue songs and follow synced lyrics on your phone while the MV plays on your co
 
 | Phone Tab | Actions |
 | --- | --- |
-| Playing | View progress, upcoming queue, and history. Pause, resume, restart, skip, move to top, move up, or remove tracks |
+| Playing | View the queue and history. Move upcoming songs up or to the top, or remove them |
 | Lyrics | Browse full synced lyrics with the active line highlighted and smoothly scrolled. After manual scrolling, auto-follow resumes in about 4 seconds |
 | Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
-| Picks | Browse curated MVs and add them straight to the queue |
+| Picks | Tap **+** beside a featured MV to queue it, or browse songs and artists by category |
+
+The initial song list and Featured MVs group videos with the same title and artist across platforms. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. Tap a name to fill in Search and see local matches. Tap **Search** or press Enter for online results. Picks remembers your category when you return.
+
+Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Check the cover, progress, and next song. With playback permission, you can pause, resume, restart, or skip. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
+
+While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. Reduced motion replaces the animation with a static badge. The badge still appears if the browser blocks audio.
 
 <img src="docs/phone-en.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
 
@@ -83,10 +89,12 @@ Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepa
 | --- | --- |
 | `frontend/main.js`, `frontend/home/` | Entry point, bilingual homepage (`/` and `/en`), and silent preview; room modules load lazily on create, restore, or join |
 | `frontend/room/` | Big screen, phone remote, QR pairing, search results, and players |
+| `frontend/room/recommendations.json` | Search suggestions by category. Each song has a title and artist. Artist categories list names only |
 | `backend/room/` | Web Worker in the host browser that serializes queue, permission, and control state |
 | `backend/services/` | Public track metadata providers, ID validation, and source filtering |
 | `backend/signaling.js`, `backend/pairing.js` | Pairing and encrypted message relay |
 | `shared/` | Wire protocol, message encryption, nickname and media ID validation |
+| `public/effects/` | Short reaction sounds loaded on demand by the host |
 | `public/music/` | Optional licensed audio catalog (empty by default) |
 
 To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit. Optional Apple Music (MusicKit JS) reads server-side secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` to dynamically sign short-lived Developer Tokens without exposing the private key to browsers.

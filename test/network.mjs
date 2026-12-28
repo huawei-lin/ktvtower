@@ -1,3 +1,4 @@
+import { openPlayer, closePlayer } from './phone.mjs'
 import { mockCatalog } from './silence.mjs'
 import { identify, mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
@@ -94,7 +95,7 @@ try {
     await p.waitForSelector('#name:visible')
     await p.waitForSelector('#songs .row')
     await p.setViewportSize({ width: 390, height: 435 })
-    await p.evaluate(() => document.querySelector('#search').scrollIntoView())
+    await p.evaluate(() => window.scrollTo(0, 200))
     assert.ok(await p.evaluate(() => scrollY > 100))
   }
   async function checkTop(p) {
@@ -106,8 +107,9 @@ try {
         return (
           scrollY === 0 &&
           rect('header').top === 0 &&
-          rect('.mini').top >= rect('header').bottom &&
-          rect('#search').top >= rect('.mini').bottom &&
+          rect('.mini').height === 0 &&
+          rect('#nowPlaying').width >= 44 &&
+          rect('#search').top >= rect('header').bottom &&
           document.activeElement.id !== 'search'
         )
       },
@@ -119,7 +121,7 @@ try {
   await identify(lost, '断线测试')
   await checkTop(lost)
   await lost.tap('#search')
-  await lost.evaluate(() => document.querySelector('#search').scrollIntoView())
+  await lost.evaluate(() => window.scrollTo(0, 200))
   await lost.setViewportSize({ width: 390, height: 435 })
   await lost.waitForFunction(() => innerHeight === 435)
   assert.ok(await lost.evaluate(() => scrollY > 100 && document.activeElement.id === 'search'))
@@ -169,6 +171,11 @@ try {
     ['#sung', '#sung[aria-pressed=true]'],
     ['#lyricsTab', '#phoneLyrics'],
     ['#recommend', '#recommend[aria-current=page]'],
+    [
+      '.pickTabs button:text-is("歌曲")',
+      '.pickGroups button:text-is("KTV 必唱")[aria-pressed=true]',
+    ],
+    ['.pickGroups button:text-is("粤语")', '.pickGroups button:text-is("粤语")[aria-pressed=true]'],
     ['#pick', '#search'],
     ['[data-mode=karaoke]', '[data-mode=karaoke][aria-pressed=true]'],
     ['[data-mode=original]', '[data-mode=original][aria-pressed=true]'],
@@ -219,7 +226,7 @@ try {
     guests.map(async (p) => {
       await p.goto(shared)
       await p.getByText('已连接', { exact: true }).waitFor()
-      await p.locator('#phoneRoom').filter({ hasText: number }).waitFor()
+      await p.locator('#phoneRoom').filter({ hasText: number }).waitFor({ state: 'attached' })
     })
   )
   await host.getByText('2 人在线').waitFor()
@@ -313,9 +320,11 @@ try {
   await a.click('#pending')
   await a.locator('#phoneCopy:disabled').waitFor()
   await host.click('#close')
+  await Promise.all(guests.map(openPlayer))
   await a.click('[data-cmd=play]')
   await host.waitForFunction(() => document.querySelector('audio').paused)
   await b.getByText('已暂停', { exact: true }).waitFor()
+  await Promise.all(guests.map(closePlayer))
   await Promise.all(guests.map((p) => p.tap('#lyricsTab')))
   const playbackPosition = () => host.locator('audio').evaluate((el) => el.currentTime)
   const beforeAlign = await playbackPosition()
@@ -372,8 +381,10 @@ try {
   console.log(
     'Passed: touch drag, shared calibration, stale preview and delayed adjustment rejection without seeking'
   )
+  await openPlayer(b)
   await b.click('[data-cmd=next]')
   await host.waitForFunction(() => document.querySelector('#title').textContent === '测试乙')
+  await closePlayer(b)
   await b.getByText('拖动歌词可校准本曲', { exact: true }).waitFor()
   assert.ok(await b.isHidden('#alignLine'))
   await host.mouse.move(250, 80)

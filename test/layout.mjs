@@ -231,9 +231,10 @@ try {
                   )
                 }, 0)
             const bg = light(getComputedStyle(hint).backgroundColor)
-            return [hint, hint.querySelector('strong')].every(
-              (node) => (bg + 0.05) / (light(getComputedStyle(node).color) + 0.05) >= 4.5
-            )
+            return [hint, hint.querySelector('strong')].every((node) => {
+              const fg = light(getComputedStyle(node).color)
+              return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05) >= 4.5
+            })
           })
         )
         assert.equal(await mobile.isVisible('#stage'), false)

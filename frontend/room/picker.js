@@ -2,6 +2,7 @@ import { $, toast } from '../ui.js'
 import { presentation } from './live.js'
 import { resultTrack } from './online.js'
 import { validQuery } from '../../shared/media.js'
+import { browseSongs, recommendations } from './recommendations.js'
 
 export async function lookup(path, signal) {
   const response = await fetch('/api/' + path, {
@@ -15,16 +16,16 @@ export async function lookup(path, signal) {
 }
 
 let serial = 0
-export function picker(root, render, send, recommend = false, enabled, memory) {
-  if (recommend) {
-    root.insertAdjacentHTML('beforebegin', '<h3>精选 MV</h3>')
-    return (tracks, ready) =>
-      ready
-        ? presentation
-            .searchSongs(tracks, '', 'mv')
-            .filter((t) => enabled().includes(t.provider))
-            .slice(0, 20)
-        : []
+export function picker(root, render, send, enabled, memory, openSearch) {
+  function matches(state, query, mode, online) {
+    const tracks = presentation
+      .searchSongs(state.tracks, query, mode, online)
+      .filter((t) => !t.provider || enabled().includes(t.provider))
+    return query.trim() ? tracks : browseSongs(tracks, state)
+  }
+  if (openSearch) {
+    recommendations(root, memory, openSearch, render)
+    return (state, ready) => (ready && !root.hidden ? matches(state, '', 'mv').slice(0, 20) : [])
   }
   root.insertAdjacentHTML(
     'beforebegin',
@@ -172,9 +173,9 @@ export function picker(root, render, send, recommend = false, enabled, memory) {
     limit += 24
     render()
   }
-  function results(tracks, ready) {
+  function results(state, ready) {
     const lyricsFilter = filters.querySelector('[data-mode=lyrics]')
-    lyricsFilter.hidden = !tracks.some((t) => t.lyrics)
+    lyricsFilter.hidden = !state.tracks.some((t) => t.lyrics)
     if (ready && lyricsFilter.hidden && mode === 'lyrics') {
       mode = 'all'
       memory?.visit('library')
@@ -189,11 +190,7 @@ export function picker(root, render, send, recommend = false, enabled, memory) {
       more.hidden = true
       return []
     }
-    const results = ready
-      ? presentation
-          .searchSongs(tracks, input.value, mode, online)
-          .filter((t) => !t.provider || enabled().includes(t.provider))
-      : []
+    const results = ready ? matches(state, input.value, mode, online) : []
     $('matches').textContent = !ready
       ? ''
       : input.value.trim()
