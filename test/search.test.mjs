@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { media } from '../shared/media.js'
-import { mediaRequest } from '../backend/services/media.js'
+import { mediaRequest, resetYouTubeCache } from '../backend/services/media.js'
 import { searchSongs, singers } from '../frontend/room/search.js'
 import groups from '../frontend/room/songbook.json' with { type: 'json' }
 
@@ -33,7 +33,9 @@ test('local matching handles singers, pinyin, traditional Chinese and distinct e
   assert.ok(!searchSongs([], '无此候选曲目').length)
 })
 test('optional external search requires a configured key and only returns valid public IDs and titles', async (t) => {
-  const search = (env) => mediaRequest(new Request('https://example.org/api/youtube?q=test'), env)
+  resetYouTubeCache()
+  const search = (env, q = 'test') =>
+    mediaRequest(new Request('https://example.org/api/youtube?q=' + encodeURIComponent(q)), env)
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (new URL(url).pathname.endsWith('/videos')) {
       assert.equal(new URL(url).searchParams.get('id'), 'TestVideo01')
@@ -52,10 +54,52 @@ test('optional external search requires a configured key and only returns valid 
   })
   assert.equal((await search({})).status, 404)
   assert.equal(mock.mock.calls.length, 0)
-  const reply = await search({ YOUTUBE_API_KEY: 'test-key' })
+  const reply = await search({ YOUTUBE_API_KEY: 'test-key' }, 'Test  Query')
+  assert.equal(reply.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual((await reply.json()).tracks, [
     { ...media('yt:TestVideo01', 'A & B'), definition: 'hd' },
   ])
+  const callsAfterFirst = mock.mock.calls.length
+  const cached = await search({ YOUTUBE_API_KEY: 'test-key' }, '  test query ')
+  assert.equal(cached.headers.get('Cache-Control'), 'no-store')
+  assert.equal(mock.mock.calls.length, callsAfterFirst)
+  assert.deepEqual((await cached.json()).tracks, [
+    { ...media('yt:TestVideo01', 'A & B'), definition: 'hd' },
+  ])
+})
+
+test('YouTube search enters cooldown after quota exhaustion while still serving cached queries', async (t) => {
+  resetYouTubeCache()
+  const search = (q) =>
+    mediaRequest(new Request('https://example.org/api/youtube?q=' + encodeURIComponent(q)), {
+      YOUTUBE_API_KEY: 'test-key',
+    })
+  let upstreamCalls = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    upstreamCalls++
+    const u = new URL(url)
+    if (u.pathname.endsWith('/videos'))
+      return Response.json({ items: [{ id: 'TestVideo01', contentDetails: { definition: 'hd' } }] })
+    if (u.searchParams.get('q') === 'hit')
+      return Response.json({
+        items: [{ id: { videoId: 'TestVideo01' }, snippet: { title: 'Cached MV' } }],
+      })
+    return new Response(JSON.stringify({ error: { errors: [{ reason: 'quotaExceeded' }] } }), {
+      status: 403,
+    })
+  })
+  assert.equal((await search('hit')).status, 200)
+  const afterHit = upstreamCalls
+  assert.equal((await search('exhausted')).status, 502)
+  const afterQuota = upstreamCalls
+  assert.equal(afterQuota, afterHit + 1)
+  assert.equal((await search('another-uncached')).status, 502)
+  assert.equal(upstreamCalls, afterQuota)
+  const stillCached = await search('HIT')
+  assert.equal(stillCached.status, 200)
+  assert.equal((await stillCached.json()).tracks[0].id, 'yt:TestVideo01')
+  assert.equal(upstreamCalls, afterQuota)
+  resetYouTubeCache()
 })
 
 import { artwork, frameURL } from '../shared/media.js'

@@ -17,7 +17,7 @@
 | --- | --- |
 | 播放 | 查看待播、已唱和下一首。可以顶歌、重唱、切歌或撤回自己的待播歌曲 |
 | 歌词 | 查看当前及前后两行同步歌词。MV 的字幕以大屏视频为准 |
-| 搜索 | 输入后自动查询，按回车或点「搜索」立即查询。内置索引也支持繁体、拼音和首字母 |
+| 搜索 | 输入即时筛选内置曲库（支持繁体、拼音和首字母），按回车或点「搜索」在线查询多个平台 |
 | 推荐 | 浏览精选 MV，直接加入歌单 |
 
 <img src="docs/phone.png" alt="手机上的跨平台搜索、曲目封面和底部导航" width="300">
@@ -76,7 +76,7 @@ npm start
 | `shared/` | 连接协议、消息加密、昵称和媒体编号校验 |
 | `public/music/` | 可选的授权曲目索引，默认空白 |
 
-要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`。
+要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。
 
 ### 验证改动
 

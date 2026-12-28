@@ -188,6 +188,7 @@ try {
     r.fulfill({ json: {}, headers: { 'Access-Control-Allow-Origin': '*' } })
   )
   await a.fill('#search', '跨网测试')
+  await a.press('#search', 'Enter')
   await a.getByRole('button', { name: /点歌 跨网测试/ }).waitFor()
   assert.equal(await b.locator('#songs').getByText('跨网测试').count(), 0)
   for (const p of [a, host])

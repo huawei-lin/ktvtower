@@ -56,15 +56,43 @@ export function picker(root, render, send, recommend = false, enabled) {
     mode = 'all',
     online = [],
     request,
-    timer,
+    requestKey = '',
+    searchedKey = '',
     deadline
   function select(next) {
+    const prev = mode
     mode = next
     for (const b of filters.children)
       b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
     artists.hidden = mode !== 'singer'
-    if (mode === 'singer') input.value = ''
-    reset()
+    if (mode === 'singer') {
+      input.value = ''
+      reset()
+      return
+    }
+    if (mode === 'lyrics') {
+      cancel()
+      note('')
+      render()
+      return
+    }
+    const q = input.value.trim()
+    if (!q) {
+      reset()
+      return
+    }
+    if (!validQuery(q)) {
+      cancel()
+      online = []
+      searchedKey = ''
+      note('请输入歌名或歌手，请勿输入链接。')
+      render()
+      return
+    }
+    if (prev === 'singer' || prev === 'lyrics' || searchedKey !== q) {
+      if (!request) note('按回车或点「搜索」在线查找更多平台')
+    }
+    render()
   }
   for (const artist of singers) {
     const b = document.createElement('button')
@@ -79,42 +107,44 @@ export function picker(root, render, send, recommend = false, enabled) {
     if (e.target.dataset.mode) select(e.target.dataset.mode)
   }
   function cancel() {
-    clearTimeout(timer)
     clearTimeout(deadline)
     if (request) send({ op: 'cancelSearch' })
     request = null
+    requestKey = ''
   }
   function note(text) {
     status.hidden = !text
     status.textContent = text
   }
   function reset(immediate = false, composing = false) {
+    const q = input.value.trim()
+    const key = (mode === 'mv' ? 'mv:' : 'all:') + q
+    if (immediate && request && requestKey === key) return
     cancel()
     online = []
+    searchedKey = ''
     limit = 18
-    const q = input.value.trim()
     note('')
     if (mode !== 'lyrics' && mode !== 'singer' && q && !composing) {
       if (!validQuery(q)) note('请输入歌名或歌手，请勿输入链接。')
-      else if (immediate || q.length > 1 || /\p{Script=Han}/u.test(q)) {
+      else if (immediate) {
         note('正在搜索多个平台…')
-        timer = setTimeout(
-          () => {
-            request = ++serial
-            if (!send({ op: 'search', id: request, q, mv: mode === 'mv' })) {
-              request = null
-              note('连接大屏后可在线搜索。')
-              render()
-              return
-            }
-            deadline = setTimeout(() => {
-              cancel()
-              note('在线搜索超时，可重新搜索。')
-              render()
-            }, 10000)
-          },
-          immediate ? 0 : 400
-        )
+        request = ++serial
+        requestKey = key
+        if (!send({ op: 'search', id: request, q, mv: mode === 'mv' })) {
+          request = null
+          requestKey = ''
+          note('连接大屏后可在线搜索。')
+          render()
+          return
+        }
+        deadline = setTimeout(() => {
+          cancel()
+          note('在线搜索超时，可重新搜索。')
+          render()
+        }, 10000)
+      } else {
+        note('按回车或点「搜索」在线查找更多平台')
       }
     }
     render()
@@ -168,6 +198,8 @@ export function picker(root, render, send, recommend = false, enabled) {
     if (msg.done) {
       clearTimeout(deadline)
       request = null
+      requestKey = ''
+      searchedKey = input.value.trim()
       note(msg.partial ? '部分平台暂时不可用，可重试或选择已有结果。' : '')
     }
     render()
