@@ -1,6 +1,7 @@
 import { artwork } from '../../shared/media.js'
 import { $, icon } from '../ui.js'
 import { landscape } from '../landscape.js'
+import { homeCopy, pageLang, applyHomeLang } from './copy.js'
 
 function drawWave() {
   const canvas = $('wave')
@@ -27,13 +28,31 @@ function drawWave() {
   }
 }
 
-export function home(create) {
+let activePreview = 0
+let refreshPreview = () => {}
+
+export function home(create, options = {}) {
   $('siteHost').textContent = location.host
   $('createRoom').onclick = create
   document.querySelector('.privacyLink').onclick = () => {
     $('privacy').open = true
   }
-  if ($('demoSongs').childElementCount) return
+  const switcher = $('langSwitch')
+  if (switcher) {
+    switcher.onclick = options.onLanguage
+      ? (e) => {
+          e.preventDefault()
+          const next = pageLang() === 'en' ? 'zh' : 'en'
+          applyHomeLang(next)
+          refreshPreview()
+          options.onLanguage(next)
+        }
+      : null
+  }
+  if ($('demoSongs').childElementCount) {
+    refreshPreview()
+    return
+  }
   drawWave()
   landscape($('view'))
   // Silent preview. No external player is created.
@@ -51,12 +70,25 @@ export function home(create) {
     img.onerror = () => img.remove()
     img.src = artwork(id)
     art.append(img)
-    b.setAttribute('aria-label', '预览 ' + title)
     b.onclick = () => preview(i)
     $('demoSongs').append(b)
     return b
   })
+  function labelButtons() {
+    const t = homeCopy[pageLang()]
+    buttons.forEach((b, n) => {
+      b.setAttribute('aria-label', t.previewSong(samples[n].title))
+      b.setAttribute('aria-pressed', n === activePreview)
+      icon(
+        b.lastChild,
+        n === activePreview ? 'AudioLines' : 'Plus',
+        n === activePreview ? t.previewing : t.preview
+      )
+    })
+  }
+  refreshPreview = labelButtons
   function preview(i) {
+    activePreview = i
     const { title, artist, id } = samples[i]
     $('demoArtist').textContent = artist
     const image = $('demoMV')
@@ -78,10 +110,7 @@ export function home(create) {
     document
       .querySelectorAll('.demoWords > *')
       .forEach((el, n) => (el.textContent = [artist, title, 'MV'][n]))
-    buttons.forEach((b, n) => {
-      b.setAttribute('aria-pressed', n === i)
-      icon(b.lastChild, n === i ? 'AudioLines' : 'Plus', n === i ? '预览中' : '预览')
-    })
+    labelButtons()
   }
   preview(0)
 }

@@ -27,8 +27,7 @@ const sizes = [
   [1440, 900],
   [1920, 1080],
 ]
-const snap = async (label) =>
-  p.screenshot({ path: 'test-results/' + label + '.png', mask: [p.locator('#pinCode')] })
+const snap = async (label) => p.screenshot({ path: 'test-results/' + label + '.png', mask: [p.locator('#pinCode')] })
 async function inspect(area, selectors) {
   const errors = await p.evaluate(
     ([area, selectors]) => {
@@ -61,6 +60,63 @@ try {
   await mkdir('test-results', { recursive: true })
   await p.goto(url)
   p.setDefaultTimeout(7000)
+  assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN')
+  assert.equal(await p.textContent('#langSwitch'), 'English')
+  assert.equal(await p.getAttribute('#langSwitch', 'href'), '/en')
+  await Promise.all([p.waitForURL('**/en'), p.click('#langSwitch')])
+  assert.equal(await p.getAttribute('html', 'lang'), 'en')
+  assert.equal(await p.textContent('#langSwitch'), '中文')
+  assert.equal(await p.getAttribute('#langSwitch', 'href'), '/')
+  assert.equal(
+    await p.textContent('#homeHint'),
+    'Create a room on desktop; join on phones via QR code or invite link'
+  )
+  await p.reload()
+  assert.equal(new URL(p.url()).pathname, '/en')
+  assert.equal(await p.getAttribute('html', 'lang'), 'en')
+  await p.goto(url + 'en/')
+  assert.equal(new URL(p.url()).pathname, '/en')
+  assert.equal(await p.getAttribute('html', 'lang'), 'en')
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await snap('home-en')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await snap('mobile-home-en')
+  await p.setViewportSize({ width: 1280, height: 720 })
+  for (const hash of ['#guide', '#faq', '#home']) {
+    await p.click('a[href="' + hash + '"]')
+    assert.equal(new URL(p.url()).hash, hash)
+  }
+  await p.getByRole('button', { name: 'Preview 江南' }).click()
+  await p.waitForSelector('#demoMV:visible')
+  await p.click('.privacyLink')
+  assert.ok(await p.locator('#privacy').evaluate((el) => el.open))
+  await p.evaluate(() => document.querySelectorAll('details').forEach((el) => (el.open = true)))
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height })
+    await p.evaluate(() => (document.querySelector('#update').hidden = false))
+    await inspect(
+      'body',
+      '#update, #update button,.pitch > :not(.homeActions),#home button,#home .homeBar a,.demoWords > *,figcaption,#guide p,#faq summary,#faq p,.homeBottom a'
+    )
+    await p.evaluate(() => (document.querySelector('#update').hidden = true))
+    assert.ok(
+      await p.evaluate(() => {
+        const bottom = document.querySelector('.pitch').getBoundingClientRect().bottom
+        return ['.phoneDemo', '.screenDemo', 'figcaption'].every(
+          (s) => document.querySelector(s).getBoundingClientRect().top >= bottom
+        )
+      }),
+      'English demo overlaps the pitch at width ' + width
+    )
+    assert.equal(
+      await p.locator('.roomWord').evaluate((el) => el.getClientRects().length),
+      1,
+      'living room wrapped at width ' + width
+    )
+  }
+  await p.setViewportSize({ width: 1280, height: 720 })
+  await Promise.all([p.waitForURL(url), p.click('#langSwitch')])
+  assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN')
   assert.equal(await p.textContent('#homeHint'), '电脑创建房间，手机扫码或通过邀请链接加入')
   await p.context().route('https://github.com/**', (r) => r.fulfill({ body: 'GitHub' }))
   const [repository] = await Promise.all([p.waitForEvent('popup'), p.click('.source')])
@@ -127,6 +183,12 @@ try {
     assert.ok(!(await mobile.isVisible('#createRoom')))
     await mobile.evaluate(() => document.querySelector('#createRoom').click())
     assert.ok(await mobile.evaluate(() => !localStorage.getItem('ktvtower.host.v1')))
+    await Promise.all([mobile.waitForURL('**/en'), mobile.click('#langSwitch')])
+    await mobile.waitForSelector('#homeHint.phoneHint:visible')
+    assert.match(await mobile.textContent('#homeHint'), /create a room on a computer/i)
+    assert.ok(!(await mobile.isVisible('#createRoom')))
+    await Promise.all([mobile.waitForURL(url), mobile.click('#langSwitch')])
+    assert.equal(await mobile.getAttribute('html', 'lang'), 'zh-CN')
     await mobile.goto(url + '#r=invalid')
     await mobile.click('#phoneHome')
     await mobile.waitForSelector('#homeHint.phoneHint:visible')
@@ -146,22 +208,10 @@ try {
     await p.click('#settings')
     await p.click('#platforms summary')
     await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary')
-    assert.ok(
-      await p.evaluate(() =>
-        [...document.querySelectorAll('#panel input[type=checkbox]')]
-          .filter((el) => el.offsetWidth)
-          .every((el) => {
-            const r = el.getBoundingClientRect(),
-              label = el.parentElement.getBoundingClientRect()
-            return (
-              r.width >= 18 &&
-              r.width <= 24 &&
-              Math.abs(label.right - r.right) < 2 &&
-              Math.abs(label.top + label.height / 2 - r.top - r.height / 2) < 2
-            )
-          })
-      )
-    )
+    assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#panel input[type=checkbox]')].filter(el=>el.offsetWidth).every(el=>{
+      const r=el.getBoundingClientRect(), label=el.parentElement.getBoundingClientRect()
+      return r.width>=18 && r.width<=24 && Math.abs(label.right-r.right)<2 && Math.abs(label.top+label.height/2-r.top-r.height/2)<2
+    })))
     await p.click('#platforms summary')
     if (width === 320) {
       await p.waitForTimeout(300)
@@ -194,8 +244,8 @@ try {
   await p.waitForSelector('#screenMode[aria-label="全屏"]')
   assert.ok(await p.evaluate(() => !document.fullscreenElement))
   await p.click('#settings')
-  assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(), 0)
-  assert.doesNotMatch(await p.textContent('#panel'), /大屏显示|在本机记住房间|LX Music/)
+  assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(),0)
+  assert.doesNotMatch(await p.textContent('#panel'),/大屏显示|在本机记住房间|LX Music/)
   await p.click('#close')
   await p.click('#enlarge')
   if (process.env.TEST_SITE) {

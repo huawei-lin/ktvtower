@@ -6,6 +6,7 @@ import { random } from '../../shared/sealed.js'
 import { phoneMemory, monitorConnection } from './recovery.js'
 import { claimHost, hostSession, remembered } from '../session.js'
 import { home } from '../home/home.js'
+import { homeCopy, pageLang } from '../home/copy.js'
 import { $, modal, close, icon, toast } from '../ui.js'
 import { invitations, copyInvite } from './invitation.js'
 import { quickJoin, validInvitation, checkRoom } from './quick.js'
@@ -26,7 +27,6 @@ function paint() {
   landscape(land)
 }
 const homePage = $('home')
-const homeTitle = document.title
 function enterStage() {
   history.replaceState(null, '', guest ? '/remote' + location.hash : '/screen')
   document.title = guest ? 'KTV Tower · 点歌台' : 'KTV Tower · 房间大屏'
@@ -46,8 +46,15 @@ function enterStage() {
 // Browsing the homepage keeps the same worker, invitation and peer connections.
 function browseHome() {
   sync.stop()
-  history.replaceState(null, '', '/')
-  document.title = homeTitle
+  const applyPaused = (lang) => {
+    const t = homeCopy[lang]
+    history.replaceState(null, '', t.path)
+    document.title = t.title
+    const label = $('createRoom').querySelector('[data-t="createRoom"]')
+    if (label) label.textContent = t.resumeButton
+    else $('createRoom').firstChild.textContent = t.resumeButton + ' '
+    $('homeHint').textContent = t.pausedHint(roomNumber)
+  }
   close()
   if (state.current) {
     pendingSeek = position()
@@ -61,9 +68,8 @@ function browseHome() {
   homePage.after($('update'))
   homePage.hidden = false
   $('toast').hidden = true
-  home(resumeRoom)
-  $('createRoom').firstChild.textContent = '回到房间 '
-  $('homeHint').textContent = '房间 ' + roomNumber + ' 已暂停，手机仍可点歌。'
+  home(resumeRoom, { onLanguage: applyPaused })
+  applyPaused(pageLang())
   window.scrollTo(0, 0)
   tick(true)
 }
@@ -769,7 +775,7 @@ function endRoom() {
   sync.stop()
   captions.clear()
   session?.end()
-  history.replaceState({ ended: true }, '', '/')
+  history.replaceState({ ended: true }, '', homeCopy[pageLang()].path)
   if ($('returnHome')) $('returnHome').textContent = '正在解散…'
   stopSearches()
   admission?.stop()
@@ -1437,13 +1443,14 @@ export function launch() {
       },
       () => {
         opening = false
-        history.replaceState(null, '', '/')
+        const t = homeCopy[pageLang()]
+        history.replaceState(null, '', t.path)
         if ($('home').hidden) {
           $('home').hidden = false
           home(create)
         }
-        $('createRoom').textContent = '重新进入'
-        $('homeHint').textContent = '此浏览器已有房间，请切回原标签页。'
+        $('createRoom').textContent = t.busyButton
+        $('homeHint').textContent = t.busyHint
       }
     )
   }

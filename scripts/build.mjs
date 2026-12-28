@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
+import { homeCopy, renderHome } from '../frontend/home/copy.js'
+
 const bundle = async (entry, define = {}) =>
   (
     await build({
@@ -53,18 +55,37 @@ const main = named('main')
 modules.set('main.js', 'import "./' + main + '"')
 modules.set('app.js', 'export * from "./' + named('app') + '"')
 modules.set('chunk.js', modules.get(named('chunk')))
-const home = await readFile('frontend/home/index.html', 'utf8')
+const homeTemplate = await readFile('frontend/home/index.html', 'utf8')
 const stage = await readFile('frontend/room/stage.html', 'utf8')
-const html = (await readFile('frontend/index.html', 'utf8'))
-  .replace('./main.js', './' + main)
-  .replace('<!--HOME-->', () => home)
-  .replace('<!--ROOM-->', () => stage)
+const shell = await readFile('frontend/index.html', 'utf8')
 const css =
   (await readFile('frontend/style.css', 'utf8')) +
   '\n' +
   (await readFile('frontend/home/style.css', 'utf8'))
-const page = html.replace('/*STYLE*/', () => css)
-const hash = createHash('sha256').update(page)
+
+function buildPage(lang) {
+  const t = homeCopy[lang]
+  const zh = homeCopy.zh
+  return shell
+    .replace('<html lang="zh-CN">', '<html lang="' + t.htmlLang + '">')
+    .replace(
+      '<meta name="description" content="' + zh.description + '">',
+      '<meta name="description" content="' + t.description + '">'
+    )
+    .replace('<title>' + zh.title + '</title>', '<title>' + t.title + '</title>')
+    .replace(
+      '<span>' + zh.updateReady + '</span><button id="upgrade" title="' + zh.reloadTitle + '">' + zh.reload + '</button>',
+      '<span>' + t.updateReady + '</span><button id="upgrade" title="' + t.reloadTitle + '">' + t.reload + '</button>'
+    )
+    .replace('./main.js', './' + main)
+    .replace('<!--HOME-->', () => renderHome(homeTemplate, lang))
+    .replace('<!--ROOM-->', () => stage)
+    .replace('/*STYLE*/', () => css)
+}
+
+const zhPage = buildPage('zh')
+const enPage = buildPage('en')
+const hash = createHash('sha256').update(zhPage).update(enPage)
 for (const file of client.outputFiles) hash.update(file.contents)
 const live = (
   await build({
@@ -88,10 +109,6 @@ await writeFile(
   'dist/live-' + version + '.js',
   'export const release = "' + version + '";\n' + new TextDecoder().decode(live)
 )
-await writeFile(
-  'dist/index.html',
-  page.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-version="' + version + '">')
-)
 const licenses = [
   '../LICENSE',
   'tesseract.js/LICENSE.md',
@@ -106,26 +123,29 @@ const licenses = [
 const credits = await Promise.all(
   licenses.map(async (path) => path + '\n' + (await readFile('node_modules/' + path, 'utf8')))
 )
+const creditComment = '\n<!--\n' + credits.join('\n\n').replaceAll('--', '- -') + '\n-->\n'
 await writeFile(
   'dist/index.html',
-  '\n<!--\n' + credits.join('\n\n').replaceAll('--', '- -') + '\n-->\n',
-  { flag: 'a' }
+  zhPage.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-version="' + version + '">') +
+    creditComment
+)
+await writeFile(
+  'dist/en.html',
+  enPage.replace('<html lang="en">', '<html lang="en" data-version="' + version + '">') +
+    creditComment
 )
 // Serve the same shell on direct navigation or refresh of either clean URL.
 for (const route of ['screen', 'remote']) await cp('dist/index.html', 'dist/' + route + '.html')
 await writeFile('dist/_headers', await readFile('public/_headers'))
 
 // Language data and the WASM engine load only after capture consent.
-await mkdir('dist/ocr', { recursive: true })
-for (const lang of ['chi_sim', 'chi_tra']) {
-  const file = lang + '.traineddata.gz'
-  await cp(
-    'node_modules/@tesseract.js-data/' + lang + '/4.0.0_best_int/' + file,
-    'dist/ocr/' + file
-  )
+await mkdir('dist/ocr', {recursive:true})
+for(const lang of ['chi_sim','chi_tra']){
+  const file=lang+'.traineddata.gz'
+  await cp('node_modules/@tesseract.js-data/'+lang+'/4.0.0_best_int/'+file,'dist/ocr/'+file)
 }
-await cp('node_modules/tesseract.js/dist/worker.min.js', 'dist/ocr/worker.min.js')
-await cp('node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'dist/ocr/core.wasm.js')
+await cp('node_modules/tesseract.js/dist/worker.min.js','dist/ocr/worker.min.js')
+await cp('node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js','dist/ocr/core.wasm.js')
 await cp('public/music', 'dist/music', { recursive: true })
 
 await writeFile('dist/version.json', JSON.stringify({ version, schema: 1, files }))

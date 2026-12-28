@@ -1,8 +1,10 @@
 import { home } from './home/home.js'
+import { homeCopy, pageLang } from './home/copy.js'
 import { remembered, forget } from './session.js'
 import { updates } from './updates.js'
 import { $ } from './ui.js'
 
+const t = () => homeCopy[pageLang()]
 const invitation = () => /^#r=/.test(location.hash)
 // Feature and UA checks keep narrow desktop windows usable and exclude
 // phones even in landscape. This UI distinction is not an identity boundary.
@@ -13,7 +15,7 @@ const mobile =
 if (mobile) {
   $('createRoom').hidden = true
   $('createRoom').disabled = true
-  $('homeHint').textContent = '请在电脑上创建房间。手机扫码或打开邀请链接加入。'
+  $('homeHint').textContent = t().mobileHint
   $('homeHint').classList.add('phoneHint')
 }
 let room,
@@ -27,8 +29,8 @@ async function enter() {
   } catch {
     $('home').hidden = false
     home(() => location.reload())
-    $('createRoom').textContent = '重新加载'
-    $('homeHint').textContent = '点歌台加载失败，请检查网络后重试。'
+    $('createRoom').textContent = t().loadErrorButton
+    $('homeHint').textContent = t().loadErrorHint
     return
   } finally {
     loading = false
@@ -45,7 +47,9 @@ if (invitation() || (!mobile && navigator.locks && remembered())) {
   $('home').hidden = true
   enter()
 } else {
-  if (location.pathname !== '/') history.replaceState(null, '', '/')
+  if (location.pathname === '/en/') history.replaceState(null, '', '/en')
+  else if (location.pathname !== '/' && location.pathname !== '/en')
+    history.replaceState(null, '', '/')
   home(enter)
 }
 window.addEventListener('hashchange', () => {

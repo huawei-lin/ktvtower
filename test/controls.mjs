@@ -54,6 +54,7 @@ export function verify() {
     '#faq',
     '#home',
     '#privacy',
+    'langSwitch',
   ])
   for (const name of readdirSync('frontend', { recursive: true }).filter((n) =>
     /\.(js|html)$/.test(n)

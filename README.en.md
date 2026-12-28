@@ -1,0 +1,110 @@
+# KTV Tower
+
+[中文](README.md) · **English**
+
+Queue songs from your phone and sing along with synced lyrics or MVs on your computer or TV. No install or sign-up required—up to 24 phones can join with a single QR code.
+
+**[Open KTV Tower](https://ktvtower.huaweilin.dev/en)** · [中文主页](https://ktvtower.huaweilin.dev/) · [Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
+
+![KTV Tower homepage and interactive preview](docs/home.png)
+
+## Quick Start
+
+1. **Create a room on a computer.** Open the homepage (`/` in Chinese, `/en` in English) and click **Create Room** to open the big screen (`/screen`). Click the fullscreen icon next to Settings to mirror your screen or connect to a TV via HDMI. Keep the big-screen page open while singing.
+2. **Join from phones via QR code.** Scan the QR code on the big screen or open the full invitation link to open the mobile remote (`/remote`). Entering the path directly will not join a room. Click the QR code on the big screen or tap **Copy invite link** in the phone's Playing tab to share it. Works over both Wi-Fi and cellular networks. The six-digit room number is for verification only and cannot be used to join.
+3. **Enter a nickname and queue songs.** Online nicknames must be unique within a room. Type a song title or artist and tap **+** next to a track. It plays immediately when idle; otherwise it queues in order. Duplicate requests for the same version are added only once.
+4. **Dissolve the room when finished.** On the big screen, open **Room Settings → Dissolve Room** and confirm. Connected phones exit and the local room record is deleted. Return to the homepage to start a new room.
+
+| Phone Tab | Actions |
+| --- | --- |
+| Playing | View progress, upcoming queue, and history. Pause, resume, restart, skip, move to top, move up, or remove tracks |
+| Lyrics | Browse full synced lyrics with the active line highlighted and smoothly scrolled. After manual scrolling, auto-follow resumes in about 4 seconds |
+| Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
+| Picks | Browse curated MVs and add them straight to the queue |
+
+<img src="docs/phone.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
+
+## Synced Lyrics
+
+**Room Settings → LRCLIB Synced Lyrics** on the big screen is enabled by default. Embedded track lyrics always take priority. Once the web player reports playback progress and duration, the big screen sends only the song title and artist directly to [LRCLIB](https://lrclib.net/docs) and verifies duration in the browser. When matched, the current and next lines appear beneath the MV and sync to the phone's Lyrics tab. You can fine-tune timing for the current song in 0.5-second increments; it resets automatically on the next song.
+
+**MV Subtitle Auto-Calibration** In desktop Chrome or Edge with tab-region capture support, the host can click **Enable** in Settings and select only the current KTV Tower tab. First use downloads a ~7 MB Chinese recognition model. After closing Settings during playback, the browser compares subtitles near the bottom of the MV frame against the synced lyrics locally on your device and adjusts timing automatically after multiple consecutive matches. If no readable subtitles are present, the frame is restricted, or matching is uncertain, the original timing is kept. Manual adjustment pauses auto-calibration for the current track; resetting re-enables it.
+
+The app never captures audio and never saves or uploads video frames. Switching songs does not require re-authorizing capture. Clicking **Stop**, ending browser tab sharing, disabling synced lyrics, returning to the homepage, refreshing, or dissolving the room stops recognition. Re-enabling requires authorizing again.
+
+If no match is found, timestamps are missing, or the service is temporarily unavailable, playback continues as usual. MVs with intros, edits, or live segments may not match. Lookups never send room invitations, nicknames, or queues, and fetched lyrics are used only for the current track without being stored. Turning this option off stops lookups while keeping built-in track lyrics available.
+
+## Music Sources
+
+Open **Room Settings → Music Sources** on the big screen to enable multiple platforms at once. Changes sync to all phones while keeping the current track and upcoming queue intact. Tracks with the same title from different sources may be different versions—check the artist, cover art, and platform badge.
+
+- **QQ Music MV** uses public search suggestions and the Tencent Video player, automatically advancing when the main video finishes. Some songs do not have an available MV.
+- **YouTube** supports the platform player and mobile remote controls. If the browser blocks autoplay, click play inside the big-screen video.
+
+Only MVs that support automatic next-song playback are listed. When relevance ties, versions with HD metadata are prioritized; actual resolution depends on the platform and network. The top bar on the big screen shows **Title · Requester**, Up Next, and the QR code, with the online phone count displayed beneath the KTV Tower brand name on the top left.
+
+Members with playback control can pause or resume from their phones. A read-only progress bar appears below the current song on mobile. When a player reports elapsed time without total duration, only the timer is shown; when time is unavailable, the progress bar is hidden.
+
+After typing a title on your phone, pressing Enter or tapping **Search** queries both regular and karaoke/instrumental versions in parallel. Switch between **Original** and **Karaoke** without sending another search request. For queries like `彩虹 伴奏`, **All** puts matching versions first and labels remaining results as **Other versions**. If no karaoke match is found, switch back to **All** to browse other versions.
+
+**Karaoke** matches tracks based on title markers (such as `伴奏`, `卡拉 OK`, `Karaoke`) and karaoke catalogs. **Original** excludes labeled instrumentals, covers, and certain adaptations. Platform metadata may be incomplete—always verify the artist and version.
+
+Online search merges candidates from multiple public catalogs and cannot guarantee complete platform coverage. Regional restrictions, login gates, removals, or embed limits may prevent a video from playing; pick another version on your phone if that happens. This site never asks for music platform passwords or cookies. Only play music you own or are authorized to use.
+
+## Room Management
+
+- **Playback Permissions** The computer that created the room is always the host. In **Room Settings → Manage Members**, the host can grant or revoke admin privileges for multiple phones at any time. Admin status is cleared if a phone disconnects. When **Allow everyone to control playback** is turned off, only the host and admins can control playback, while regular members can still add songs and delete their own queued tracks.
+- **Queue Reordering** In the phone's **Playing → Up Next** list, the arrow-to-bar icon moves a song to the top, and the up arrow moves it up one slot. The first upcoming song only keeps the remove button. By default, anyone can tap the trash icon to remove any queued track; when shared controls are turned off, regular members can only remove their own requests.
+- **Member Management** Both the big screen and admin phones' **Playing** tab can remove regular members. Removal requires confirmation, immediately invalidates the old invitation, and keeps all other connected members and the queue intact. Anyone given the new invitation can rejoin. Turn off **Allow new members** to lock the room.
+- **Back to Homepage** Pauses playback while keeping connections open—click **Return to room** to resume. To start fresh with a new group, dissolve the current room first.
+- **Room Recovery** In browsers supporting Web Locks and local storage, rooms recover in the original browser by default. Rooms expire **72 hours** after the last user action; autoplay and page refreshes do not extend the expiry. Records that expire while closed are cleaned up the next time you open the site. On shared computers, dissolve the room before leaving.
+- **Updates** Desktop and mobile download new releases in the background. The homepage and idle rooms apply verified updates automatically. During playback, a **Reload** button appears for manual updates, or the update applies automatically once paused or the queue finishes. In-room updates refresh styles, built-in catalog, search filters, queue UI, and lyric display without interrupting playback or phone connections. Player, transport, and room worker changes take effect on the next full page load. Using the browser's own refresh button will still disconnect the current room.
+- **Feedback** Tap the speech-bubble icon at the top of the phone UI to choose **Feature Request** or **Report Issue**. Submitting requires a GitHub account and issues are public—never attach invitation links, QR codes, or personal data. Queuing and playback require no login.
+
+## Connection & Privacy
+
+Invitation links contain encryption keys—do not share screenshots or links publicly. Both the phone and computer need internet access, and do not need to be on the same Wi-Fi network. Pairing, song requests, and sync messages are relayed with end-to-end encryption, while audio and video play directly on the big screen. Returning a phone to the foreground checks the active connection; after a disconnect, the phone verifies the invitation and reconnects automatically if the room is still open, or you can tap **Reconnect**.
+
+The phone's current browser tab temporarily keeps your nickname, reconnect token, active tab, and search category. Refreshing restores the previous view, including Up Next and History, but never restores search terms or admin permissions. If your nickname is already taken, you will be asked to choose another. This tab record is cleared on room dissolution, removal, or returning to the homepage. Scanning the QR code into a new tab may require entering a nickname again.
+
+The room, queue, and playback state live in the host browser. Room members can see the playlist and requester nicknames; the app does not build cloud user profiles or store listening history. Phones send search queries to the big screen over the encrypted channel. The big screen queries some catalogs directly and forwards others through this site's API; search APIs and target platforms receive the query terms. The homepage and phones fetch cover images, and the big screen connects to video platforms. Network providers and content platforms may retain IP addresses and request timestamps.
+
+## Local Development
+
+Requires Node.js 22.18 or newer.
+
+```sh
+npm ci
+npm start
+```
+
+Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepage). This mode lets you test shared invitations, queuing, and permissions across multiple browsers on the same machine. Full online search and regression tests require the local HTTPS Worker below.
+
+| Path | Purpose |
+| --- | --- |
+| `frontend/main.js`, `frontend/home/` | Entry point, bilingual homepage (`/` and `/en`), and silent preview; room modules load lazily on create, restore, or join |
+| `frontend/room/` | Big screen, phone remote, QR pairing, search results, and players |
+| `backend/room/` | Web Worker in the host browser that serializes queue, permission, and control state |
+| `backend/services/` | Public track metadata providers, ID validation, and source filtering |
+| `backend/signaling.js`, `backend/pairing.js` | Pairing and encrypted message relay |
+| `shared/` | Wire protocol, message encryption, nickname and media ID validation |
+| `public/music/` | Optional licensed audio catalog (empty by default) |
+
+To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit.
+
+### Verifying Changes
+
+On first run, install the test browser with `npx playwright install chromium`. Run `npm test` for room logic and API unit tests, and `npm run test:browser` for the local preview.
+
+The full regression suite uses two terminals. In the first terminal, start the local HTTPS Worker:
+
+```sh
+npm run build
+npx wrangler dev --config wrangler.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
+```
+
+In the second terminal, run `npm run test:all`. Tests create temporary rooms covering multi-device pairing, permissions, queue conflicts, disconnects, expiry, responsive layouts, and UI controls. External players and search use mocked responses. You can also run `node test/covers.mjs` to verify live public metadata and real cover art (media and player requests are blocked).
+
+## License
+
+Code is licensed under the [MIT License](LICENSE). Third-party cover art, videos, and music remain the property of their respective rights holders.

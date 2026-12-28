@@ -1,0 +1,311 @@
+export const homeCopy = {
+  zh: {
+    htmlLang: 'zh-CN',
+    path: '/',
+    title: 'KTV Tower · 手机点歌，大屏开唱',
+    description:
+      '在电脑浏览器创建 KTV 房间，用手机扫码点歌，投屏到电视跟着同步歌词一起唱。开源、免安装、无需注册。',
+    updateReady: '新版本已就绪',
+    reload: '重新加载',
+    reloadTitle: '重新加载 KTV Tower',
+    navGuide: '使用方法',
+    navFaq: '常见问题',
+    langLabel: 'English',
+    langHref: '/en',
+    langTarget: 'en',
+    eyebrow: ['开源', '免安装', '无需注册'],
+    heroBefore: '把',
+    heroPlace: '客厅',
+    heroAfter: '变成 ',
+    heroSub1: '手机点歌，电脑播放。',
+    heroSub2: '投屏到电视，跟着歌词或 MV 唱。',
+    createRoom: '创建房间',
+    homeHint: '电脑创建房间，手机扫码或通过邀请链接加入',
+    mobileHint: '请在电脑上创建房间。手机扫码或打开邀请链接加入。',
+    loadErrorButton: '重新加载',
+    loadErrorHint: '点歌台加载失败，请检查网络后重试。',
+    resumeButton: '回到房间',
+    pausedHint: (roomNumber) => '房间 ' + roomNumber + ' 已暂停，手机仍可点歌。',
+    busyButton: '重新进入',
+    busyHint: '此浏览器已有房间，请切回原标签页。',
+    privacyLink: '点歌记录不上传至云端数据库 · 隐私说明',
+    previewLabel: '交互预览',
+    nowPlaying: '正在播放',
+    demoPick: '点歌',
+    previewCaption: '点击歌名预览 MV 封面',
+    previewSong: (title) => '预览 ' + title,
+    previewing: '预览中',
+    preview: '预览',
+    guideTitle: '使用方法',
+    guideSteps: [
+      {
+        title: '电脑创建房间',
+        body: '创建后保持网页打开。可通过屏幕镜像或 HDMI 连接电视。',
+      },
+      {
+        title: '手机扫码加入',
+        body: '所有人共用一张二维码。加入后填写昵称，同一房间内不能重名。',
+      },
+      {
+        title: '搜索与点歌',
+        body: '输入歌名、歌手或拼音首字母，点「＋」加入歌单。在「播放」页调整顺序。',
+      },
+    ],
+    faqTitle: '常见问题',
+    faq: [
+      {
+        summary: '支持哪些音乐平台？',
+        paragraphs: [
+          '支持 QQ 音乐和 YouTube 的 MV。点「搜索」在线查找，只显示支持自动接歌的版本，匹配度相同时优先高清。暂不支持登录音乐平台账号。',
+        ],
+      },
+      {
+        summary: 'MV 无法播放怎么办？',
+        paragraphs: [
+          '浏览器拦截自动播放时，在大屏视频中点击播放。若平台限制所在地区或播放权限，请在手机上选择其他版本。',
+        ],
+      },
+      {
+        summary: '可以同时开多个房间吗？',
+        paragraphs: [
+          '每台电脑可开一个房间。各房间的邀请、歌单和播放控制相互独立。刷新或关闭大屏网页会中断连接。',
+        ],
+      },
+      {
+        summary: '房间保留多久？',
+        paragraphs: [
+          '最后一次操作后保留 72 小时。使用原浏览器可恢复房间，自动播放和刷新不会续期。解散时立即删除本机记录。浏览器关闭期间过期的记录在下次打开时清除。',
+        ],
+      },
+      {
+        summary: '手机无法加入怎么办？',
+        paragraphs: [
+          '确认两台设备均已联网，大屏已打开并允许新成员加入。手机可使用 Wi-Fi 或移动网络。邀请失效时请扫描新码，房间号仅供核对。',
+        ],
+      },
+      {
+        id: 'privacy',
+        summary: '房间信息保存在哪里？',
+        paragraphs: [
+          '无需自建服务器。本站不建立用户档案，不将昵称、歌单或点歌记录写入云端数据库。房间成员可以看到昵称和歌单。',
+          '房主浏览器默认保存房间密钥、歌单和播放进度。解散房间时清除，最后一次操作后 72 小时自动过期。手机在当前标签页暂存昵称和重连凭据，收到解散或移除通知时清除。',
+          '手机和大屏通过网络连接。Cloudflare 托管网站并转发加密消息，可能留存 IP 和连接时间。请勿公开邀请链接。',
+          '手机将搜索词加密发送给大屏。大屏直接或经本站接口查询音乐平台。搜索服务会收到关键词，本站会临时缓存部分搜索结果。开启同步歌词后，大屏会向 LRCLIB 查询歌名和歌手。开启 MV 字幕自动校准后，画面仅在浏览器本机识别，不录音、不保存也不上传。封面和视频平台可见内容编号和网络地址。',
+        ],
+      },
+    ],
+    backToTop: '回到顶部 ↑',
+  },
+  en: {
+    htmlLang: 'en',
+    path: '/en',
+    title: 'KTV Tower · Queue on phone, sing on the big screen',
+    description:
+      'Create a KTV room in your desktop browser, queue songs from phones via QR code, and sing along on your TV with synced lyrics. Open source, no install, no sign-up.',
+    updateReady: 'Update ready',
+    reload: 'Reload',
+    reloadTitle: 'Reload KTV Tower',
+    navGuide: 'How it works',
+    navFaq: 'FAQ',
+    langLabel: '中文',
+    langHref: '/',
+    langTarget: 'zh-CN',
+    eyebrow: ['Open Source', 'No Install', 'No Sign-up'],
+    heroBefore: 'Turn your ',
+    heroPlace: 'living room',
+    heroAfter: ' into ',
+    heroSub1: 'Pick songs on your phone, play on your computer. ',
+    heroSub2: 'Cast to your TV and sing along with lyrics or MVs.',
+    createRoom: 'Create Room',
+    homeHint: 'Create a room on desktop; join on phones via QR code or invite link',
+    mobileHint:
+      'Please create a room on a computer. On a phone, scan the QR code or open an invite link to join.',
+    loadErrorButton: 'Reload',
+    loadErrorHint: 'Failed to load the room. Check your connection and try again.',
+    resumeButton: 'Return to room',
+    pausedHint: (roomNumber) => 'Room ' + roomNumber + ' is paused. Phones can still add songs.',
+    busyButton: 'Try again',
+    busyHint: 'A room is already open in this browser. Switch back to its tab.',
+    privacyLink: 'No song history stored in a cloud database · Privacy',
+    previewLabel: 'Interactive preview',
+    nowPlaying: 'Now playing',
+    demoPick: 'Songs',
+    previewCaption: 'Click a song to preview its MV cover',
+    previewSong: (title) => 'Preview ' + title,
+    previewing: 'Previewing',
+    preview: 'Preview',
+    guideTitle: 'How it works',
+    guideSteps: [
+      {
+        title: 'Create a room on desktop',
+        body: 'Keep the page open after creating a room. Mirror your screen or connect via HDMI to a TV.',
+      },
+      {
+        title: 'Scan with phones to join',
+        body: 'Everyone scans the same QR code. Enter a nickname to join—names must be unique within a room.',
+      },
+      {
+        title: 'Search and queue songs',
+        body: 'Search by title, artist, or initials, then tap "+" to queue. Reorder upcoming songs in the Playing tab.',
+      },
+    ],
+    faqTitle: 'FAQ',
+    faq: [
+      {
+        summary: 'Which music platforms are supported?',
+        paragraphs: [
+          'Supports QQ Music and YouTube MVs. Tap "Search" to look up tracks online—only versions that support automatic next-song playback are shown, prioritizing HD when relevance ties. Signing in to music platform accounts is not supported.',
+        ],
+      },
+      {
+        summary: "What if an MV won't play?",
+        paragraphs: [
+          'If the browser blocks autoplay, click play inside the big-screen video. If a platform restricts playback by region or permissions, choose another version on your phone.',
+        ],
+      },
+      {
+        summary: 'Can multiple rooms run at the same time?',
+        paragraphs: [
+          'Each computer can host one room. Invitations, queues, and playback controls are independent per room. Refreshing or closing the big-screen page interrupts the connection.',
+        ],
+      },
+      {
+        summary: 'How long is a room kept?',
+        paragraphs: [
+          'Rooms are kept for 72 hours after the last user action. You can resume in the same browser; autoplay and page refreshes do not extend the expiry. Dissolving a room immediately deletes the local record. Rooms that expire while the browser is closed are cleared on the next visit.',
+        ],
+      },
+      {
+        summary: "What if a phone can't join?",
+        paragraphs: [
+          'Make sure both devices are online and the big screen is open and accepting new members. Phones can use Wi-Fi or cellular data. If an invitation has expired, scan the new QR code—the room number is for verification only.',
+        ],
+      },
+      {
+        id: 'privacy',
+        summary: 'Where is room data stored?',
+        paragraphs: [
+          'No self-hosted server is required. This site does not create user profiles or store nicknames, playlists, or song history in a cloud database. Room members can see nicknames and the room playlist.',
+          'By default, the host browser saves the room key, playlist, and playback position locally. Ending the room clears the saved record. It expires after 72 hours of inactivity. Phones keep your nickname and reconnect token only in the current tab, and clear them when the room ends or you are removed.',
+          'Phones and the big screen connect over the internet. Cloudflare hosts the site and relays encrypted messages, and may log IP addresses and connection timestamps. Do not share invitation links publicly.',
+          "Phones send search terms to the big screen over the encrypted channel. The big screen queries music catalogs directly or through this site's API. Search providers receive the query terms, and this site temporarily caches some search results. When synced lyrics are enabled, the big screen queries LRCLIB with the song title and artist. When MV subtitle auto-calibration is enabled, frames are recognized locally in the browser—no audio is captured and nothing is saved or uploaded. Cover art and video platforms can see content IDs and network addresses.",
+        ],
+      },
+    ],
+    backToTop: 'Back to top ↑',
+  },
+}
+
+export function pageLang() {
+  return document.documentElement.lang?.toLowerCase().startsWith('en') ? 'en' : 'zh'
+}
+
+const escapeHtml = (value) =>
+  String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+export function renderHome(template, lang = 'zh') {
+  const t = homeCopy[lang] || homeCopy.zh
+  const values = {
+    navGuide: t.navGuide,
+    navFaq: t.navFaq,
+    langHref: t.langHref,
+    langTarget: t.langTarget,
+    langLabel: t.langLabel,
+    eyebrow0: t.eyebrow[0],
+    eyebrow1: t.eyebrow[1],
+    eyebrow2: t.eyebrow[2],
+    heroBefore: t.heroBefore,
+    heroPlace: t.heroPlace,
+    heroAfter: t.heroAfter,
+    heroSub1: t.heroSub1,
+    heroSub2: t.heroSub2,
+    createRoom: t.createRoom,
+    homeHint: t.homeHint,
+    privacyLink: t.privacyLink,
+    previewLabel: t.previewLabel,
+    nowPlaying: t.nowPlaying,
+    demoPick: t.demoPick,
+    previewCaption: t.previewCaption,
+    guideTitle: t.guideTitle,
+    faqTitle: t.faqTitle,
+    backToTop: t.backToTop,
+  }
+  t.guideSteps.forEach((step, i) => {
+    values['stepTitle' + i] = step.title
+    values['stepBody' + i] = step.body
+  })
+  t.faq.forEach((item, i) => {
+    values['faqSummary' + i] = item.summary
+    item.paragraphs.forEach((text, j) => {
+      values['faqBody' + i + '_' + j] = text
+    })
+  })
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    if (!(key in values)) throw Error('Missing home copy key: ' + key)
+    return escapeHtml(values[key])
+  })
+}
+
+export function applyHomeLang(lang) {
+  const t = homeCopy[lang] || homeCopy.zh
+  document.documentElement.lang = t.htmlLang
+  document.title = t.title
+  const desc = document.querySelector('meta[name="description"]')
+  if (desc) desc.content = t.description
+  const update = document.getElementById('update')
+  if (update) {
+    const label = update.querySelector('span')
+    const button = document.getElementById('upgrade')
+    if (label) label.textContent = t.updateReady
+    if (button) {
+      button.textContent = t.reload
+      button.title = t.reloadTitle
+    }
+  }
+  const home = document.getElementById('home')
+  if (!home) return
+  const set = (selector, text) => {
+    const el = home.querySelector(selector)
+    if (el) el.textContent = text
+  }
+  set('.homeBar a[href="#guide"]', t.navGuide)
+  set('.homeBar a[href="#faq"]', t.navFaq)
+  const switcher = document.getElementById('langSwitch')
+  if (switcher) {
+    switcher.textContent = t.langLabel
+    switcher.setAttribute('href', t.langHref)
+    switcher.setAttribute('hreflang', t.langTarget)
+    switcher.setAttribute('lang', t.langTarget)
+  }
+  home.querySelectorAll('[data-t]').forEach((el) => {
+    const key = el.dataset.t
+    if (key.startsWith('eyebrow')) el.textContent = t.eyebrow[Number(key.slice(7))]
+    else if (key in t) el.textContent = t[key]
+  })
+  const preview = home.querySelector('.homePreview')
+  if (preview) preview.setAttribute('aria-label', t.previewLabel)
+  const now = home.querySelector('.demoNow span')
+  if (now?.lastChild) now.lastChild.textContent = ' ' + t.nowPlaying
+  set('.demoPick', t.demoPick)
+  set('#guide h2', t.guideTitle)
+  home.querySelectorAll('#guide li').forEach((li, i) => {
+    const step = t.guideSteps[i]
+    if (!step) return
+    li.querySelector('h3').textContent = step.title
+    li.querySelector('p').textContent = step.body
+  })
+  set('#faq h2', t.faqTitle)
+  home.querySelectorAll('#faq details').forEach((details, i) => {
+    const item = t.faq[i]
+    if (!item) return
+    details.querySelector('summary').textContent = item.summary
+    details.querySelectorAll('p').forEach((p, j) => {
+      if (item.paragraphs[j] !== undefined) p.textContent = item.paragraphs[j]
+    })
+  })
+  set('.homeBottom a', t.backToTop)
+}
