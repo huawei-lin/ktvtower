@@ -359,6 +359,14 @@ try {
       document.querySelector('#phoneLyrics strong').textContent ===
       document.querySelector('#mobileLine').textContent
   )
+  // Browsing every page can outlast the silent fixture on slower runners.
+  // Use the real controls to hold the track until we test skipping it.
+  await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
+  await openPlayer(phone)
+  await phone.click('[data-cmd=play]')
+  await host.waitForFunction(() => document.querySelector('audio').paused)
+  await phone.locator('#playLabel').filter({ hasText: '继续' }).waitFor()
+  await closePlayer(phone)
   await phone.click('#recommend')
   await phone.getByText('精选 MV').waitFor()
   await checkPicks(20)
@@ -631,6 +639,10 @@ try {
   ])
   assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
   await openPlayer(phone)
+  assert.equal(await phone.textContent('#playLabel'), '继续')
+  await phone.click('[data-cmd=play]')
+  await host.waitForFunction(() => !document.querySelector('audio').paused)
+  await phone.locator('#playLabel').filter({ hasText: '暂停' }).waitFor()
   await phone.click('[data-cmd=next]')
   await host.locator('#first:visible').waitFor()
   await phone.waitForSelector('#phoneTime', { state: 'hidden' })
