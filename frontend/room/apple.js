@@ -61,6 +61,14 @@ function statesOf(kit) {
   )
 }
 
+function setReferrerPolicy(value) {
+  for (const el of document.querySelectorAll('meta[name="referrer"]')) el.remove()
+  const meta = document.createElement('meta')
+  meta.name = 'referrer'
+  meta.content = value
+  document.head.append(meta)
+}
+
 function normalizeStorefront(value) {
   return typeof value === 'string' && /^[a-z]{2}$/i.test(value) ? value.toLowerCase() : 'us'
 }
@@ -102,7 +110,14 @@ export function createApple() {
       busy = true
       try {
         const { music } = await ensureConfigured()
-        await music.authorize()
+        // Apple's authorize.music.apple.com popup reads document.referrer to store the
+        // opener origin in sessionStorage and initialize its postMessage Dispatch bridge.
+        setReferrerPolicy('strict-origin-when-cross-origin')
+        try {
+          await music.authorize()
+        } finally {
+          setReferrerPolicy('no-referrer')
+        }
         if (!music.isAuthorized) throw Error('未完成 Apple Music 授权')
         const subscribed =
           typeof music.hasMusicSubscription === 'function'

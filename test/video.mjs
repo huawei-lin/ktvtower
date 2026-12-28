@@ -101,6 +101,7 @@ try {
       addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
       removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
       async authorize() {
+        this.lastReferrerPolicy = document.querySelector('meta[name="referrer"]')?.content;
         this.isAuthorized = true;
         this.previewOnly = window.__applePreviewOnly === true;
         return 'mock-user-token';
@@ -1004,6 +1005,14 @@ try {
     .locator('#appleStatus')
     .filter({ hasText: /已登录 Apple Music（CN）/ })
     .waitFor()
+  assert.equal(
+    await host.evaluate(() => window.MusicKit.getInstance().lastReferrerPolicy),
+    'strict-origin-when-cross-origin'
+  )
+  assert.equal(
+    await host.evaluate(() => document.querySelector('meta[name="referrer"]')?.content),
+    'no-referrer'
+  )
   assert.equal(await host.isChecked('#sourceAM'), true)
   await host.uncheck('#sourceAM')
   await host.check('#sourceAM')
