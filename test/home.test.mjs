@@ -1,3 +1,4 @@
+import { configFor } from './deployment-fixture.mjs'
 import test from 'node:test'
 import { routes, invitationUrl } from '../frontend/routes.js'
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ test('bilingual homepage copy renders cleanly without missing tokens', () => {
 })
 
 test('production config and docs omit workers.dev backup address and link bilingual READMEs', () => {
-  const prod = JSON.parse(readFileSync('wrangler.production.jsonc', 'utf8'))
+  const prod = configFor('production')
   assert.equal(prod.workers_dev, false)
   const shell = readFileSync('frontend/index.html', 'utf8')
   assert.doesNotMatch(shell, /workers\.dev/)
@@ -47,7 +48,7 @@ test('production config and docs omit workers.dev backup address and link biling
 
 test('room, language links and shared invitations stay on the serving origin', () => {
   for (const name of ['test', 'production']) {
-    const config = JSON.parse(readFileSync('wrangler.' + name + '.jsonc', 'utf8'))
+    const config = configFor(name)
     const origin = 'https://' + config.routes[0].pattern
     for (const path of [...Object.values(routes), homeCopy.zh.langHref, homeCopy.en.langHref])
       assert.equal(new URL(path, origin).origin, origin)

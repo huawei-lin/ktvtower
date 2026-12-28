@@ -4,7 +4,7 @@
 
 手机点歌、看歌词，电脑或电视播放 MV。无需安装或注册，同一张二维码最多支持 24 部手机同时连接。
 
-**[打开 KTV Tower](https://ktvtower.huaweilin.dev/)** · [使用指南](#开始唱歌) · [本地开发](#本地开发) · [MIT 许可](LICENSE)
+[使用指南](#开始唱歌) · [本地开发](#本地开发) · [MIT 许可](LICENSE)
 
 ![KTV Tower 首页与互动预览](docs/home.png)
 
@@ -93,6 +93,18 @@ npm start
 
 自建站点如需接收反馈，请配置服务端邮件绑定 `FEEDBACK_MAIL`、已验证的发件地址 `FEEDBACK_FROM`、收件地址密钥 `FEEDBACK_TO` 和限流绑定 `FEEDBACK_LIMIT`。缺少配置时不会发送邮件。
 
+### 部署与提交
+
+本地开发直接使用 [wrangler.example.jsonc](wrangler.example.jsonc)。如需自动部署，在各站点的构建环境中分别设置 `KTV_DEPLOY_CONFIG`。以下是测试站的示例值。
+
+```json
+{"target":"test","name":"ktv-test","hostname":"ktv-test.example.org","sender":"feedback@mail.example.org","namespace":"101"}
+```
+
+`npm run build` 在项目根目录生成 `wrangler.test.jsonc`，可用 `npx wrangler deploy --config wrangler.test.jsonc` 部署。正式站将 `target` 改为 `production`，使用独立的服务名、域名和限流编号，部署文件为 `wrangler.production.jsonc`。自动构建时 `main` 仅用于测试，`stable` 仅用于正式发布。收件地址和 API 密钥只放在运行时密钥中。
+
+如需在提交前检查暂存文件和提交邮箱，先设置 GitHub 隐私邮箱，再运行 `git config --local core.hooksPath .githooks`。此检查只在当前克隆中生效。
+
 ### 验证改动
 
 首次运行先用 `npx playwright install chromium` 安装测试浏览器。执行 `npm test` 验证房间逻辑和接口，执行 `npm run test:browser` 测试本地预览版本。
@@ -101,7 +113,7 @@ npm start
 
 ```sh
 npm run build
-npx wrangler dev --config wrangler.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
+npx wrangler dev --config wrangler.example.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
 ```
 
 在第二个终端运行 `npm run test:all`。测试会创建临时房间，覆盖多设备配对、权限、队列冲突、断线、过期、布局及控件交互。外部播放器和搜索使用模拟响应。另可运行 `node test/covers.mjs` 联网验证公开元数据和真实封面，此检查会拦截音视频和播放器请求。

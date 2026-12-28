@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { deployment } from '../scripts/deployment.mjs'
+import { fixture } from './deployment-fixture.mjs'
+
+const build = (branch, config) =>
+  deployment({
+    WORKERS_CI: '1',
+    WORKERS_CI_BRANCH: branch,
+    KTV_DEPLOY_CONFIG: JSON.stringify(config),
+  })
+
+test('only the intended branch can generate each private deployment file', () => {
+  assert.equal(deployment({}), null)
+  for (const [target, branch] of [
+    ['test', 'main'],
+    ['production', 'stable'],
+  ]) {
+    const input = fixture(target)
+    const { filename, config, hostname } = build(branch, input)
+    assert.equal(filename, 'wrangler.' + target + '.jsonc')
+    assert.equal(hostname, input.hostname)
+    assert.equal(config.name, input.name)
+    assert.equal(config.vars.FEEDBACK_FROM, input.sender)
+    assert.equal(config.ratelimits[0].namespace_id, input.namespace)
+    assert.equal(config.durable_objects.bindings[0].name, 'PAIRING')
+    for (const wrong of ['stable', 'main', 'preview', undefined].filter((b) => b !== branch))
+      assert.throws(() => build(wrong, input), /branch/)
+  }
+})
+
+test('reject missing, malformed, sensitive or unsafe deployment inputs without echoing them', () => {
+  assert.throws(() => build('main'), /KTV_DEPLOY_CONFIG/)
+  assert.throws(
+    () => deployment({ KTV_DEPLOY_CONFIG: 'hidden' }),
+    /^Error: Missing or invalid KTV_DEPLOY_CONFIG JSON$/
+  )
+  for (const patch of [
+    { target: '../test' },
+    { name: '' },
+    { hostname: 'bad/path' },
+    { hostname: 'site.example.org; script-src *' },
+    { sender: 'hidden@invalid\n' },
+    { namespace: -1 },
+    { FEEDBACK_TO: 'hidden' },
+  ])
+    assert.throws(
+      () => build('main', { ...fixture('test'), ...patch }),
+      /^Error: Invalid KTV_DEPLOY_CONFIG fields$/
+    )
+})

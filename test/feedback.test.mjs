@@ -1,3 +1,4 @@
+import { configFor } from './deployment-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { feedback } from '../backend/services/feedback.js'
@@ -88,10 +89,8 @@ test('no mail sent for invalid requests, pasted invitations, limits or unavailab
 })
 
 test('test and stable use separate rooms, hosts, rate limits and feedback labels with no recipient in source', async () => {
-  const { readFile } = await import('node:fs/promises')
-  const read = async (name) => JSON.parse(await readFile('wrangler.' + name + '.jsonc', 'utf8'))
-  const prod = await read('production'),
-    stage = await read('test')
+  const prod = configFor('production'),
+    stage = configFor('test')
   assert.notEqual(prod.name, stage.name)
   assert.notEqual(prod.ratelimits[0].namespace_id, stage.ratelimits[0].namespace_id)
   assert.equal(prod.vars.FEEDBACK_TEST, '0')
@@ -99,7 +98,7 @@ test('test and stable use separate rooms, hosts, rate limits and feedback labels
   for (const config of [prod, stage]) {
     assert.equal(config.vars.FEEDBACK_TO, undefined)
     assert.deepEqual(config.routes, [
-      { pattern: config.name + '.huaweilin.dev', custom_domain: true },
+      { pattern: config.name + '.example.org', custom_domain: true },
     ])
     assert.equal(config.workers_dev, false)
     assert.deepEqual(config.send_email[0].allowed_sender_addresses, [config.vars.FEEDBACK_FROM])

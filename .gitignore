@@ -14,3 +14,13 @@ test-results/
 /AGENTS.md
 /.agents/
 /.codex/
+
+# Local deployment files and credentials
+wrangler*.json
+wrangler*.jsonc
+wrangler*.toml
+!wrangler.example.jsonc
+*.pem
+*.key
+*.p12
+*.pfx

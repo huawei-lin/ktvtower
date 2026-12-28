@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
+import { deployment } from './deployment.mjs'
 import { routes } from '../frontend/routes.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
 
@@ -19,6 +20,7 @@ const bundle = async (entry, define = {}) =>
     })
   ).outputFiles[0].text
 
+const site = deployment(process.env)
 const worker = await bundle('backend/room/worker.js')
 const catalog = JSON.parse(await readFile('frontend/room/songbook.json', 'utf8'))
 const pickSamples = (titles) =>
@@ -63,7 +65,10 @@ modules.set('app.js', 'export * from "./' + named('app') + '"')
 modules.set('chunk.js', modules.get(named('chunk')))
 const homeTemplate = await readFile('frontend/home/index.html', 'utf8')
 const stage = await readFile('frontend/room/stage.html', 'utf8')
-const shell = await readFile('frontend/index.html', 'utf8')
+const template = await readFile('frontend/index.html', 'utf8')
+const shell = site
+  ? template.replace("connect-src 'self'", "connect-src 'self' wss://" + site.hostname)
+  : template
 const css =
   (await readFile('frontend/style.css', 'utf8')) +
   '\n' +
@@ -172,6 +177,9 @@ await writeFile(
     '<html lang="en" data-version="' + version + '" data-runtime="' + runtime + '">'
   ) + creditComment
 )
+if (site)
+  await writeFile(site.filename, JSON.stringify(site.config, null, 2) + '\n', { mode: 0o600 })
+
 // Serve the same shell on direct navigation or refresh of either clean URL.
 for (const route of [routes.screen, routes.remote])
   await cp('dist/index.html', 'dist' + route + '.html')

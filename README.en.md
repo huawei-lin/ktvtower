@@ -4,7 +4,7 @@
 
 Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. No install or sign-up required—up to 24 phones can join with a single QR code.
 
-**[Open KTV Tower](https://ktvtower.huaweilin.dev/en)** · [Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
+[Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
 
 ![KTV Tower homepage and interactive preview](docs/home-en.png)
 
@@ -93,6 +93,18 @@ To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json
 
 For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`, verified sender `FEEDBACK_FROM`, recipient secret `FEEDBACK_TO` and rate limiter `FEEDBACK_LIMIT`. Incomplete configurations do not send mail.
 
+### Deployment and commits
+
+Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For automatic deployment, set `KTV_DEPLOY_CONFIG` in each site's build environment. A test site might use the following value.
+
+```json
+{"target":"test","name":"ktv-test","hostname":"ktv-test.example.org","sender":"feedback@mail.example.org","namespace":"101"}
+```
+
+`npm run build` generates `wrangler.test.jsonc` at the project root. Deploy with `npx wrangler deploy --config wrangler.test.jsonc`. For production, set `target` to `production`, use a separate service name, hostname and rate limit namespace, and deploy with `wrangler.production.jsonc`. Automated builds reserve `main` for testing and `stable` for production. Store the recipient and API credentials in runtime secrets only.
+
+To check staged files and commit emails locally, configure a GitHub noreply email and run `git config --local core.hooksPath .githooks` in your clone.
+
 ### Verifying Changes
 
 On first run, install the test browser with `npx playwright install chromium`. Run `npm test` for room logic and API unit tests, and `npm run test:browser` for the local preview.
@@ -101,7 +113,7 @@ The full regression suite uses two terminals. In the first terminal, start the l
 
 ```sh
 npm run build
-npx wrangler dev --config wrangler.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
+npx wrangler dev --config wrangler.example.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
 ```
 
 In the second terminal, run `npm run test:all`. Tests create temporary rooms covering multi-device pairing, permissions, queue conflicts, disconnects, expiry, responsive layouts, and UI controls. External players and search use mocked responses. You can also run `node test/covers.mjs` to verify live public metadata and real cover art (media and player requests are blocked).

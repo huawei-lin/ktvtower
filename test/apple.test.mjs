@@ -94,13 +94,10 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
     APPLE_KEY_ID: 'TESTKEY001',
     APPLE_PRIVATE_KEY: pem,
   }
-  const sources = await mediaRequest(new Request('https://ktvtower.huaweilin.dev/api/sources'), env)
+  const sources = await mediaRequest(new Request('https://ktv.example.org/api/sources'), env)
   assert.deepEqual(await sources.json(), { jamendo: false, youtube: false, apple: true })
 
-  const tokenResp = await mediaRequest(
-    new Request('https://ktvtower.huaweilin.dev/api/apple/token'),
-    env
-  )
+  const tokenResp = await mediaRequest(new Request('https://ktv.example.org/api/apple/token'), env)
   assert.equal(tokenResp.status, 200)
   assert.equal(tokenResp.headers.get('Cache-Control'), 'no-store')
   const { token, expires } = await tokenResp.json()
@@ -110,10 +107,7 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
   const payload = JSON.parse(new TextDecoder().decode(decodeBase64Url(p)))
   assert.deepEqual(header, { alg: 'ES256', kid: 'TESTKEY001' })
   assert.equal(payload.iss, 'TESTTEAM01')
-  assert.deepEqual(payload.origin, [
-    'https://ktvtower.huaweilin.dev',
-    'https://authorize.music.apple.com',
-  ])
+  assert.deepEqual(payload.origin, ['https://ktv.example.org', 'https://authorize.music.apple.com'])
   const valid = await crypto.subtle.verify(
     { name: 'ECDSA', hash: 'SHA-256' },
     publicKey,
@@ -174,7 +168,7 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
 
   const search = (q, storefront = 'cn', lang) =>
     mediaRequest(
-      new Request('https://ktvtower.huaweilin.dev/api/search', {
+      new Request('https://ktv.example.org/api/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ q, enabled: ['am'], storefront, ...(lang ? { lang } : {}) }),
