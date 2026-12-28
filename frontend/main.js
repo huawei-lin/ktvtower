@@ -6,6 +6,8 @@ import { $ } from './ui.js'
 
 const t = () => homeCopy[pageLang()]
 const invitation = () => /^#r=/.test(location.hash)
+// A phone restores the selected tab, not a document offset from the old list.
+if (invitation()) history.scrollRestoration = 'manual'
 // Feature and UA checks keep narrow desktop windows usable and exclude
 // phones even in landscape. This UI distinction is not an identity boundary.
 const mobile =

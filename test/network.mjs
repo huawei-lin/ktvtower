@@ -86,7 +86,50 @@ try {
   })
   await lost.goto(shared.replace('/remote#r=', '/#r='))
   await lost.waitForFunction(() => location.pathname === '/remote')
+  // Simulate a keyboard reducing the viewport and panning the page while
+  // the first nickname dialog is still open. No native keyboard in headless mode.
+  async function panBehindDialog(p) {
+    await p.waitForSelector('#name:visible')
+    await p.waitForSelector('#songs .row')
+    await p.setViewportSize({ width: 390, height: 435 })
+    await p.evaluate(() => document.querySelector('#search').scrollIntoView())
+    assert.ok(await p.evaluate(() => scrollY > 100))
+  }
+  async function checkTop(p) {
+    await p.waitForSelector('#panel', { state: 'hidden' })
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.waitForFunction(
+      () => {
+        const rect = (s) => document.querySelector(s).getBoundingClientRect()
+        return (
+          scrollY === 0 &&
+          rect('header').top === 0 &&
+          rect('.mini').top >= rect('header').bottom &&
+          rect('#search').top >= rect('.mini').bottom &&
+          document.activeElement.id !== 'search'
+        )
+      },
+      null,
+      { timeout: 3000 }
+    )
+  }
+  await panBehindDialog(lost)
   await identify(lost, '断线测试')
+  await checkTop(lost)
+  await lost.tap('#search')
+  await lost.evaluate(() => document.querySelector('#search').scrollIntoView())
+  await lost.setViewportSize({ width: 390, height: 435 })
+  await lost.waitForFunction(() => innerHeight === 435)
+  assert.ok(await lost.evaluate(() => scrollY > 100 && document.activeElement.id === 'search'))
+  await lost.reload()
+  await lost.waitForSelector('#songs .row')
+  await checkTop(lost)
+  await lost.waitForFunction(
+    () => document.querySelector('#nickname span').textContent === '断线测试'
+  )
+  console.log(
+    'Passed: phone starts at the top after keyboard dismissal and reload; user search scroll preserved'
+  )
   const restored = async () => {
     await lost.waitForFunction(
       () =>
@@ -181,6 +224,10 @@ try {
   for (const p of [host, ...guests]) assert.equal(await p.evaluate(() => window.rtcAttempts), 0)
   console.log('Passed: encrypted network connections only, no direct attempts')
   const [a, b] = guests
+  await panBehindDialog(a)
+  await a.tap('#close')
+  await checkTop(a)
+  await a.tap('#nickname')
   await Promise.all(
     guests.map(async (p) => {
       await p.fill('#name', '阿明')

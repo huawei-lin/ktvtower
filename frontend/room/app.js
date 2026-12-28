@@ -426,6 +426,24 @@ async function loadCatalog() {
   publishLibrary()
 }
 const memory = guest ? phoneMemory(sharedCode) : null
+// A mobile keyboard can pan the document behind the nickname dialog. Its
+// viewport may finish resizing after the dialog closes. Yield to the first
+// user gesture so normal scrolling and search focus always take precedence.
+function startPhoneAtTop() {
+  const controller = new AbortController()
+  const { signal } = controller
+  const stop = () => controller.abort()
+  const reset = () => {
+    if (!signal.aborted) window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+  for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'focusin'])
+    window.addEventListener(event, stop, { signal, passive: true, capture: true })
+  window.visualViewport?.addEventListener('resize', reset, { signal })
+  setTimeout(stop, 800)
+  reset()
+  requestAnimationFrame(reset)
+}
+
 function phone() {
   bindFeedback()
   let ended = false,
@@ -455,7 +473,8 @@ function phone() {
     location.reload()
   }
   $('checkRoom').onclick = () => check()
-  let joined = false
+  let joined = false,
+    firstEntry = true
   const alive = monitorConnection(
     () => channel,
     () => {
@@ -616,6 +635,11 @@ function phone() {
         if (saved && ticket)
           channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
         else editName()
+        if (firstEntry) {
+          firstEntry = false
+          if ($('panel').open) $('panel').addEventListener('close', startPhoneAtTop, { once: true })
+          else startPhoneAtTop()
+        }
         if (view === 'queue' || view === 'history') show(view)
         else renderList()
       }
@@ -744,7 +768,7 @@ function editName(added) {
   )
   const input = $('name')
   input.value = nickname
-  input.focus()
+  input.focus({ preventScroll: true })
   $('save').textContent = added ? '确认并点歌' : nickname ? '保存' : '开始点歌'
   input.onkeydown = (e) => {
     if (!e.isComposing && e.key === 'Enter') $('save').click()
