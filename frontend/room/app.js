@@ -1031,7 +1031,7 @@ function show(page, query = '') {
     )
   if (query) {
     $('search').value = query
-    findSongs.reset()
+    findSongs.reset(true)
     $('onlineSearch').focus()
     return
   }

@@ -1,4 +1,5 @@
 import { editionQuery, editionOf } from '../../shared/edition.js'
+import { featured } from './featured.js'
 import groups from './songbook.json' with { type: 'json' }
 import { media, providers, videoProviders } from '../../shared/media.js'
 
@@ -10,28 +11,6 @@ const compact = (value) =>
 const keys = (name, aliases = '') => [
   compact(name),
   ...aliases.split(/\s+/).map(compact).filter(Boolean),
-]
-const featured = [
-  '晴天',
-  '光年之外',
-  '江南',
-  '十年',
-  '倔强',
-  '遇见',
-  '勇气',
-  '告白气球',
-  '后来',
-  '小幸运',
-  '知足',
-  '稻香',
-  '演员',
-  '童话',
-  '朋友',
-  '红豆',
-  'Perfect',
-  'Hello',
-  'Love Story',
-  'Yellow',
 ]
 const favorites = new Map(featured.map((name, i) => [name, i]))
 const catalog = groups.flatMap(({ artist, aliases, songs }) => {

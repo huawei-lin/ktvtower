@@ -1,4 +1,6 @@
 import { searchLimit, searchWindowMs, concurrentSearches } from '../../shared/limits.js'
+import { featured } from './featured.js'
+import groups from './recommendations.json' with { type: 'json' }
 import { windowLimit } from './frequency.js'
 import { editionQuery } from '../../shared/edition.js'
 import { sify } from 'chinese-conv'
@@ -108,10 +110,21 @@ export function resultTrack(row) {
   return track
 }
 
+// Only published names can become cache keys. Keep validated packets separate
+// so that a hit respects the same relay message limit as a network response.
+const names = new Set([
+  ...featured,
+  ...Object.values(groups.歌曲)
+    .flat()
+    .map(([title]) => title),
+  ...Object.values(groups.歌手).flat(),
+])
+const picks = new Map()
 const active = new Set()
 export function stopSearches() {
   for (const job of active) job.abort()
   active.clear()
+  picks.clear()
 }
 export function searchFor(peer, touch) {
   const canSearch = windowLimit(searchLimit, searchWindowMs)
@@ -133,6 +146,15 @@ export function searchFor(peer, touch) {
     const job = (current = new AbortController())
     active.add(job)
     try {
+      const key = names.has(q) && JSON.stringify([q, !!mv, enabled, storefront, lang])
+      const cached = key && picks.get(key)
+      if (cached && cached.until > Date.now()) {
+        touch()
+        cached.packets.forEach((tracks, i) =>
+          reply(tracks, i === cached.packets.length - 1, false, false)
+        )
+        return
+      }
       const delay = last + 400 - Date.now()
       if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
       if (job.signal.aborted) return
@@ -163,6 +185,7 @@ export function searchFor(peer, touch) {
         queries.push(vocal(title, signal, enabled), videos(title, signal))
       }
       if (!queries.length) return reply([], true, false)
+      const packets = []
       let left = queries.length,
         limited = false,
         partial = false
@@ -189,9 +212,15 @@ export function searchFor(peer, touch) {
           } catch {
             partial = true
           }
-          if (!job.signal.aborted) reply(tracks, --left === 0, partial, limited)
+          if (job.signal.aborted) return
+          if (tracks.length) packets.push(tracks)
+          reply(tracks, --left === 0, partial, limited)
         })
       )
+      if (key && !job.signal.aborted && !partial && !limited && packets.length) {
+        if (picks.size >= 64) picks.delete(picks.keys().next().value)
+        picks.set(key, { until: Date.now() + 3600000, packets })
+      }
     } finally {
       active.delete(job)
       if (current === job) current = null

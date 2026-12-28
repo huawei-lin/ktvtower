@@ -21,9 +21,17 @@ export function phoneMemory(token) {
     ? entry.filter
     : 'all'
   let collection = typeof entry?.collection === 'string' ? entry.collection : ''
+  let collectionPage =
+    Number.isSafeInteger(entry?.collectionPage) && entry.collectionPage > 0
+      ? entry.collectionPage
+      : 0
   function save() {
     try {
-      if (entry) sessionStorage.setItem(key, JSON.stringify({ ...entry, page, filter, collection }))
+      if (entry)
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({ ...entry, page, filter, collection, collectionPage })
+        )
       else sessionStorage.removeItem(key)
     } catch {}
   }
@@ -37,9 +45,18 @@ export function phoneMemory(token) {
     get collection() {
       return collection
     },
+    get collectionPage() {
+      return collectionPage
+    },
+    set collectionPage(value) {
+      if (collectionPage === value) return
+      collectionPage = value
+      if (entry) save()
+    },
     set collection(value) {
       if (collection === value) return
       collection = value
+      collectionPage = 0
       if (entry) save()
     },
     visit(next, mode = 'all') {

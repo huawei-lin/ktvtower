@@ -4,20 +4,21 @@
 :root {
   color-scheme: dark;
   --pad: clamp(22px, 4.3vw, 88px);
-  --accent: #d7bfff;
-  --soft: #c3bed9;
-  --rim: #d9caff21;
   --glass: #d4c7ff0e;
-  --highlight: linear-gradient(112deg, #f2d3ff, #c4adff);
-  --surface: linear-gradient(125deg, #ffffff0d, #ffffff03);
-  --depth: 0 16px 64px #07041555, inset 0 1px #fff1;
   --ui:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'PingFang SC', 'Microsoft YaHei',
     'Noto Sans CJK SC', 'WenQuanYi Zen Hei', sans-serif;
   font: 16px/1.5 var(--ui);
   -webkit-font-smoothing: antialiased;
   color: #fcfaff;
-  background: #100e21;
+
+  --highlight: linear-gradient(125deg, #f4daff, #c5b4ff 72%, #b2b0ff);
+  --accent: #d5c4ff;
+  --soft: #c1bfd7;
+  --rim: #dfdaff26;
+  --surface: linear-gradient(135deg, #b5afff16, #c9baff0b);
+  --depth: 0 20px 65px #03031470, inset 0 1px #fff2;
+  background: #0f0f23;
 }
 [hidden] {
   display: none !important;
@@ -56,7 +57,7 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid #b39afc;
+  outline: 3px solid #ede6ff;
   outline-offset: 3px;
 }
 @media (hover: hover) {
@@ -535,6 +536,10 @@ textarea {
   align-items: center;
   box-shadow: inset 0 -1px #ffffff0b;
   height: 62px;
+
+  background: #101024e8;
+  border-bottom: 1px solid #dfd6ff15;
+  backdrop-filter: blur(22px);
 }
 .guest header .brand {
   display: contents;
@@ -572,8 +577,8 @@ textarea {
 }
 body.guest {
   background:
-    radial-gradient(ellipse at 15% -5%, #4e377457, transparent 50%),
-    radial-gradient(ellipse at 105% 45%, #8e38652e, transparent 42%), #100e21;
+    radial-gradient(ellipse at 10% 0%, #49438b48, transparent 55%),
+    radial-gradient(ellipse at 98% 48%, #46325f40, transparent 50%), #0f0f23;
   background-attachment: fixed;
 }
 .guest #land {
@@ -1091,10 +1096,11 @@ body.theater {
   padding: 0 var(--edge);
   column-gap: clamp(14px, 2.6vw, 64px);
   row-gap: 0;
-  background: linear-gradient(100deg, #201934, #12101e 58%, #17142a);
   border-bottom: 1px solid var(--rim);
   opacity: 1;
   pointer-events: auto;
+
+  background: linear-gradient(110deg, #252345, #101024 52%, #1f1d38);
 }
 .theater:has(> #pin:not([hidden])) header {
   padding-right: calc(var(--code-size) + var(--edge) + 20px);
@@ -1498,7 +1504,7 @@ body.theater #presence {
   }
   #mobile #filters button {
     padding-inline: 2px;
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 #filters button,
@@ -1526,10 +1532,10 @@ body.theater #presence {
 }
 .picks > div {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .picks button {
-  min-height: 42px;
+  min-height: 44px;
   padding: 7px 3px;
   font-size: 14px;
   white-space: normal;
@@ -1569,21 +1575,120 @@ body.theater #presence {
 .picks p {
   margin: 14px 0 8px;
 }
+
+.picks .pickToolbar,
+.pickPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pickToolbar {
+  margin: 8px 0;
+}
+.pickToolbar p {
+  margin: 0;
+  font-size: 13px;
+}
+.pickPager {
+  flex: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pickPager button {
+  border: 1px solid var(--rim);
+  background: var(--glass);
+  border-radius: 22px;
+  padding: 6px clamp(7px, 3vw, 16px);
+}
 .pickNames {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pickNames button {
-  display: block;
-  scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom));
-  background: var(--glass);
-  padding: 12px;
+  justify-content: flex-start;
+  scroll-margin-bottom: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px #e5ceff12;
+  padding: clamp(6px, 2.2vw, 10px);
+  gap: clamp(6px, 2vw, 10px);
   text-align: left;
   font-size: 15px;
+  line-height: 1.4;
   color: inherit;
+  font-weight: 600;
 }
 .pickNames small {
+  text-wrap: balance;
   display: block;
   margin-top: 3px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--soft);
+}
+.pickArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(36px, 11.8vw, 54px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #63578f, #44346a);
+  box-shadow: 0 4px 14px #0003;
+  overflow: hidden;
+}
+.pickArt::before {
+  content: attr(data-initial);
+  font-size: 1.25em;
+}
+.pickArt img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pickNames:has([data-action='pickArtist']) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pickNames button[data-action='pickArtist'] {
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+  padding: 7px 2px;
+  font-size: 14px;
+  font-weight: 500;
+  background: transparent;
+  box-shadow: none;
+}
+[data-action='pickArtist'] .pickArt {
+  width: clamp(56px, 17vw, 80px);
+  border-radius: 50%;
+}
+@media (min-width: 600px) {
+  .pickNames {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pickNames:has([data-action='pickArtist']) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (hover: hover) {
+  .pickNames button:hover:enabled {
+    background: #c9b5ff20;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guest .tabs button.active svg,
+  .pickArt {
+    animation: revealPick 180ms ease-out;
+  }
+  @keyframes revealPick {
+    from {
+      opacity: 0.45;
+      transform: translateY(3px);
+    }
+  }
 }
 .row button.meta {
   padding: 0;
@@ -1705,42 +1810,68 @@ body.theater #presence {
 }
 .guest .tabs {
   position: fixed;
-  inset: auto 0 0;
   z-index: 4;
-  background: #151229f5;
-  border-top: 1px solid var(--rim);
-  padding: 6px max(6px, calc(50vw - 320px)) calc(6px + env(safe-area-inset-bottom));
   margin: 0;
-  gap: 0;
-  backdrop-filter: blur(18px);
+
+  inset: auto max(10px, calc(50vw - 315px)) calc(8px + env(safe-area-inset-bottom));
+  padding: 4px 6px;
+  gap: 6px;
+  background: linear-gradient(140deg, #332e4eef, #201e37f2);
+  border: 1px solid #e1d4ff2e;
+  border-radius: 40px;
+  box-shadow:
+    inset 0 1px #fff1,
+    0 8px 26px #03011177;
+  backdrop-filter: blur(22px);
 }
 .guest .tabs button {
   position: relative;
   flex: 1;
   flex-direction: column;
   padding: 5px 0;
-  gap: 4px;
-  border-radius: 14px;
-  font-size: 13px;
-  color: var(--soft);
+
+  height: 54px;
+  color: #c4c1d8;
+  font-size: 12px;
+  gap: 3px;
+  border-radius: 32px;
 }
 .guest .tabs button.active {
-  background: #d7c2ff19;
-  color: #dec8ff;
+  color: #f2deff;
+  background: linear-gradient(155deg, #daa2ff24, #bc9eff0f);
+  box-shadow: inset 0 1px #ffffff12;
   font-weight: 600;
 }
 .guest .tabs #nowPlaying {
-  flex: 0 0 50px;
-  height: 50px;
+  flex: 0 0 48px;
   align-self: center;
   border-radius: 50%;
-  background: linear-gradient(140deg, #f2d4ff, #baa1ff);
+  background: var(--highlight);
   color: #271541;
-  box-shadow: 0 3px 18px #9c6aff42;
+
+  height: 48px;
+  box-shadow:
+    inset 0 1px 2px #fffd,
+    inset 0 -2px 4px #8363c660,
+    0 4px 16px #995bff5e,
+    0 0 0 4px #e6ccff0f;
 }
-#nowPlaying svg {
-  width: 27px;
-  height: 27px;
+.guest .tabs svg {
+  width: 22px;
+  height: 22px;
+}
+.guest .tabs #nowPlaying svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.3;
+}
+.guest .tabs button.active svg {
+  stroke-width: 2.3;
+  color: #edcaff;
+  filter: drop-shadow(0 0 6px #cd96ff66);
+}
+html:has(body.guest) {
+  scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
 }
 html:has(#panel[open] #playbackCard) {
   overflow: hidden;
@@ -1792,8 +1923,9 @@ html:has(#panel[open] #playbackCard) {
 #queueCount {
   position: absolute;
   top: 0;
-  left: 54%;
-  font-size: 10px;
+  left: calc(50% + 6px);
+  pointer-events: none;
+  font-size: 11px;
   border-radius: 12px;
   padding: 1px 5px;
   color: #231635;
@@ -2001,7 +2133,7 @@ html:has(#panel[open] #playbackCard) {
 #mobile[data-view='lyrics'] {
   height: calc(100vh - 62px);
   height: calc(100dvh - 62px);
-  padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
 }
@@ -2247,15 +2379,6 @@ html:has(#panel[open] #playbackCard) {
   line-height: 1;
   margin-left: -0.5em;
 }
-.guest .tabs {
-  background: #141126ee;
-  box-shadow: 0 -9px 36px #0c082833;
-}
-.guest .tabs button.active {
-  background: linear-gradient(#b895ff2b, #d5bcff0a);
-  color: #f2e6ff;
-}
-.guest .tabs #nowPlaying,
 #remote [data-cmd='play'],
 .primary,
 #filters button[aria-pressed='true'],
@@ -2265,25 +2388,14 @@ html:has(#panel[open] #playbackCard) {
   box-shadow: 0 4px 22px #af76f92b;
 }
 .guest .searchBox input#search {
-  background: #100b2159;
-  box-shadow: inset 0 2px 8px #0001;
+  background: #09091d88;
+  box-shadow: inset 0 1px 4px #01011355;
 }
 #onlineSearch {
   border-radius: 14px;
 }
 .pickTabs {
   box-shadow: inset 0 0 0 1px var(--rim);
-}
-.pickNames button {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px #e5ceff10;
-}
-.pickNames button:has(small) {
-  border-left: 2px solid #d3acff80;
-}
-.pickNames button:has(small):nth-child(4n + 2),
-.pickNames button:has(small):nth-child(4n + 3) {
-  border-color: #f4aace88;
 }
 .queueTools button[aria-pressed='true'],
 .pickGroups button[aria-pressed='true'] {
@@ -2295,29 +2407,32 @@ html:has(#panel[open] #playbackCard) {
   border-color: #d6c4ff14;
 }
 .guest .row .add {
-  background: #d8baff12;
-  border-color: #dbbfff35;
+  border-color: var(--rim);
+
+  background: var(--glass);
+  color: #e0cdff;
 }
 .guest .songArt {
   border-radius: 12px;
   box-shadow: 0 5px 14px #0002;
 }
 .guest .row small {
-  color: #b8b1cd;
+  color: var(--soft);
 }
 .guest #phoneLyrics.full div[aria-current] strong {
   color: #fff7ff;
   text-shadow: 0 0 28px #e9b1ff88;
 }
 .guest:has(#phoneLyrics) {
-  background: radial-gradient(ellipse at 50% 52%, #45265788, transparent 64%), #0e0d20;
+  background: radial-gradient(ellipse at 50% 52%, #39356192, transparent 68%), #0f0f23;
 }
 #panel {
-  background:
-    radial-gradient(ellipse at 100% 0%, #6f46674f, transparent 55%),
-    linear-gradient(140deg, #2c2448, #17132d);
   box-shadow: var(--depth);
   color: #faf7ff;
+
+  background:
+    radial-gradient(ellipse at 100% 0%, #51489052, transparent 58%),
+    linear-gradient(140deg, #24233e, #17172c);
 }
 #panel #close {
   background: #ffffff0d;

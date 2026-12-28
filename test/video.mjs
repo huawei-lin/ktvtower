@@ -86,6 +86,8 @@ try {
   const queries = [],
     appleLangs = [],
     lyricQueries = []
+  let resumeSearch, holdSearch
+  const recommendations = ['晴天', 'Love Story', '跳楼机', '周杰伦']
   let simulateMissing = false
   const mockMusicKit = `(() => {
     const States = { none: 0, loading: 1, playing: 2, paused: 3, stopped: 4, ended: 5, seeking: 6, waiting: 8, stalled: 9, completed: 10 };
@@ -227,6 +229,10 @@ try {
           )
             errors.push('unexpected search client or referrer')
           queries.push(q)
+          if (recommendations.includes(q)) {
+            const tracks = [{ id: 'qq:TestVideo08', title: q + ' 线上版本', artist: '测试歌手' }]
+            return holdSearch.then(() => route.fulfill({ json: { tracks } }))
+          }
           const tracks =
             q === '示例'
               ? [{ id: 'jm:123', title: '示例曲目 · 测试歌手' }]
@@ -271,8 +277,14 @@ try {
         }
         return route.continue()
       }
-      if (['i.ytimg.com', 'puui.qpic.cn', 'is1-ssl.mzstatic.com'].includes(target.hostname)) {
+      if (
+        ['i.ytimg.com', 'puui.qpic.cn', 'y.gtimg.cn', 'is1-ssl.mzstatic.com'].includes(
+          target.hostname
+        )
+      ) {
         if (request.headers().referer) errors.push('unexpected cover referrer')
+        if (target.hostname === 'y.gtimg.cn' && simulateMissing)
+          return route.fulfill({ status: 404 })
         if (simulateMissing && target.hostname === 'puui.qpic.cn') {
           if (target.pathname.includes('vpic_cover')) return route.fulfill({ status: 404 })
           return route.fulfill({
@@ -374,9 +386,24 @@ try {
   await phone.waitForSelector('#toast', { state: 'hidden' })
   const tab = (name) => phone.locator('.pickTabs').getByText(name, { exact: true })
   const category = (name) => phone.locator('.pickGroups').getByText(name, { exact: true })
+  const deferSearch = () => {
+    holdSearch = new Promise((resolve) => {
+      resumeSearch = resolve
+    })
+  }
+  const finishSearch = async (name) => {
+    assert.match(await phone.textContent('#searchStatus'), /正在搜索/)
+    resumeSearch()
+    await phone.getByText(name + ' 线上版本', { exact: true }).waitFor()
+    await phone.waitForSelector('#searchStatus', { state: 'hidden' })
+    assert.equal(queries.at(-1), name)
+  }
+  assert.deepEqual(queries, [])
+  deferSearch()
   await phone.locator('button.meta').filter({ hasText: '晴天' }).click()
   assert.equal(await phone.inputValue('#search'), '晴天')
   assert.equal(await phone.locator('#songs strong').getByText('晴天', { exact: true }).count(), 2)
+  await finishSearch('晴天')
   await phone.click('#recommend')
   for (const [type, groups] of Object.entries(collections)) {
     await tab(type).click()
@@ -384,12 +411,43 @@ try {
     for (const [label, items] of Object.entries(groups)) {
       await category(label).click()
       assert.equal(await category(label).getAttribute('aria-pressed'), 'true')
+      const actual = []
+      assert.equal(await phone.isVisible('.pickPager'), items.length > 12)
+      assert.ok(await phone.isDisabled('#previousPicks'))
+      for (let start = 0; start < items.length; start += 12) {
+        if (start) await phone.click('#nextPicks')
+        assert.equal(
+          await phone
+            .locator(
+              '.pickArt[aria-hidden=true] img[alt=""][loading=lazy][referrerpolicy=no-referrer]'
+            )
+            .count(),
+          Math.min(12, items.length - start)
+        )
+        actual.push(...(await phone.locator('.pickNames button').allTextContents()))
+      }
       assert.deepEqual(
-        await phone.locator('.pickNames button').allTextContents(),
-        items.map((item) => (Array.isArray(item) ? item.join('') : item))
+        actual,
+        items.map((item) => (Array.isArray(item) ? item[0] + item[1] : item))
       )
+      assert.ok(await phone.isDisabled('#nextPicks'))
+      if (items.length > 12) {
+        await phone.click('#previousPicks')
+        assert.equal(
+          await phone.textContent('.pickPager span'),
+          Math.ceil(items.length / 12) - 1 + ' / ' + Math.ceil(items.length / 12)
+        )
+      }
     }
   }
+  await tab('歌曲').click()
+  await category('KTV 必唱').click()
+  await phone.click('#nextPicks')
+  const secondPage = await phone.locator('.pickNames button').allTextContents()
+  await phone.click('#pending')
+  await phone.click('#recommend')
+  assert.deepEqual(await phone.locator('.pickNames button').allTextContents(), secondPage)
+  assert.deepEqual(queries, ['晴天'])
   for (const [type, label, name] of [
     ['歌曲', '英语', 'Love Story'],
     ['歌曲', '抖音神曲', '跳楼机'],
@@ -397,16 +455,37 @@ try {
   ]) {
     await tab(type).click()
     await category(label).click()
-    await phone.locator('.pickNames button').filter({ hasText: name }).press('Enter')
+    deferSearch()
+    const choice = phone.locator('.pickNames button').filter({ hasText: name })
+    if (name === '跳楼机') await choice.locator('img').click()
+    else await choice.press('Enter')
     assert.equal(await phone.inputValue('#search'), name)
     assert.ok(await phone.isVisible('#pick[aria-current=page]'))
     assert.ok(await phone.isVisible('[data-mode=all][aria-pressed=true]'))
     assert.ok(await phone.isVisible('#searchStatus'))
     assert.equal((await phone.locator('#songs .row').count()) > 0, name !== '跳楼机')
+    await finishSearch(name)
     assert.ok(await phone.evaluate((q) => !JSON.stringify(sessionStorage).includes(q), name))
     await phone.click('#recommend')
     assert.equal(await category(label).getAttribute('aria-pressed'), 'true')
   }
+  await phone.locator('.pickNames button').first().click()
+  await phone.getByText('周杰伦 线上版本', { exact: true }).waitFor()
+  assert.deepEqual(queries, recommendations)
+  queries.length = 0
+  await phone.click('#recommend')
+  simulateMissing = true
+  await category('港台男歌手').click()
+  // Use an uncached URL so a decoded image from another category cannot mask the 404.
+  await phone
+    .locator('.pickArt img')
+    .first()
+    .evaluate((img) => {
+      img.src += '?missing'
+    })
+  await phone.locator('.pickArt').first().locator('img').waitFor({ state: 'detached' })
+  assert.equal(await phone.locator('.pickArt').first().getAttribute('data-initial'), '周')
+  simulateMissing = false
   for (const [width, height] of [
     [320, 568],
     [667, 375],
@@ -416,6 +495,22 @@ try {
     [390, 844],
   ]) {
     await phone.setViewportSize({ width, height })
+    assert.ok(
+      await phone.locator('#mobile .tabs button').evaluateAll(
+        (buttons) =>
+          buttons.length === 5 &&
+          buttons.every((b) => {
+            const r = b.getBoundingClientRect()
+            return (
+              r.width >= 44 &&
+              r.height >= 44 &&
+              r.bottom <= innerHeight &&
+              b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+            )
+          })
+      ),
+      'bottom navigation ' + width
+    )
     for (const [type, label] of [
       ['歌曲', '情歌对唱'],
       ['歌手', '欧美歌手'],
@@ -440,18 +535,22 @@ try {
         })
       }
       assert.ok(
-        await phone.locator('.picks button').evaluateAll((buttons) =>
-          buttons.every((b) => {
-            b.scrollIntoView({ block: 'center' })
-            const r = b.getBoundingClientRect()
-            return (
-              r.left >= 0 &&
-              r.right <= innerWidth &&
-              b.scrollWidth <= b.clientWidth + 1 &&
-              b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
-            )
-          })
-        ),
+        await phone
+          .locator(
+            '.pickTabs button, .pickGroups button, .pickPager:not([hidden]) button, .pickNames button'
+          )
+          .evaluateAll((buttons) =>
+            buttons.every((b) => {
+              b.scrollIntoView({ block: 'center' })
+              const r = b.getBoundingClientRect()
+              return (
+                r.left >= 0 &&
+                r.right <= innerWidth &&
+                b.scrollWidth <= b.clientWidth + 1 &&
+                b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+              )
+            })
+          ),
         type + ' ' + width
       )
     }
@@ -1088,6 +1187,8 @@ try {
     window.emit('timeupdate', 'ktvtower', [{ currentTime: 12 }])
   })
   await phone.locator('#phoneDuration').filter({ hasText: '03:00' }).waitFor()
+  // Duration and timeupdate arrive in distinct postMessages and relay frames.
+  await phone.locator('#phoneElapsed').filter({ hasText: '00:12' }).waitFor()
   assert.equal(await phone.textContent('#phoneElapsed'), '00:12')
   await phone.click('[data-cmd=play]')
   await phone.locator('#playLabel').filter({ hasText: '继续' }).waitFor()

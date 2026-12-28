@@ -28,7 +28,7 @@ async function page(phone = false) {
     const u = new URL(request.url())
     if (phone && request.resourceType() === 'image' && u.hostname !== new URL(site).hostname) {
       if (request.headers().referer) failures.push('image referrer')
-      if (!['puui.qpic.cn', 'i.ytimg.com'].includes(u.hostname)) return r.abort()
+      if (!['puui.qpic.cn', 'i.ytimg.com', 'y.gtimg.cn'].includes(u.hostname)) return r.abort()
     }
     return r.continue()
   })
@@ -148,6 +148,24 @@ try {
         art.some((a) => a?.src.includes('qpic.cn') && a.width >= 280),
         'QQ cover'
       )
+  }
+  await phone.click('#recommend')
+  for (const [type, count] of [
+    ['歌曲', 12],
+    ['歌手', 12],
+  ]) {
+    await phone.locator('.pickTabs').getByText(type, { exact: true }).click()
+    await phone.waitForFunction(
+      (n) =>
+        [...document.querySelectorAll('.pickArt img')].filter((i) => i.naturalWidth === 150)
+          .length === n,
+      count
+    )
+    await phone.screenshot({
+      path: 'test-results/real-picks-' + type + '.png',
+      mask: [phone.locator('#phoneRoom')],
+      animations: 'disabled',
+    })
   }
   assert.deepEqual(failures, [])
 } finally {

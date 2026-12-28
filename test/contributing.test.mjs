@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+
+const read = (path) => readFileSync(path, 'utf8')
+test('contribution guides cover the same behaviors, tests and required checks', () => {
+  const ids = 'CODE HOME ROOM LIFE QUEUE LIMIT FIND PLAY SYNC DATA RELEASE'.split(' ')
+  const template = read('.github/pull_request_template.md')
+  const tests = ['', '.en'].map((lang) => {
+    const file = 'CONTRIBUTING' + lang + '.md'
+    const guide = read(file)
+    assert.ok(read('README' + lang + '.md').includes('](' + file + ')'))
+    assert.ok(template.includes('/' + file))
+    assert.deepEqual(
+      [...guide.matchAll(/^### ([A-Z]+) ·/gm)].map((m) => m[1]),
+      ids
+    )
+    const rows = [...guide.matchAll(/^\| ([A-Z]+) \|.*\(test\//gm)]
+    assert.deepEqual(
+      rows.map((m) => m[1]),
+      ids
+    )
+    const links = [...guide.matchAll(/\]\(([^)#]+)/g)].map((m) => m[1])
+    for (const path of links) assert.ok(existsSync(path), path)
+    for (const name of ['KTV full regression', 'KTV review policy']) assert.ok(guide.includes(name))
+    return links.filter((p) => p.startsWith('test/'))
+  })
+  assert.deepEqual(tests[0], tests[1])
+  assert.ok(template.includes('npm run test:all'))
+  for (const [file, job] of [
+    ['regression', 'KTV full regression'],
+    ['review', 'KTV review policy'],
+  ]) {
+    const workflow = read('.github/workflows/' + file + '.yml')
+    assert.ok(workflow.includes('name: ' + job))
+    assert.match(workflow, /pull_request:\s+branches: \[main\]/)
+    assert.doesNotMatch(workflow, /pull_request_target|secrets\.|:\s*write\b/)
+    if (file === 'regression') assert.match(workflow, /npm run test:all/)
+    else assert.doesNotMatch(workflow, /actions\/checkout/)
+  }
+})

@@ -1,0 +1,60 @@
+name: KTV regression
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: KTV full regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      TEST_SITE: https://127.0.0.1:8848/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Check each proposed commit for private files and credentials
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-commit.mjs --range "$BASE" "$HEAD"
+      - name: Install dependencies and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run the complete suite against an isolated HTTPS Worker
+        shell: bash
+        run: |
+          npm run build
+          npx --yes wrangler@4.177.0 dev --config wrangler.example.jsonc --local \
+            --local-protocol https --ip 127.0.0.1 --port 8848 --log-level error >/dev/null 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          for attempt in {1..90}; do
+            kill -0 "$worker" || { echo "Local Worker exited before startup"; exit 1; }
+            if curl --insecure --silent --fail --max-time 2 "${TEST_SITE}version.json" >/dev/null; then
+              npm run test:all
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Local HTTPS Worker did not become ready"
+          exit 1
