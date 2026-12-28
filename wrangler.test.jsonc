@@ -1,0 +1,56 @@
+{
+  "name": "ktvtower-test",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "assets": {
+    "directory": "./dist"
+  },
+  "routes": [
+    {
+      "pattern": "ktvtower-test.huaweilin.dev",
+      "custom_domain": true
+    }
+  ],
+  "main": "backend/signaling.js",
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PAIRING",
+        "class_name": "Pairing"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Pairing"
+      ]
+    }
+  ],
+  "vars": {
+    "FEEDBACK_FROM": "feedback@mail.ktvtower.huaweilin.dev",
+    "FEEDBACK_TEST": "1"
+  },
+  "send_email": [
+    {
+      "name": "FEEDBACK_MAIL",
+      "allowed_sender_addresses": [
+        "feedback@mail.ktvtower.huaweilin.dev"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "FEEDBACK_LIMIT",
+      "namespace_id": "47202",
+      "simple": {
+        "limit": 3,
+        "period": 60
+      }
+    }
+  ]
+}

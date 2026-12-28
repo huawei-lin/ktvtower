@@ -119,7 +119,7 @@ export function createVideo(track, position, volume, changed, ended) {
     clearTimeout(timeout)
     stateRequest = undefined
     desired = null
-    status(state === 2 ? '已暂停，可在手机上继续播放' : '歌词见大屏', state === 2)
+    status(state === 2 ? '已暂停，可在手机上继续播放' : '暂无同步歌词', state === 2)
   }
   function receiveTencent(data) {
     // Replies to queries carry an echoed sequence, not a playerSpecifyId.
@@ -223,7 +223,7 @@ export function createVideo(track, position, volume, changed, ended) {
     } else if (state === 1 || state === 2) {
       if (state === 1) playing = true
       clearTimeout(timeout)
-      status(state === 1 ? '歌词见大屏' : '已暂停，可在手机上继续播放', state === 2)
+      status(state === 1 ? '暂无同步歌词' : '已暂停，可在手机上继续播放', state === 2)
     }
   }
   if (tencent) {

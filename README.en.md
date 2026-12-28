@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-Queue songs from your phone and sing along with synced lyrics or MVs on your computer or TV. No install or sign-up required—up to 24 phones can join with a single QR code.
+Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. No install or sign-up required—up to 24 phones can join with a single QR code.
 
 **[Open KTV Tower](https://ktvtower.huaweilin.dev/en)** · [中文主页](https://ktvtower.huaweilin.dev/) · [Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
 
@@ -26,11 +26,9 @@ Queue songs from your phone and sing along with synced lyrics or MVs on your com
 
 ## Synced Lyrics
 
-**Room Settings → LRCLIB Synced Lyrics** on the big screen is enabled by default. Embedded track lyrics always take priority. Once the web player reports playback progress and duration, the big screen sends only the song title and artist directly to [LRCLIB](https://lrclib.net/docs) and verifies duration in the browser. When matched, the current and next lines appear beneath the MV and sync to the phone's Lyrics tab. You can fine-tune timing for the current song in 0.5-second increments; it resets automatically on the next song.
+Open **Lyrics** on your phone. The host browser uses embedded track lyrics first. With **LRCLIB Synced Lyrics** enabled in Room Settings (the default), it sends the song title and artist to [LRCLIB](https://lrclib.net/docs) and checks the duration. The big screen shows the video, including any captions already in the video.
 
-**MV Subtitle Auto-Calibration** In desktop Chrome or Edge with tab-region capture support, the host can click **Enable** in Settings and select only the current KTV Tower tab. First use downloads a ~7 MB Chinese recognition model. After closing Settings during playback, the browser compares subtitles near the bottom of the MV frame against the synced lyrics locally on your device and adjusts timing automatically after multiple consecutive matches. If no readable subtitles are present, the frame is restricted, or matching is uncertain, the original timing is kept. Manual adjustment pauses auto-calibration for the current track; resetting re-enables it.
-
-The app never captures audio and never saves or uploads video frames. Switching songs does not require re-authorizing capture. Clicking **Stop**, ending browser tab sharing, disabling synced lyrics, returning to the homepage, refreshing, or dissolving the room stops recognition. Re-enabling requires authorizing again.
+**Adjust timing** Tap **Calibrate** on the phone’s Lyrics tab, then tap the line as it starts. Changes over 10 seconds require confirmation. You can also shift by 0.5 seconds or reset. Changes apply to all phones for the current song only and never seek the player. When shared controls are off, only administrators can adjust timing.
 
 If no match is found, timestamps are missing, or the service is temporarily unavailable, playback continues as usual. MVs with intros, edits, or live segments may not match. Lookups never send room invitations, nicknames, or queues, and fetched lyrics are used only for the current track without being stored. Turning this option off stops lookups while keeping built-in track lyrics available.
 
@@ -59,7 +57,7 @@ Online search merges candidates from multiple public catalogs and cannot guarant
 - **Back to Homepage** Pauses playback while keeping connections open—click **Return to room** to resume. To start fresh with a new group, dissolve the current room first.
 - **Room Recovery** In browsers supporting Web Locks and local storage, rooms recover in the original browser by default. Rooms expire **72 hours** after the last user action; autoplay and page refreshes do not extend the expiry. Records that expire while closed are cleaned up the next time you open the site. On shared computers, dissolve the room before leaving.
 - **Updates** Desktop and mobile download new releases in the background. The homepage and idle rooms apply verified updates automatically. During playback, a **Reload** button appears for manual updates, or the update applies automatically once paused or the queue finishes. In-room updates refresh styles, built-in catalog, search filters, queue UI, and lyric display without interrupting playback or phone connections. Player, transport, and room worker changes take effect on the next full page load. Using the browser's own refresh button will still disconnect the current room.
-- **Feedback** Tap the speech-bubble icon at the top of the phone UI to choose **Feature Request** or **Report Issue**. Submitting requires a GitHub account and issues are public—never attach invitation links, QR codes, or personal data. Queuing and playback require no login.
+- **Feedback** Tap the speech bubble on your phone, choose a feature request or bug report, then enter a message. Name and email are optional. Your message and any contact details you enter go to the developer’s inbox. Include an email if you’d like a reply. Leave out invitation links and QR codes.
 
 ## Connection & Privacy
 
@@ -91,6 +89,8 @@ Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepa
 | `public/music/` | Optional licensed audio catalog (empty by default) |
 
 To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit.
+
+For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`, verified sender `FEEDBACK_FROM`, recipient secret `FEEDBACK_TO` and rate limiter `FEEDBACK_LIMIT`. Incomplete configurations do not send mail.
 
 ### Verifying Changes
 

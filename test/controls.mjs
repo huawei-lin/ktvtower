@@ -48,8 +48,6 @@ export function verify() {
     'kick',
     'grant',
     'revoke',
-    'featureLink',
-    'bugLink',
     '#guide',
     '#faq',
     '#home',

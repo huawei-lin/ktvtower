@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lyricInbox, lyricSource } from '../frontend/room/song-sheet.js'
+import { lyricInbox, lyricSource, adjustTiming } from '../frontend/room/song-sheet.js'
 
 test('request one full lyric sheet, split to fit encrypted transport, ignore obsolete replies', () => {
   const source = lyricSource(),
@@ -38,33 +38,23 @@ test('request one full lyric sheet, split to fit encrypted transport, ignore obs
   assert.deepEqual(phone.read(ask), ['标记'])
 })
 
-import { subtitleMatcher } from '../frontend/room/subtitle-match.js'
-const markers = ['天空出现白云', '城市交通信息', '今天测试画面', '本机识别文字']
-const timeline = markers.map((text, i) => ({ text, at: 10 + 2 * i }))
-
-test('only independent subtitle changes correct early or late timing, even with repeated player ticks', () => {
-  for (const delay of [2, -3, 0]) {
-    const read = subtitleMatcher(timeline)
-    const samples = ['天 空 出 現 白 雲', '城市交通訊息', '今天测试画面', '本机识别文字']
-    for (let i = 0; i < samples.length; i++) {
-      const now = timeline[i].at + delay + 0.25
-      assert.equal(read(samples[i], now), i === 3 ? (delay ? -delay : 0) : undefined)
-      assert.equal(read(samples[i], now), undefined)
-      assert.equal(read(samples[i], now + 1.5), undefined)
-    }
-  }
-})
-test('ignore ambiguous or unrelated captions and discard evidence after a seek or a gap', () => {
-  for (const variant of ['duplicate', 'unrelated', 'gap', 'back']) {
-    const read = subtitleMatcher(
-      variant === 'duplicate' ? [...timeline, { ...timeline[1], at: 14 }] : timeline
-    )
-    for (const [i, row] of timeline.entries()) {
-      const sample = i === 1 && variant === 'unrelated' ? '其他测试标记' : row.text
-      assert.equal(read(sample, row.at + 2), undefined)
-      if (i === 1 && variant === 'gap') continue
-      if (i === 1 && variant === 'back') assert.equal(read(sample, row.at + 1), undefined)
-      assert.equal(read(sample, row.at + 3), undefined)
-    }
-  }
+test('phone taps use the latest shared offset and stale song or seek corrections are discarded', () => {
+  const p = { sheet: 7, position: 20, duration: 240, offset: 0 }
+  const shift = (value, id = 7) => adjustTiming({ value, id }, p, 20)
+  p.offset = shift(0.5)
+  assert.equal(shift(0.5), 1)
+  assert.equal(shift(-0.5), 0)
+  assert.equal(shift('reset'), 0)
+  assert.equal(shift(0.5, 8), undefined)
+  const tap = { position: 19.42, at: 12, previous: 0.5 }
+  assert.equal(shift(tap), -7.42)
+  for (const value of [
+    0.2,
+    null,
+    {},
+    { ...tap, position: 90 },
+    { ...tap, previous: 0 },
+    { ...tap, at: 500 },
+  ])
+    assert.equal(shift(value), undefined)
 })

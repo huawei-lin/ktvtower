@@ -257,26 +257,56 @@ try {
   await phone.fill('#name', '合唱测试')
   await phone.click('#save')
   await phone.getByText('合唱测试', { exact: true }).waitFor()
-  await phone.context().route('https://github.com/**', (r) => r.fulfill({ body: 'mock' }))
+  const feedback = []
+  const responses = [503, 429, 204, 204]
+  await phone.route('**/api/feedback', async (route) => {
+    const req = route.request()
+    assert.equal(req.method(), 'POST')
+    assert.equal(req.headers().referer, undefined)
+    assert.equal(req.url(), origin + '/api/feedback')
+    feedback.push(req.postDataJSON())
+    await new Promise((resolve) => setTimeout(resolve, 85))
+    await route.fulfill({ status: responses.shift() })
+  })
   await phone.click('#feedback')
-  await phone
-    .locator('#panel')
-    .getByText(/需登录.*公开可见/)
-    .waitFor()
-  for (const [id, subject] of [
-    ['#featureLink', '功能建议'],
-    ['#bugLink', '问题反馈'],
-  ]) {
-    const [popup] = await Promise.all([phone.waitForEvent('popup'), phone.click(id)])
-    const target = new URL(popup.url())
-    assert.equal(target.origin, 'https://github.com')
-    assert.equal(target.pathname, '/huawei-lin/ktvtower/issues/new')
-    assert.equal(target.searchParams.get('title'), '[' + subject + '] ')
-    assert.doesNotMatch(decodeURIComponent(target.href), /合唱测试|#r=|ktvtower.huaweilin.dev/)
-    assert.equal(await popup.evaluate(() => document.referrer), '')
-    await popup.close()
-  }
-  await phone.click('#close')
+  await phone.click('#reportBug')
+  await phone.fill('#feedbackText', '  ')
+  assert.ok(await phone.isDisabled('#sendFeedback'))
+  await phone.fill('#feedbackText', '链接 #r=invalid')
+  await phone.click('#sendFeedback')
+  await phone.getByText('请删除房间邀请链接后再提交。').waitFor()
+  assert.equal(feedback.length, 0)
+  await phone.fill('#feedbackText', '测试反馈')
+  await phone.click('#suggestFeature')
+  await phone.screenshot({ path: 'test-results/feedback.png' })
+  await phone.locator('#sendFeedback').evaluate((b) => {
+    b.click()
+    b.click()
+  })
+  await phone.getByText('暂时无法提交，请稍后重试。').waitFor()
+  assert.equal(await phone.inputValue('#feedbackText'), '测试反馈')
+  await phone.click('#sendFeedback')
+  await phone.getByText(/提交过于频繁/).waitFor()
+  await phone.click('#sendFeedback')
+  await phone.waitForSelector('#panel', { state: 'hidden' })
+  await phone.click('#feedback')
+  assert.equal(await phone.inputValue('#feedbackText'), '')
+  await phone.click('#reportBug')
+  await phone.fill('#feedbackText', '测试问题')
+  assert.equal(await phone.inputValue('#feedbackName'), '')
+  assert.equal(await phone.inputValue('#feedbackEmail'), '')
+  await phone.fill('#feedbackName', '  测试员  ')
+  await phone.fill('#feedbackEmail', 'test@@example.org')
+  await phone.click('#sendFeedback')
+  await phone.getByText(/请输入有效的邮箱地址/).waitFor()
+  assert.equal(feedback.length, 3)
+  await phone.fill('#feedbackEmail', 'test+feedback@example.org')
+  await phone.click('#sendFeedback')
+  await phone.waitForSelector('#panel', { state: 'hidden' })
+  assert.deepEqual(feedback, [
+    ...Array(3).fill({ type: 'feature', message: '测试反馈' }),
+    { type: 'bug', message: '测试问题', name: '测试员', email: 'test+feedback@example.org' },
+  ])
   assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
   await phone.click('[data-cmd=next]')
   await host.locator('#first:visible').waitFor()
@@ -375,13 +405,17 @@ try {
   assert.equal(await host.isVisible('#videoNote'), false)
   assert.equal(await host.locator('#videoNext').count(), 0)
   assert.equal(await host.isVisible('#invite'), false)
-  await host.waitForSelector('#mvLyrics:visible')
-  assert.deepEqual(lyricQueries, [{ track_name: '晴天', artist_name: '周杰伦' }])
-  assert.equal(await host.textContent('#mvLyrics strong'), '测试标记 A')
-  assert.equal(await host.textContent('#mvLyrics span'), '测试标记 B')
+  assert.equal(await host.locator('#mvLyrics').count(), 0)
   await phone.click('#lyricsTab')
   await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
-  assert.ok(await host.evaluate(() => !JSON.stringify(localStorage).includes('测试标记')))
+  assert.deepEqual(lyricQueries, [{ track_name: '晴天', artist_name: '周杰伦' }])
+  assert.ok(
+    await host.evaluate(
+      () =>
+        !JSON.stringify(localStorage).includes('测试标记') &&
+        !document.body.textContent.includes('测试标记')
+    )
+  )
   for (const [width, height] of [
     [320, 568],
     [667, 375],
@@ -391,12 +425,10 @@ try {
     assert.ok(
       await host.evaluate(() => {
         const frame = document.querySelector('iframe').getBoundingClientRect()
-        const captions = document.querySelector('#mvLyrics').getBoundingClientRect()
         return (
           frame.height > 200 &&
           frame.width === innerWidth &&
-          frame.bottom <= captions.top + 1 &&
-          captions.bottom <= innerHeight + 1
+          Math.abs(frame.bottom - innerHeight) < 2
         )
       })
     )
@@ -470,16 +502,42 @@ try {
   await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18 }))
   await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
   await host.screenshot({ path: 'test-results/captions.png', mask: [host.locator('#pinCode')] })
+  await phone.click('#advanceLine')
+  await live.filter({ hasText: '测试标记 B' }).waitFor()
+  await phone.click('#delayLine')
+  await live.filter({ hasText: '测试标记 A' }).waitFor()
+  assert.ok(await phone.isHidden('#resetLine'))
+  await phone.click('#pickLine')
+  await phone.click('#pickLine')
+  await phone.click('[data-cmd=play]')
+  await phone.getByText('已暂停', { exact: true }).waitFor()
+  await phone.click('#pickLine')
+  await list.locator('[data-line="1"]').click()
+  await live.filter({ hasText: '测试标记 B' }).waitFor()
+  await phone.click('#resetLine')
+  await live.filter({ hasText: '测试标记 A' }).waitFor()
+  for (const accept of [false, true]) {
+    await phone.click('#pickLine')
+    const dialog = phone.waitForEvent('dialog').then(async (d) => {
+      assert.match(d.message(), /所有手机/)
+      if (accept) await d.accept()
+      else await d.dismiss()
+    })
+    await Promise.all([dialog, list.locator('[data-line="13"]').click()])
+    if (accept) {
+      await live.filter({ hasText: '同步测试 · 12' }).waitFor()
+      await phone.click('#resetLine')
+    } else assert.ok(await phone.isHidden('#resetLine'))
+  }
+  await phone.click('[data-cmd=play]')
+  await phone.getByText('正在播放', { exact: true }).first().waitFor()
   await host.click('#settings')
-  await host.click('#early')
-  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 B' }).waitFor()
-  await host.click('#reset')
-  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
+  assert.equal(await host.locator('#early,#late,#offset,#ocrToggle').count(), 0)
   await host.uncheck('#lrclib')
-  await host.waitForSelector('#mvLyrics', { state: 'hidden' })
-  await phone.locator('#phoneLyrics strong').filter({ hasText: '请在大屏查看 MV 歌词' }).waitFor()
+  await live.filter({ hasText: '暂无同步歌词' }).waitFor()
+  assert.ok(await phone.isHidden('#timingTools'))
   await host.check('#lrclib')
-  await host.waitForSelector('#mvLyrics:visible')
+  await phone.waitForSelector('#phoneLyrics.full')
   assert.equal(lyricQueries.length, 2)
   await host.uncheck('#lrclib')
   await host.click('#close')
@@ -487,7 +545,7 @@ try {
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.locator('[data-cmd=play]').click()
-  await phone.getByText('歌词见大屏').waitFor()
+  await phone.locator('#mobileLine').filter({ hasText: '暂无同步歌词' }).waitFor()
   await phone.waitForSelector('#phoneProgress:visible')
   assert.equal(await phone.textContent('#phoneElapsed'), '00:18')
   assert.equal(await phone.textContent('#phoneDuration'), '04:00')

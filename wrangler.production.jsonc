@@ -30,5 +30,27 @@
         "Pairing"
       ]
     }
+  ],
+  "vars": {
+    "FEEDBACK_FROM": "feedback@mail.ktvtower.huaweilin.dev",
+    "FEEDBACK_TEST": "0"
+  },
+  "send_email": [
+    {
+      "name": "FEEDBACK_MAIL",
+      "allowed_sender_addresses": [
+        "feedback@mail.ktvtower.huaweilin.dev"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "FEEDBACK_LIMIT",
+      "namespace_id": "47201",
+      "simple": {
+        "limit": 3,
+        "period": 60
+      }
+    }
   ]
 }

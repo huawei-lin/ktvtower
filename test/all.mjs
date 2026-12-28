@@ -17,7 +17,6 @@ await import('./browser.mjs')
 process.env.TEST_SITE = site
 await import('./network.mjs')
 await import('./video.mjs')
-await import('./ocr.mjs')
 await import('./layout.mjs')
 await import('./browser.mjs?https')
 verify()

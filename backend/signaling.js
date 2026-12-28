@@ -1,3 +1,4 @@
+import { feedback } from './services/feedback.js'
 import { mediaRequest } from './services/media.js'
 import { DurableObject } from 'cloudflare:workers'
 import { route, admit, forward, disconnected } from './pairing.js'
@@ -5,7 +6,9 @@ import { route, admit, forward, disconnected } from './pairing.js'
 // No database or message history. Only routing labels and socket state are needed.
 export default {
   fetch(request, env) {
-    if (new URL(request.url).pathname.startsWith('/api/')) return mediaRequest(request, env)
+    const path = new URL(request.url).pathname
+    if (path === '/api/feedback') return feedback(request, env)
+    if (path.startsWith('/api/')) return mediaRequest(request, env)
     const match = route(request)
     if (!match) return new Response(null, { status: 404 })
     return env.PAIRING.get(env.PAIRING.idFromName(match[1])).fetch(request)

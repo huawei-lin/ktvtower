@@ -1,5 +1,5 @@
-import { screenSync } from './screen-sync.js'
-import { lyricSource, lyricInbox } from './song-sheet.js'
+import { bindFeedback } from './feedback.js'
+import { lyricSource, lyricInbox, adjustTiming } from './song-sheet.js'
 import { phoneLyrics } from './phone-lyrics.js'
 import { synchronizedLyrics } from './lrclib.js'
 import { random } from '../../shared/sealed.js'
@@ -45,7 +45,6 @@ function enterStage() {
 }
 // Browsing the homepage keeps the same worker, invitation and peer connections.
 function browseHome() {
-  sync.stop()
   const applyPaused = (lang) => {
     const t = homeCopy[lang]
     history.replaceState(null, '', t.path)
@@ -213,6 +212,20 @@ function register(id, peer) {
         }
         return
       }
+      if (cmd.op === 'align') {
+        if (!member.name || (!member.admin && !state.sharedControls))
+          return peer.send({ type: 'notice', message: '仅管理员可校准歌词' })
+        const offset = adjustTiming(cmd, playback, position())
+        if (offset == null)
+          return peer.send({ type: 'notice', message: '播放进度已变化，请重新校准' })
+        manualOffset = offset
+        session.touch()
+        tick(true)
+        return peer.send({
+          type: 'notice',
+          message: offset === 0 ? '已恢复原始时间' : '已同步到所有手机',
+        })
+      }
       if (cmd.op === 'ping') return peer.send({ type: 'pong' })
       if (cmd.op === 'restoreName' && !member.name) {
         const previous = tickets.get(cmd.ticket)
@@ -269,9 +282,6 @@ const captions = synchronizedLyrics(() => {
 })
 const paused = () => video?.paused ?? audio.paused
 const position = () => video?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
-const sync = screenSync(() => {
-  if (!leaving) tick(true)
-})
 function savePlayback() {
   if (leaving || !session || !state.ready) return
   session.capture(state, position())
@@ -312,7 +322,6 @@ function host(saved) {
     () => {
       stopSearches()
       captions.clear()
-      sync.stop()
       admission?.stop()
       if (!leaving) {
         savePlayback()
@@ -407,23 +416,7 @@ async function loadCatalog() {
 }
 const memory = guest ? phoneMemory(sharedCode) : null
 function phone() {
-  $('feedback').hidden = false
-  $('feedback').onclick = () => {
-    modal(
-      '意见反馈',
-      '<p class="help">通过 GitHub 提交，需登录。反馈内容公开可见，请勿附上邀请链接、二维码或个人信息。</p>' +
-        '<div class="feedbackLinks"><a id="featureLink" target="_blank" rel="noopener noreferrer">功能建议 ↗</a><a id="bugLink" target="_blank" rel="noopener noreferrer">报告问题 ↗</a></div>'
-    )
-    for (const [id, title, body] of [
-      ['featureLink', '功能建议', '希望增加什么功能？\n\n使用场景\n'],
-      ['bugLink', '问题反馈', '操作步骤\n\n实际结果\n\n预期结果\n\n设备及浏览器\n'],
-    ]) {
-      const url = new URL('https://github.com/huawei-lin/ktvtower/issues/new')
-      url.searchParams.set('title', '[' + title + '] ')
-      url.searchParams.set('body', body)
-      $(id).href = url.href
-    }
-  }
+  bindFeedback()
   let ended = false,
     replaced = false,
     ticket,
@@ -648,6 +641,7 @@ function phone() {
         $('mobileLine').textContent = msg.lyric
         renderPhoneTime(msg)
         playback = msg
+        playback.receivedAt = performance.now()
         inbox.select(msg.sheet)
         renderPhoneLyrics()
         $('playLabel').textContent = msg.paused ? '继续' : '暂停'
@@ -772,7 +766,6 @@ function editName(added) {
 function endRoom() {
   if (leaving) return
   leaving = true
-  sync.stop()
   captions.clear()
   session?.end()
   history.replaceState({ ended: true }, '', homeCopy[pageLang()].path)
@@ -794,14 +787,10 @@ function renderPhoneLyrics() {
   const text = inbox.read((id) => channel?.send({ op: 'lyricSheet', id }))
   const lines = playback.lines || [
     '',
-    playback.idle || !state.current
-      ? '暂无播放'
-      : playback.platform
-        ? '请在大屏查看 MV 歌词'
-        : '暂无同步歌词',
+    playback.idle || !state.current ? '暂无播放' : '暂无同步歌词',
     '',
   ]
-  lyricView.render(text, playback, lines)
+  lyricView.render(text, playback, lines, inbox.times, admin || state.sharedControls)
 }
 function show(page) {
   lyricView?.dispose()
@@ -822,7 +811,7 @@ function show(page) {
   window.scrollTo(0, 0)
   const area = $('phoneList')
   if (page === 'lyrics') {
-    lyricView = phoneLyrics(area)
+    lyricView = phoneLyrics(area, (id, value) => send('align', id, value))
     return renderPhoneLyrics()
   }
   area.innerHTML = '<div id="songs"></div>'
@@ -1000,12 +989,6 @@ function range(el, value) {
   el.value = value
   el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
 }
-function updateOffset(value) {
-  if (!track || !playback.sheet) return
-  manualOffset = value === 0 ? 0 : Math.round((playback.offset + value) * 10) / 10
-  sync.override(value !== 0)
-  tick(true)
-}
 function tick(force = false) {
   const { current } = state
   if (current && !track) return
@@ -1022,23 +1005,19 @@ function tick(force = false) {
     : timed && !leaving && session?.data.lrclib !== false
       ? captions.read(track, duration)
       : []
-  const automatic = sync.update(video, rows, current?.seq)
-  const offset = manualOffset + automatic
+  const offset = manualOffset
   const lyricTime = pos + offset
   const sheet = sheets.update(current ? rows : [])
   const line = current
     ? presentation.lines(rows, lyricTime, track.title)
     : ['', '等待点歌', '请用手机扫码或打开邀请链接']
-  for (const [i, id] of ['before', 'line', 'after'].entries()) {
-    if ($(id).textContent !== line[i]) $(id).textContent = line[i]
+  const headline = current ? track.title : '等待点歌'
+  if ($('line').textContent !== headline) {
+    $('line').textContent = headline
+    $('line').classList.toggle('long', headline.length > 16)
   }
-  const bar = $('mvLyrics')
-  bar.hidden = !video || !rows.length || !timed
-  for (const [i, node] of [...bar.children].entries()) {
-    const text = bar.hidden ? '' : line[i + 1]
-    if (node.textContent !== text) node.textContent = text
-  }
-  $('line').classList.toggle('long', line[1].length > 16)
+  $('before').textContent = current ? track.artist : ''
+  $('after').textContent = current ? '来自 ' + current.name : '请用手机扫码或打开邀请链接'
   $('title').textContent = track?.title || ''
   $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
   $('elapsed').textContent = fmt(pos)
@@ -1046,18 +1025,6 @@ function tick(force = false) {
   $('seek').max = duration || 1
   if (!scrubbing) range($('seek'), pos)
   if ($('localPlay')) $('localPlay').textContent = paused() ? '继续' : '暂停'
-  if ($('early')) {
-    $('offsetSong').hidden = !rows.length
-    $('offsetSong').textContent = rows.length
-      ? [track.title, { qq: 'QQ 音乐 MV', yt: 'YouTube MV', jm: 'Jamendo' }[track.provider]]
-          .filter(Boolean)
-          .join(' · ')
-      : ''
-    $('early').parentElement.hidden = !rows.length
-    $('offset').parentElement.hidden = !rows.length
-    $('offset').textContent =
-      offset === 0 ? '原始时间' : (offset > 0 ? '提前 ' : '延后 ') + Math.abs(offset) + ' 秒'
-  }
   if (video || !paused() || !current) $('hint').hidden = true
   else if ($('hint').hidden) {
     $('hint').textContent = '已暂停 · 点击继续'
@@ -1070,6 +1037,7 @@ function tick(force = false) {
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
     platform: { yt: 'YouTube', qq: 'QQ 音乐' }[track?.provider],
     sheet,
+    position: sheet && timed ? Math.round(pos * 100) / 100 : undefined,
     offset,
     lineIndex: sheet ? rows.findLastIndex((row) => row.at <= lyricTime) : undefined,
     lines: sheet ? line : null,
@@ -1326,11 +1294,7 @@ $('settings').onclick =
             ? '<div class="actions"><button id="localRestart">重唱</button><button id="localPlay">暂停</button><button id="localSkip">切歌</button></div>'
             : '') +
           '<label class="bar"><span>LRCLIB 同步歌词</span><input type="checkbox" id="lrclib"></label>' +
-          '<p class="help">大屏向 LRCLIB 查询歌名和歌手。匹配成功后，在 MV 下方和手机上显示歌词。</p>' +
-          '<div class="bar" id="ocrBar"><span>MV 字幕自动校准</span><button id="ocrToggle" class="secondary">开启</button></div>' +
-          '<p class="help" role="status" id="ocrStatus"></p>' +
-          '<div class="bar"><span>本曲歌词时间</span><span id="offset"></span></div><p class="help" id="offsetSong"></p>' +
-          '<div class="actions"><button id="early">提前 0.5 秒</button><button id="reset">重置</button><button id="late">延后 0.5 秒</button></div>' +
+          '<p class="help">使用歌名和歌手查询歌词。匹配后可在手机「歌词」页查看和校准。</p>' +
           '<details id="platforms"><summary>音乐来源</summary><p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>' +
           '<label class="bar">QQ 音乐 MV<input type="checkbox" id="sourceQQ" value="qq"></label>' +
           '<label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt"></label>' +
@@ -1347,11 +1311,8 @@ $('settings').onclick =
           '<div class="actions"><button id="end">解散房间</button></div>'
       )
       $('lrclib').checked = session.data.lrclib !== false
-      sync.bind()
       $('lrclib').onchange = () => {
         session.data.lrclib = $('lrclib').checked
-        if (!session.data.lrclib) sync.stop()
-        sync.bind()
         session.save()
         captions.clear()
         tick(true)
@@ -1413,9 +1374,6 @@ $('settings').onclick =
         send('share', null, shared.checked)
       }
       tick()
-      $('early').onclick = () => updateOffset(0.5)
-      $('late').onclick = () => updateOffset(-0.5)
-      $('reset').onclick = () => updateOffset(0)
       $('manage').onclick = () => openMembers((id) => kick(id), setManager)
       $('end').onclick = () => {
         modal(
