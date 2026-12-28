@@ -1,3 +1,4 @@
+import { bindTemplate, tr } from './language.js'
 import { $, icon, toast } from '../ui.js'
 
 export function phoneLyrics(area, align) {
@@ -17,20 +18,22 @@ export function phoneLyrics(area, align) {
       </div>
     </div>
 `
+  bindTemplate(area)
   const list = $('phoneLyrics')
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const tools = $('timingTools'),
     marker = $('lineMarker'),
     confirmLine = $('alignLine'),
     hint = $('timingHint')
-  icon(confirmLine, 'Check', '将歌词校准到这句')
+
   let current, times, candidate, rows, settle
   function updateHint() {
+    icon(confirmLine, 'Check', '将歌词校准到这句')
     const value = current?.offset || 0
     hint.textContent = candidate
-      ? '点左侧 ✓ 校准到这句，所有手机同步'
-      : (value ? (value > 0 ? '已提前 ' : '已延后 ') + Math.abs(value) + ' 秒 · ' : '') +
-        '拖动歌词可校准本曲'
+      ? tr('点左侧 ✓ 校准到这句，所有手机同步')
+      : (value ? tr(value > 0 ? '已提前 {0} 秒 · ' : '已延后 {0} 秒 · ', Math.abs(value)) : '') +
+        tr('拖动歌词可校准本曲')
   }
   function mark(row) {
     if (row === candidate) return

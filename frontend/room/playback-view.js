@@ -1,3 +1,4 @@
+import { tr, label } from './language.js'
 import { $, icon } from '../ui.js'
 
 const fmt = (sec) =>
@@ -38,7 +39,7 @@ function showNearbyLyrics(rows, sheet, index) {
 export function renderStage({ track, current, video, browsing, sheet, rows, line, lineIndex }) {
   const lyricStage = track?.provider === 'am' && !browsing
   document.body.classList.toggle('theater', video || lyricStage)
-  const headline = current ? (lyricStage ? line[1] : track.title) : '等待点歌'
+  const headline = current ? (lyricStage ? line[1] : track.title) : tr('等待点歌')
   if ($('line').textContent !== headline) {
     $('line').textContent = headline
     $('line').classList.toggle('long', headline.length > 16)
@@ -49,27 +50,29 @@ export function renderStage({ track, current, video, browsing, sheet, rows, line
     $('before').textContent = current ? track.artist : ''
     $('after').textContent = current
       ? lyricStage
-        ? line[2]
-        : '来自 ' + current.name
-      : '请用手机扫码或打开邀请链接'
+        ? rows.length
+          ? line[2]
+          : tr(line[2])
+        : tr('来自 {0}', current.name)
+      : tr('请用手机扫码或打开邀请链接')
   }
 }
 export function renderTimeline({ track, current, pos, duration, scrubbing, paused }) {
   $('title').textContent = track?.title || ''
-  $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
+  $('artist').textContent = current ? track.artist + ' · ' + tr('来自 {0}', current.name) : ''
   $('elapsed').textContent = fmt(pos)
   $('duration').textContent = fmt(duration)
   $('seek').max = duration || 1
   if (!scrubbing) range($('seek'), pos)
-  if ($('localPlay')) $('localPlay').textContent = paused ? '继续' : '暂停'
+  if ($('localPlay')) $('localPlay').textContent = tr(paused ? '继续' : '暂停')
 }
 export function renderHint({ video, apple, error, paused, current }) {
   if (video || (apple && !error) || !paused || !current) $('hint').hidden = true
   else if (error) {
-    $('hint').textContent = error
+    label($('hint'), error)
     $('hint').hidden = false
   } else if ($('hint').hidden) {
-    $('hint').textContent = '已暂停 · 点击继续'
+    label($('hint'), '已暂停 · 点击继续')
     $('hint').hidden = false
   }
 }
@@ -84,27 +87,31 @@ export function renderPhonePlayback(msg, current, canControl) {
   renderControls(current, msg.browsing, canControl)
   $('remote').querySelector('[data-cmd="play"]').hidden = !!msg.manual
   $('remote').classList.toggle('manual', !!msg.manual)
-  $('nowLabel').textContent = msg.browsing
-    ? '等待大屏返回'
-    : msg.manual
-      ? 'MV'
-      : msg.idle
-        ? '等待点歌'
-        : msg.paused
-          ? '已暂停'
-          : '正在播放'
+  $('nowLabel').textContent = tr(
+    msg.browsing
+      ? '等待大屏返回'
+      : msg.manual
+        ? 'MV'
+        : msg.idle
+          ? '等待点歌'
+          : msg.paused
+            ? '已暂停'
+            : '正在播放'
+  )
   $('nowPlaying').classList.toggle('playing', !msg.idle && !msg.paused && !msg.browsing)
   const title = $('mobileSong')
-  if (title.textContent !== msg.title) {
-    const by = current && ' · 来自 ' + current.name
-    if (by && msg.title.endsWith(by)) {
+  const suffix = current && ' · 来自 ' + current.name
+  const by = suffix && msg.title.endsWith(suffix) ? ' · ' + tr('来自 {0}', current.name) : ''
+  const name = by ? msg.title.slice(0, -suffix.length) : msg.idle ? tr(msg.title) : msg.title
+  if (title.textContent !== name + by) {
+    if (by) {
       const small = document.createElement('small')
       small.textContent = by
-      title.replaceChildren(msg.title.slice(0, -by.length), small)
-    } else title.textContent = msg.title
+      title.replaceChildren(name, small)
+    } else title.textContent = name
   }
-  $('mobileLine').textContent = msg.lyric
+  $('mobileLine').textContent = msg.browsing || msg.idle || msg.status ? tr(msg.lyric) : msg.lyric
   renderPhoneTime(msg)
-  $('playLabel').textContent = msg.paused ? '继续' : '暂停'
+  $('playLabel').textContent = tr(msg.paused ? '继续' : '暂停')
   icon($('playIcon'), msg.paused ? 'Play' : 'Pause', $('playLabel').textContent)
 }

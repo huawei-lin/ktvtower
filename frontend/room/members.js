@@ -1,3 +1,4 @@
+import { tr, label as setLabel } from './language.js'
 import { phoneLimit } from '../../shared/limits.js'
 import { $, modal, close, toast } from '../ui.js'
 
@@ -15,40 +16,51 @@ export function openMembers(onRemove, onRole) {
 }
 function renderMembers() {
   const root = $('memberList')
-  $('memberCapacity').textContent =
-    list.length +
-    ' / ' +
-    phoneLimit +
-    ' 人在线' +
-    (list.length >= phoneLimit ? '，房间已满。' : '。') +
-    '移除成员后二维码不变。'
+  setLabel(
+    $('memberCapacity'),
+    list.length >= phoneLimit
+      ? '{0} / {1} 人在线，房间已满。移除成员后二维码不变。'
+      : '{0} / {1} 人在线。移除成员后二维码不变。',
+    list.length,
+    phoneLimit
+  )
   root.replaceChildren()
   for (const member of list) {
     const row = document.createElement('div')
     row.className = 'bar member'
     const label = document.createElement('span')
-    const name = (member.name || '未填写昵称') + ' · ' + member.number + ' 号'
-    label.textContent = name
+    const key = member.name ? '{0} · {1} 号' : '未填写昵称 · {1} 号'
+    const args = [member.name, member.number]
+    setLabel(label, key, ...args)
+    const name = label.textContent
     row.append(label)
     if (changeRole && member.name) {
       const role = document.createElement('button')
       role.dataset.action = member.admin ? 'revoke' : 'grant'
-      role.textContent = member.admin ? '撤销管理' : '设为管理员'
+      role.textContent = tr(member.admin ? '撤销管理' : '设为管理员')
       role.setAttribute('aria-label', role.textContent + ' ' + name)
       role.onclick = () => changeRole(member.id, !member.admin)
       row.append(role)
-    } else if (member.admin) row.append('管理员')
+    } else if (member.admin) {
+      const badge = document.createElement('span')
+      setLabel(badge, '管理员')
+      row.append(badge)
+    }
     if (!member.admin) {
       const button = document.createElement('button')
       button.dataset.action = 'kick'
-      button.textContent = '移除'
-      button.setAttribute('aria-label', '移除 ' + name)
+      const action = document.createElement('span')
+      setLabel(action, '移除')
+      button.append(action)
+      button.setAttribute('aria-labelledby', 'remove' + member.number + ' member' + member.number)
+      action.id = 'remove' + member.number
+      label.id = 'member' + member.number
       button.onclick = () => {
         modal(
           '移除成员？',
           '<p id="targetMember"></p><p class="help">已点歌曲保留。对方仍可凭原邀请重新加入。需要让原邀请失效，请房主更换二维码。</p><div class="actions"><button id="cancelKick">取消</button><button class="primary" id="confirmKick">确认移除</button></div>'
         )
-        $('targetMember').textContent = name
+        setLabel($('targetMember'), key, ...args)
         $('cancelKick').onclick = () => openMembers(remove, changeRole)
         $('confirmKick').onclick = () => {
           close()
@@ -61,5 +73,5 @@ function renderMembers() {
     }
     root.append(row)
   }
-  if (!list.length) root.textContent = '暂无在线成员'
+  if (!list.length) setLabel(root, '暂无在线成员')
 }

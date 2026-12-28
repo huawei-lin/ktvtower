@@ -1,3 +1,4 @@
+import { attribute } from './language.js'
 import { reactionCooldownMs as cooldown } from '../../shared/limits.js'
 export const reactions = {
   clap: ['👏', '鼓掌'],
@@ -12,7 +13,7 @@ export function reactionButtons(root, submit) {
   for (const [kind, [symbol, label]] of Object.entries(reactions)) {
     const b = document.createElement('button')
     b.dataset.action = kind
-    b.setAttribute('aria-label', label)
+    attribute(b, 'aria-label', label)
     b.textContent = symbol
     b.onclick = () => {
       if (!submit(kind)) return

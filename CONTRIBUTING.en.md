@@ -10,7 +10,7 @@ Write PR titles, descriptions and all commit messages in English. Follow the [PR
 
 1. Branch from current `main`. Fork first if needed. Use Node.js 22.18 or newer, a GitHub `@users.noreply.github.com` commit email and `git config --local core.hooksPath .githooks`.
 2. Describe the user flows and regression risks. Reproduce defects first and keep a regression case. If reproduction fails, state the environment, observed behavior and verification limits.
-3. **Share mockups before implementing UI changes.** Show affected pages and key states in an issue or draft PR, collect feedback and compare the result with real screenshots. Use fictional data and redact QR codes, invitations and personal information.
+3. **Share mockups before implementing UI changes.** Show affected pages and key states in an issue or draft PR, collect feedback and compare the result with real screenshots. Review every UI image in both READMEs and the rest of the repository. Refresh all affected screenshots in the same PR. Use fictional data and redact QR codes, invitations and personal information.
 4. Follow the [local HTTPS instructions](README.en.md#verifying-changes). Run `npm run test:all` before committing and repeat the whole suite after fixes. Include relevant IDs, expected outcomes, tests and actual coverage in the [PR template](.github/pull_request_template.md). For member removal, cover ROOM and LIMIT, including seat reuse, rejoining with the original invite and revoking privileges.
 5. Resolve discussions and pass `KTV full regression` and `KTV review policy`. An administrator must approve the latest revision unless an administrator opened the PR. New commits need fresh checks. Only administrators release `stable`.
 
@@ -41,6 +41,8 @@ Separate state, transport and rendering. Keep the homepage in `frontend/home`, t
 Use [shared routes](frontend/routes.js) on the current origin. Direct entry, refresh, return and dissolution must work on `/`, `/en`, `/screen` and `/remote`. Support complete legacy homepage invites. Switching languages while paused on the homepage preserves the room and connections.
 
 Only computers create rooms. Phones and tablets explain the big-screen requirement when tapped. Keep the full KTV Tower name above the connection status. Only the test Worker injects the test badge on all three views. Keep the phone header and central playback entry visible on first use and after name entry. Restore the view and category without old scroll offsets. Respect intentional input and scrolling during keyboard dismissal. Explain important consequences and align settings checkboxes to the right of labels.
+
+Only the host can switch the room language in screen settings. Update connected phones and apply the choice to new and reconnecting phones. Test room isolation, uninterrupted playback and open dialogs with unsaved input. Translate only interface copy. Keep song titles, names and lyrics intact. See the [multi-device](test/browser.mjs) and [video](test/video.mjs) tests.
 
 ### ROOM · Invites and permissions
 

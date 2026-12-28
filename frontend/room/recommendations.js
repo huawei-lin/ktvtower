@@ -1,3 +1,4 @@
+import { bindTemplate, label as setLabel } from './language.js'
 import portraits from './recommendation-art.json' with { type: 'json' }
 import groups from './recommendations.json' with { type: 'json' }
 import { videoProviders } from '../../shared/media.js'
@@ -22,7 +23,8 @@ export function browseSongs(tracks, state) {
 function button(action, label, click) {
   const b = document.createElement('button')
   b.dataset.action = action
-  b.textContent = label
+  b.value = label
+  if (label) setLabel(b, label)
   b.onclick = click
   return b
 }
@@ -64,6 +66,7 @@ export function recommendations(root, memory, search, render) {
       <button id="nextPicks">下一页</button>
     </div></div>
     <div class="pickNames"></div>`
+  bindTemplate(section)
   root.before(section)
   const [tabs, categories, toolbar, names] = section.children
   const [hint, pager] = toolbar.children
@@ -79,11 +82,11 @@ export function recommendations(root, memory, search, render) {
     last.set(type, category)
     memory.collection = category
     for (const b of categories.children)
-      b.setAttribute('aria-pressed', String(b.textContent === category))
+      b.setAttribute('aria-pressed', String(b.value === category))
     const items = groups[type][category]
     const total = Math.ceil(items.length / pageSize)
     pager.hidden = total <= 1
-    hint.textContent = type === '歌曲' ? '共 ' + items.length + ' 首' : '点歌手搜索相关歌曲'
+    setLabel(hint, type === '歌曲' ? '共 {0} 首' : '点歌手搜索相关歌曲', items.length)
     function page(index) {
       memory.collectionPage = index
       previous.disabled = index === 0
@@ -109,7 +112,7 @@ export function recommendations(root, memory, search, render) {
     page(Math.min(memory.collectionPage, total - 1))
   }
   function select(type) {
-    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.textContent === type))
+    for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.value === type))
     root.hidden = type !== featured
     categories.hidden = names.hidden = !root.hidden
     categories.replaceChildren()
@@ -117,7 +120,7 @@ export function recommendations(root, memory, search, render) {
     if (type === featured) {
       pager.hidden = true
       memory.collection = ''
-      hint.textContent = '点歌名查看其他版本，点「＋」直接点歌'
+      setLabel(hint, '点歌名查看其他版本，点「＋」直接点歌')
       return
     }
     for (const group of Object.keys(groups[type])) {

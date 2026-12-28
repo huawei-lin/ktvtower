@@ -1,3 +1,4 @@
+import { bindTemplate, label, tr } from './language.js'
 import { $, toast } from '../ui.js'
 import { presentation } from './live.js'
 import { resultTrack } from './online.js'
@@ -47,6 +48,7 @@ export function picker(root, render, send, enabled, memory, openSearch) {
     'afterend',
     '<button class="secondary" id="more" hidden>显示更多</button>'
   )
+  bindTemplate(root.parentElement)
   const input = $('search'),
     filters = $('filters'),
     artists = $('singers'),
@@ -122,7 +124,7 @@ export function picker(root, render, send, enabled, memory, openSearch) {
   }
   function note(text) {
     status.hidden = !text
-    status.textContent = text
+    label(status, text)
   }
   function reset(immediate = false, composing = false) {
     const q = input.value.trim()
@@ -196,12 +198,12 @@ export function picker(root, render, send, enabled, memory, openSearch) {
       ? ''
       : input.value.trim()
         ? results[0]?.edition === '其他版本'
-          ? '仅找到其他版本'
-          : '找到 ' + results.length + ' 首'
-        : '共 ' + results.length + ' 首'
+          ? tr('仅找到其他版本')
+          : tr('找到 {0} 首', results.length)
+        : tr('共 {0} 首', results.length)
     const hint = $('editionHint')
     hint.hidden = mode !== 'original' && mode !== 'karaoke'
-    hint.textContent = mode === 'original' ? '按标题筛选，可能含翻唱' : '根据标题和伴奏目录筛选'
+    hint.textContent = tr(mode === 'original' ? '按标题筛选，可能含翻唱' : '根据标题和伴奏目录筛选')
     root.hidden = !results.length && !!status.textContent
     more.hidden = limit >= results.length
     return results.slice(0, limit)
