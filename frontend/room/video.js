@@ -81,7 +81,8 @@ export function createVideo(track, position, volume, changed, ended) {
     endTimer
   function progress(info) {
     if (!info) return
-    const previous = Math.floor(player.position)
+    // A lyric can start between two seconds. Keep the phone clock in whole seconds.
+    const previous = Math.floor(player.position * 4)
     const total = player.duration
     const timed = player.timed
     if (Number.isFinite(info.duration) && info.duration > 0) player.duration = info.duration
@@ -90,7 +91,7 @@ export function createVideo(track, position, volume, changed, ended) {
       player.timed = true
     }
     if (
-      previous !== Math.floor(player.position) ||
+      previous !== Math.floor(player.position * 4) ||
       timed !== player.timed ||
       total !== player.duration
     )

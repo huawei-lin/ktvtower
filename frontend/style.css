@@ -1371,6 +1371,20 @@ body.video #presence {
 #filters {
   margin: 14px 0 8px;
 }
+@media (max-width: 480px) {
+  #mobile #filters {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #mobile #filters:has([data-mode='lyrics']:not([hidden])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #mobile #filters button {
+    padding-inline: 2px;
+    min-height: 40px;
+  }
+}
 #filters button,
 #singers button {
   padding: 8px 15px;
@@ -1396,6 +1410,7 @@ body.video #presence {
   min-height: 33px;
 }
 #matches,
+#editionHint,
 #searchStatus {
   font-size: 13px;
   color: #c7bfde;
@@ -1721,5 +1736,40 @@ body.video #presence {
   }
   .guest #nickname {
     min-width: 0;
+  }
+}
+
+/* Reserve space outside the player so its controls stay accessible. */
+#cinema:has(#mvLyrics:not([hidden])) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#mvLyrics {
+  text-align: center;
+  color: #fff;
+  background: #100e21;
+  padding: 0.45em 4vw;
+  font-size: clamp(18px, min(3vw, 4vh), 56px);
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+#mvLyrics strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#mvLyrics span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 1.25em;
+  font-size: 0.68em;
+  color: #c4b9db;
+}
+@media (max-height: 500px) {
+  #mvLyrics span {
+    display: none;
   }
 }

@@ -119,7 +119,7 @@ test('metadata search forwards only the query to selected providers and handles 
         '<select name="webFilter"></select><tr class="group"><a href="/Song/Hello/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
       )
     assert.equal(u.hostname, 'c.y.qq.com')
-    if (u.searchParams.get('key') === 'Error') throw Error('provider unavailable')
+    if (u.searchParams.get('key').startsWith('Error')) throw Error('provider unavailable')
     return Response.json({
       code: 0,
       data: {
@@ -233,4 +233,85 @@ test('same title prefers HD to unknown and SD, but keeps available fallback edit
     matches.map((t) => t.definition),
     ['hd', undefined, 'sd']
   )
+})
+
+test('accompaniment intent ranks karaoke before alternatives, independent of song name', () => {
+  for (const q of [
+    '彩虹 伴奏',
+    '彩虹伴奏版',
+    '卡拉 OK 彩虹',
+    '周杰倫 彩虹 KARAOKE',
+    'caihong instrumental',
+  ]) {
+    const list = searchSongs([], q)
+    assert.equal(list[0].edition, '伴奏')
+    assert.equal(list.at(-1).edition, '其他版本')
+  }
+  const editions = [
+    media('yt:TestVideo01', '夜空 Off Vocal'),
+    media('yt:TestVideo02', '夜空'),
+    media('yt:TestVideo03', '无关 伴奏'),
+  ]
+  assert.deepEqual(
+    searchSongs([], '夜空 伴奏', 'mv', editions).map((x) => x.title),
+    ['夜空 Off Vocal', '夜空']
+  )
+  assert.equal(searchSongs([], '夜空', 'mv', editions)[0].edition, undefined)
+  assert.equal(searchSongs([], '不存在1234567 伴奏').length, 0)
+  assert.ok(!searchSongs([], '彩虹 伴奏', 'lyrics').length)
+})
+
+test('a submitted accompaniment search checks the requested version and the base title, with provider filtering and deduplication', async (t) => {
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = new URL(url)
+    if (u.hostname === 'karaokenerds.com') {
+      calls.push(u.searchParams.get('query'))
+      return new Response(
+        '<select name="webFilter"></select><tr class="group"><a href="/Song/Fire/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
+      )
+    }
+    calls.push(u.searchParams.get('key'))
+    return Response.json({
+      code: 0,
+      data: { mv: { itemlist: [{ name: 'Fire', vid: 'TestVideo02', singer: 'Artist' }] } },
+    })
+  })
+  const search = async (enabled, q = 'Fire 伴奏') =>
+    (
+      await mediaRequest(
+        new Request('https://example.org/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q, enabled }),
+        }),
+        {}
+      )
+    ).json()
+  const both = await search(['qq', 'yt'])
+  assert.deepEqual(calls, ['Fire', 'Fire 伴奏', 'Fire'])
+  assert.equal(both.tracks.length, 2)
+  assert.equal(searchSongs([], 'Fire 伴奏', 'mv', both.tracks)[0].source, 'Karaoke Nerds')
+  calls.length = 0
+  await search(['yt'])
+  assert.deepEqual(calls, ['Fire'])
+  calls.length = 0
+  await search(['qq'], '夜空')
+  assert.deepEqual(calls, ['夜空', '夜空 伴奏'])
+  calls.length = 0
+  await search(['qq'], 'Moon')
+  assert.deepEqual(calls, ['Moon', 'Moon karaoke'])
+})
+
+test('version tabs filter both local and remote results and exclude known covers from originals', () => {
+  const rows = ['北风', '北风 卡拉OK', '北风 翻唱', '北风 Instrumental'].map((title, i) =>
+    media('yt:TestVideo0' + i, title)
+  )
+  const list = (q, m) => searchSongs([], q, m, rows).map((t) => t.title)
+  assert.deepEqual(list('北风 伴奏', 'original'), ['北风'])
+  assert.deepEqual(list('北风 原唱', 'karaoke'), ['北风 卡拉OK', '北风 Instrumental'])
+  assert.equal(list('北风', 'all').length, 4)
+  assert.equal(list('北风 原唱', 'all')[0], '北风')
+  assert.equal(list('北风 伴奏', 'all')[0], '北风 卡拉OK')
+  assert.equal(list('晴天', 'karaoke').length, 0)
 })

@@ -123,6 +123,8 @@ try {
     ['#lyricsTab', '#phoneLyrics'],
     ['#recommend', '#recommend[aria-current=page]'],
     ['#pick', '#search'],
+    ['[data-mode=karaoke]', '[data-mode=karaoke][aria-pressed=true]'],
+    ['[data-mode=original]', '[data-mode=original][aria-pressed=true]'],
     ['[data-mode=singer]', '#singers:not([hidden])'],
   ]) {
     await lost.click(button)

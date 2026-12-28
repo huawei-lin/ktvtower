@@ -82,7 +82,7 @@ try {
   await phone.waitForSelector('#songs .row')
   assert.equal(await phone.isVisible('[data-mode=lyrics]'), false)
   assert.equal(await host.textContent('#line'), '等待点歌')
-  for (const q of ['泡沫', 'Yesterday']) {
+  for (const q of ['彩虹 伴奏', '泡沫', 'Yesterday']) {
     await phone.fill('#search', q)
     await phone.press('#search', 'Enter')
     await phone.waitForFunction(
@@ -126,6 +126,17 @@ try {
     for (const a of art.filter(Boolean)) {
       assert.ok(a.visible && hits.includes(a.src))
       assert.ok(a.label.includes(a.src.includes('qpic.cn') ? 'QQ 音乐' : 'YouTube'))
+    }
+    if (q === '彩虹 伴奏') {
+      assert.match(await phone.locator('#songs .row').first().textContent(), /彩虹（卡拉 OK）伴奏/)
+      assert.ok(art[0]?.src.includes('ytimg.com') && art[0].width >= 200)
+      await phone.click('[data-mode=karaoke]')
+      await phone.getByText('彩虹（卡拉 OK）', { exact: true }).waitFor()
+      assert.equal(await phone.getByText('彩虹', { exact: true }).count(), 0)
+      await phone.click('[data-mode=original]')
+      assert.equal(await phone.getByText('彩虹（卡拉 OK）', { exact: true }).count(), 0)
+      assert.ok((await phone.getByText('彩虹', { exact: true }).count()) >= 1)
+      await phone.click('[data-mode=all]')
     }
     if (q === 'Yesterday')
       assert.ok(

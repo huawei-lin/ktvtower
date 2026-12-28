@@ -1,3 +1,4 @@
+import { editionQuery } from '../../shared/edition.js'
 import { qqVideos, karaoke } from './discovery.js'
 import { media, parseShare, validQuery } from '../../shared/media.js'
 
@@ -105,9 +106,15 @@ export async function mediaRequest(request, env) {
     const options = { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(4800) }
     const enabled = Array.isArray(body.enabled) ? body.enabled : ['qq', 'yt', 'jm']
     const queries = []
-    if (enabled.includes('qq')) queries.push(qqVideos(query, options))
-    if (enabled.includes('yt') && /^[\p{Script=Latin}\d\s.,'’&!()-]+$/u.test(query))
-      queries.push(karaoke(query, options))
+    const { title, preference } = editionQuery(query)
+    // Only the submitted song gets an additional lookup. A tag change is local.
+    const backing =
+      preference === 'karaoke'
+        ? query
+        : title + (/\p{Script=Han}/u.test(title) ? ' 伴奏' : ' karaoke')
+    const terms = [...new Set([title, backing].filter(validQuery))]
+    if (enabled.includes('qq')) for (const term of terms) queries.push(qqVideos(term, options))
+    if (enabled.includes('yt')) queries.push(karaoke(title, options))
     for (const [name, key] of [
       ['youtube', env.YOUTUBE_API_KEY],
       ['jamendo', env.JAMENDO_CLIENT_ID],
@@ -118,19 +125,25 @@ export async function mediaRequest(request, env) {
         (name === 'jamendo' && body.mv)
       )
         continue
-      const local = new URL('/api/' + name, url)
-      local.searchParams.set('q', query)
-      queries.push(
-        mediaRequest(new Request(local), env).then(async (r) => {
-          if (!r.ok) throw Error('Search unavailable')
-          return (await r.json()).tracks
-        })
-      )
+      for (const term of terms) {
+        const local = new URL('/api/' + name, url)
+        local.searchParams.set('q', term)
+        queries.push(
+          mediaRequest(new Request(local), env).then(async (r) => {
+            if (!r.ok) throw Error('Search unavailable')
+            return (await r.json()).tracks
+          })
+        )
+      }
     }
     const results = await Promise.allSettled(queries)
     return json(
       {
-        tracks: results.flatMap((x) => x.value || []),
+        tracks: [
+          ...new Map(
+            results.flatMap((x) => x.value || []).map((track) => [track.id, track])
+          ).values(),
+        ],
         partial: results.some((x) => x.status === 'rejected'),
       },
       results.length && results.every((x) => x.status === 'rejected') ? 502 : 200

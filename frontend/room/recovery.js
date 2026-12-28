@@ -14,7 +14,9 @@ export function phoneMemory(token) {
   let page = ['library', 'recommend', 'queue', 'history', 'lyrics'].includes(entry?.page)
     ? entry.page
     : 'library'
-  let filter = ['all', 'singer', 'mv', 'lyrics'].includes(entry?.filter) ? entry.filter : 'all'
+  let filter = ['all', 'original', 'karaoke', 'singer', 'mv', 'lyrics'].includes(entry?.filter)
+    ? entry.filter
+    : 'all'
   function save() {
     try {
       if (entry) sessionStorage.setItem(key, JSON.stringify({ ...entry, page, filter }))

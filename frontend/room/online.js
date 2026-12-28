@@ -1,3 +1,4 @@
+import { editionQuery } from '../../shared/edition.js'
 import { sify } from 'chinese-conv'
 import { media, parseShare, validQuery, providers } from '../../shared/media.js'
 
@@ -141,8 +142,10 @@ export function searchFor(peer, touch) {
             body: JSON.stringify({ q, mv: !!mv, enabled }),
           })
         )
-      if (enabled.includes('yt')) queries.push(vocal(q, signal, enabled))
-      if (enabled.includes('yt')) queries.push(videos(q, signal))
+      if (enabled.includes('yt')) {
+        const { title } = editionQuery(q)
+        queries.push(vocal(title, signal, enabled), videos(title, signal))
+      }
       if (!queries.length) return reply([], true, false)
       let left = queries.length,
         partial = false
@@ -155,7 +158,7 @@ export function searchFor(peer, touch) {
             tracks = data.tracks
               .map(resultTrack)
               .filter((t) => t && enabled.includes(t.provider))
-              .slice(0, 32)
+              .slice(0, 64)
               .map(({ id, title, artist, source, definition }) => ({
                 id,
                 title,

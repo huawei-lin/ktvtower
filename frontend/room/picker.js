@@ -32,12 +32,14 @@ export function picker(root, render, send, recommend = false, enabled, memory) {
     <div class="searchBox"><input id="search" type="search" maxlength="80" enterkeyhint="search" placeholder="搜歌名、歌手或拼音首字母" aria-label="搜索歌名、歌手或拼音首字母"><button class="primary" id="onlineSearch">搜索</button></div>
     <div id="filters">
       <button data-mode="all" aria-pressed="true">全部</button>
+      <button data-mode="original" aria-pressed="false">原唱</button>
+      <button data-mode="karaoke" aria-pressed="false">伴奏</button>
       <button data-mode="singer" aria-pressed="false">歌手</button>
       <button data-mode="mv" aria-pressed="false">MV</button>
       <button data-mode="lyrics" aria-pressed="false">同步歌词</button>
     </div>
     <div id="singers" hidden></div>
-    <div id="searchTools"><span id="matches" role="status"></span></div>
+    <div id="searchTools"><span id="matches" role="status"></span><span id="editionHint" hidden></span></div>
     <p id="searchStatus" hidden role="status"></p>`
   )
   root.insertAdjacentHTML(
@@ -195,8 +197,13 @@ export function picker(root, render, send, recommend = false, enabled, memory) {
     $('matches').textContent = !ready
       ? ''
       : input.value.trim()
-        ? '找到 ' + results.length + ' 首'
+        ? results[0]?.edition === '其他版本'
+          ? '仅找到其他版本'
+          : '找到 ' + results.length + ' 首'
         : '共 ' + results.length + ' 首'
+    const hint = $('editionHint')
+    hint.hidden = mode !== 'original' && mode !== 'karaoke'
+    hint.textContent = mode === 'original' ? '按标题筛选，可能含翻唱' : '根据标题和伴奏目录筛选'
     root.hidden = !results.length && !!status.textContent
     more.hidden = limit >= results.length
     return results.slice(0, limit)

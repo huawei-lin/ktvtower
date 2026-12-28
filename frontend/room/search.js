@@ -1,3 +1,4 @@
+import { editionQuery, editionOf } from '../../shared/edition.js'
 import groups from './songbook.json' with { type: 'json' }
 import { media, providers, videoProviders } from '../../shared/media.js'
 
@@ -57,7 +58,8 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
       options.set(t.id, { ...options.get(t.id), definition: t.definition })
     else if (!options.has(t.id))
       options.set(t.id, { ...t, names: keys(t.title), singer: keys(t.artist) })
-  const words = query.trim().split(/\s+/).map(compact).filter(Boolean)
+  const { title, preference } = editionQuery(query)
+  const words = title.trim().split(/\s+/).map(compact).filter(Boolean)
   if (query.trim() && !words.length) return []
   const found = []
   for (const item of options.values()) {
@@ -67,6 +69,9 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
       (mode === 'mv' && !videoProviders.includes(item.provider))
     )
       continue
+    const edition = editionOf(item)
+    const filtering = mode === 'original' || mode === 'karaoke'
+    if (filtering && mode !== edition) continue
     let rank = 0
     const { names, singer } = item
     for (const q of words) {
@@ -80,7 +85,7 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
         break
       }
     }
-    if (online.some((x) => x.id === item.id))
+    if (!preference && !filtering && online.some((x) => x.id === item.id))
       rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
     if (!Number.isFinite(rank)) continue
     const order = item.lyrics ? (words.length ? -1 : 1.5) : (favorites.get(item.title) ?? 100)
@@ -96,9 +101,23 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
               )
             ? 2
             : 1
-    found.push({ item, rank, order, quality })
+    const alternate = !filtering && !!preference && preference !== edition
+    const label = alternate ? '其他版本' : edition === 'karaoke' ? '伴奏' : ''
+    found.push({
+      item: label ? { ...item, edition: label } : item,
+      alternate,
+      rank,
+      order,
+      quality,
+    })
   }
   return found
-    .sort((a, b) => a.rank - b.rank || b.quality - a.quality || a.order - b.order)
+    .sort(
+      (a, b) =>
+        Number(a.alternate) - Number(b.alternate) ||
+        a.rank - b.rank ||
+        b.quality - a.quality ||
+        a.order - b.order
+    )
     .map((x) => x.item)
 }

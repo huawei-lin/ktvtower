@@ -81,7 +81,8 @@ try {
     function emit(action,id='ktvtower',args){parent.postMessage({type:'listen',action,playerSpecifyId:id,args},params.get('origin'))}
     parent.postMessage({type:'ready',playerSpecifyId:params.get('playerSpecifyId')},params.get('origin'))
   </script>`
-  const queries = []
+  const queries = [],
+    lyricQueries = []
   const localRequests = []
   let localAvailable = false
   let simulateMissing = false
@@ -89,6 +90,29 @@ try {
     await p.route('**/*', (route) => {
       const request = route.request(),
         target = new URL(request.url())
+      if (target.origin === 'https://lrclib.net') {
+        if (
+          p !== host ||
+          request.headers().referer ||
+          request.headers().cookie ||
+          target.pathname !== '/api/search'
+        )
+          errors.push('LRCLIB privacy')
+        const params = Object.fromEntries(target.searchParams)
+        lyricQueries.push(params)
+        const json =
+          params.track_name === '晴天'
+            ? [
+                {
+                  trackName: '晴天',
+                  artistName: '周杰倫',
+                  duration: 240,
+                  syncedLyrics: '[00:01.00]测试标记 A\n[00:18.50]测试标记 B',
+                },
+              ]
+            : []
+        return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json })
+      }
       if (target.origin === 'http://127.0.0.1:23330') {
         if (p !== host || request.headers().referer || request.headers().cookie)
           errors.push('LX privacy')
@@ -349,6 +373,26 @@ try {
   assert.equal(queries.length, 3)
   assert.equal(await phone.locator('#songs .row').count(), 2)
   assert.equal(await phone.locator('#songs .row').filter({ hasText: '哔哩哔哩' }).count(), 0)
+  await phone.fill('#search', '彩虹 伴奏')
+  await phone.click('#onlineSearch')
+  await phone.waitForSelector('#searchStatus', { state: 'hidden' })
+  assert.equal(queries.at(-1), '彩虹 伴奏')
+  const versions = phone.locator('#songs .row')
+  assert.match(await versions.first().textContent(), /彩虹（卡拉 OK）伴奏/)
+  assert.match(await versions.last().textContent(), /其他版本/)
+  const queriesBeforeToggle = queries.length
+  await phone.click('[data-mode=original]')
+  assert.equal(await versions.count(), 1)
+  assert.equal(await versions.first().locator('strong').textContent(), '彩虹')
+  await phone.click('[data-mode=karaoke]')
+  assert.equal(await versions.count(), 1)
+  assert.equal(await versions.first().locator('strong').textContent(), '彩虹（卡拉 OK）')
+  assert.equal(queries.length, queriesBeforeToggle)
+  await phone.click('[data-mode=all]')
+  await phone.fill('#search', '晴天伴奏')
+  await phone.getByText('仅找到其他版本').waitFor()
+  assert.equal(await phone.locator('#songs .row').filter({ hasText: '其他版本' }).count(), 2)
+  await phone.fill('#search', 'zjl qt')
   assert.equal(await host.locator('#sourceBV').count(), 0)
   const yt = phone.getByRole('button', { name: /点歌 晴天 .*YouTube/ })
   await yt.click()
@@ -360,6 +404,54 @@ try {
   assert.equal(await host.isVisible('#videoNote'), false)
   assert.equal(await host.locator('#videoNext').count(), 0)
   assert.equal(await host.isVisible('#invite'), false)
+  await host.waitForSelector('#mvLyrics:visible')
+  assert.deepEqual(lyricQueries, [{ track_name: '晴天', artist_name: '周杰伦' }])
+  assert.equal(await host.textContent('#mvLyrics strong'), '测试标记 A')
+  assert.equal(await host.textContent('#mvLyrics span'), '测试标记 B')
+  await phone.click('#lyricsTab')
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
+  assert.ok(await host.evaluate(() => !JSON.stringify(localStorage).includes('测试标记')))
+  for (const [width, height] of [
+    [320, 568],
+    [667, 375],
+    [1440, 900],
+  ]) {
+    await host.setViewportSize({ width, height })
+    assert.ok(
+      await host.evaluate(() => {
+        const frame = document.querySelector('iframe').getBoundingClientRect()
+        const captions = document.querySelector('#mvLyrics').getBoundingClientRect()
+        return (
+          frame.height > 200 &&
+          frame.width === innerWidth &&
+          frame.bottom <= captions.top + 1 &&
+          captions.bottom <= innerHeight + 1
+        )
+      })
+    )
+  }
+  const playingFrame = host
+    .frames()
+    .find((f) => f.url().startsWith('https://www.youtube-nocookie.com/'))
+  await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18.6 }))
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 B' }).waitFor()
+  await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18 }))
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
+  await host.screenshot({ path: 'test-results/captions.png', mask: [host.locator('#pinCode')] })
+  await host.click('#settings')
+  await host.click('#early')
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 B' }).waitFor()
+  await host.click('#reset')
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
+  await host.uncheck('#lrclib')
+  await host.waitForSelector('#mvLyrics', { state: 'hidden' })
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '请在大屏查看 MV 歌词' }).waitFor()
+  await host.check('#lrclib')
+  await host.waitForSelector('#mvLyrics:visible')
+  assert.equal(lyricQueries.length, 2)
+  await host.uncheck('#lrclib')
+  await host.click('#close')
+  await phone.click('#pick')
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.locator('[data-cmd=play]').click()
@@ -570,6 +662,8 @@ try {
   assert.equal(await host.isVisible('#videoNote'), false)
   assert.equal(await host.locator('#videoNext').count(), 0)
   assert.equal(await host.isVisible('#invite'), false)
+  assert.equal(lyricQueries.length, 2)
+  assert.equal(await host.isVisible('#mvLyrics'), false)
   const frame = host.frames().find((f) => f.url().startsWith('https://www.youtube-nocookie.com/'))
   assert.equal(new URL(frame.url()).searchParams.get('start'), '18')
   await frame.evaluate(() => emit('onAutoplayBlocked'))

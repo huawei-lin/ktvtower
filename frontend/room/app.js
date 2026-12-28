@@ -1,3 +1,4 @@
+import { synchronizedLyrics } from './lrclib.js'
 import { random } from '../../shared/sealed.js'
 import { phoneMemory, monitorConnection } from './recovery.js'
 import { claimHost, hostSession, remembered } from '../session.js'
@@ -251,6 +252,9 @@ const lx = desktopPlayer(() => {
   if (!leaving) tick()
 })
 let video
+const captions = synchronizedLyrics(() => {
+  if (!leaving) tick(true)
+})
 const paused = () => video?.paused ?? audio.paused
 const position = () => video?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
 function savePlayback() {
@@ -292,6 +296,7 @@ function host(saved) {
     'pagehide',
     () => {
       stopSearches()
+      captions.clear()
       lx.dispose()
       admission?.stop()
       if (!leaving) {
@@ -736,6 +741,7 @@ function editName(added) {
 function endRoom() {
   if (leaving) return
   leaving = true
+  captions.clear()
   session?.remember(false)
   history.replaceState({ ended: true }, '', '/')
   if ($('returnHome')) $('returnHome').textContent = '正在解散…'
@@ -899,6 +905,7 @@ function renderList() {
       { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo' }[t.provider] ||
       (t.lyrics ? '同步歌词' : '无歌词')
     const line = [
+      t.edition,
       source.startsWith(t.artist) ? null : t.artist,
       source,
       t.source,
@@ -971,13 +978,24 @@ function tick(force = false) {
   const timed =
     current && !lx.active && !homePage.isConnected && (video ? video.timed : !!bufferUrl)
   $('first').hidden = !!current || lx.active
+  const rows = track?.rows?.length
+    ? track.rows
+    : timed && !leaving && session?.data.lrclib !== false
+      ? captions.read(track, duration)
+      : []
   const line = lx.active
     ? lx.lines()
     : current
-      ? presentation.lines(track.rows || [], pos + (offsets.get(track.id) || 0), track.title)
+      ? presentation.lines(rows, pos + (offsets.get(track.id) || 0), track.title)
       : ['', '等待点歌', '请用手机扫码或打开邀请链接']
   for (const [i, id] of ['before', 'line', 'after'].entries()) {
     if ($(id).textContent !== line[i]) $(id).textContent = line[i]
+  }
+  const bar = $('mvLyrics')
+  bar.hidden = !video || !rows.length || !timed
+  for (const [i, node] of [...bar.children].entries()) {
+    const text = bar.hidden ? '' : line[i + 1]
+    if (node.textContent !== text) node.textContent = text
   }
   $('line').classList.toggle('long', line[1].length > 16)
   $('title').textContent = track?.title || ''
@@ -988,8 +1006,8 @@ function tick(force = false) {
   if (!scrubbing) range($('seek'), pos)
   if ($('localPlay')) $('localPlay').textContent = paused() ? '继续' : '暂停'
   if ($('early')) {
-    $('early').parentElement.hidden = !track?.rows?.length
-    $('offset').parentElement.hidden = !track?.rows?.length
+    $('early').parentElement.hidden = !rows.length
+    $('offset').parentElement.hidden = !rows.length
   }
   if (lx.active || video || !paused() || !current) $('hint').hidden = true
   else if ($('hint').hidden) {
@@ -1002,13 +1020,15 @@ function tick(force = false) {
     duration: timed && duration > 0 ? Math.ceil(duration) : undefined,
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
     platform: { yt: 'YouTube', qq: 'QQ 音乐' }[track?.provider],
-    lines: current && track.rows?.length ? line : null,
+    lines: current && rows.length ? line : null,
     browsing: homePage.isConnected || lx.active,
     lyric: lx.active
       ? '大屏正在使用 LX Music，已暂停网页点歌'
       : homePage.isConnected
         ? '播放已暂停，仍可点歌'
-        : (video?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
+        : rows.length && current
+          ? line[1]
+          : (video?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
     paused: paused(),
     idle: !current,
   }
@@ -1050,6 +1070,7 @@ function claimPlayer() {
   return claiming
 }
 function switchTrack(restored = false) {
+  captions.clear()
   playAttempt++
   video?.destroy()
   video = null
@@ -1251,6 +1272,8 @@ $('settings').onclick =
           (state.current
             ? '<div class="actions"><button id="localRestart">重唱</button><button id="localPlay">暂停</button><button id="localSkip">切歌</button></div>'
             : '') +
+          '<label class="bar"><span>LRCLIB 同步歌词</span><input type="checkbox" id="lrclib"></label>' +
+          '<p class="help">大屏向 LRCLIB 查询歌名和歌手。匹配成功后，在 MV 下方和手机上显示歌词。</p>' +
           '<div class="bar"><span>歌词时间</span><span id="offset"></span></div>' +
           '<div class="actions"><button id="early">提前 0.5 秒</button><button id="reset">重置</button><button id="late">延后 0.5 秒</button></div>' +
           '<details id="platforms"><summary>音乐来源</summary><p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>' +
@@ -1269,6 +1292,13 @@ $('settings').onclick =
           '<h3>管理房间</h3>' +
           '<div class="actions"><button id="end">解散房间</button></div>'
       )
+      $('lrclib').checked = session.data.lrclib !== false
+      $('lrclib').onchange = () => {
+        session.data.lrclib = $('lrclib').checked
+        session.save()
+        captions.clear()
+        tick(true)
+      }
       $('backHome').onclick = browseHome
       $('fullscreen').onclick = toggleFullscreen
       updateFullscreen()
