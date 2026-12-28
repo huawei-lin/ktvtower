@@ -33,7 +33,7 @@ test('LRCLIB identifies labeled versions and picks the closest timed match', () 
 test('LRCLIB skips invalid timing, cancels obsolete replies, never polls failed requests', async (t) => {
   let resolve,
     changes = 0
-  const calls = t.mock.method(globalThis, 'fetch', async (url, options) => {
+  const calls = t.mock.method(globalThis, 'fetch', async (url) => {
     if (new URL(url).searchParams.get('track_name') === '失败') throw Error('offline')
     return new Promise((r) => {
       resolve = r

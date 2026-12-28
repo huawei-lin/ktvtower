@@ -1,10 +1,9 @@
-import { openPlayer, closePlayer } from './phone.mjs'
+import { openPlayer, closePlayer, identify, mockArt } from './phone.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
 import { mockCatalog } from './silence.mjs'
-import { identify, mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
 
 const url = process.env.TEST_SITE || 'https://127.0.0.1:8848/'

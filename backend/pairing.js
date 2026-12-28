@@ -1,4 +1,10 @@
-import { phoneLimit } from '../shared/limits.js'
+import {
+  phoneLimit,
+  phonePacketChars,
+  screenPacketChars,
+  phoneMessagesPerSecond,
+  screenMessagesPerSecond,
+} from '../shared/limits.js'
 
 // A room's public route is a 128-bit random value, unrelated to its display number.
 export function route(request) {
@@ -23,7 +29,7 @@ export function admit(ctx, role) {
   if (role !== 'host' && !socket('host')) return 404
   if (role.startsWith('up-') && socket(role.slice(3))?.deserializeAttachment() !== true) return 404
   // Allow a few one-shot handshakes to receive an invitation check or
-  // encrypted full-room response even when all 24 data paths are in use.
+  // encrypted full-room response even when all data paths are in use.
   const sockets = ctx.getWebSockets().filter(open)
   if (socket(role)) return 409
   if (role.startsWith('up-')) {
@@ -43,18 +49,19 @@ export function forward(ctx, socket, message) {
   // Each encrypted connection has its own two sockets. They outlive invite rotation.
   if (active(socket)) {
     const up = role.startsWith('up-')
-    if (message.length > (up ? 65536 : 4096)) return close(socket, 1009)
+    if (message.length > (up ? screenPacketChars : phonePacketChars)) return close(socket, 1009)
     const meta = socket.deserializeAttachment()
     const second = Math.floor(Date.now() / 1000)
     if (second !== meta.second) Object.assign(meta, { second, count: 0 })
-    if (++meta.count > (up ? 120 : 30)) return close(socket, 1008)
+    if (++meta.count > (up ? screenMessagesPerSecond : phoneMessagesPerSecond))
+      return close(socket, 1008)
     socket.serializeAttachment(meta)
     const target = find(up ? role.slice(3) : 'up-' + role)
     if (!active(target) || target.readyState !== 1) return close(socket)
     target.send(message)
     return
   }
-  if (message.length > 4096) return close(socket, 1009)
+  if (message.length > phonePacketChars) return close(socket, 1009)
   if (role === 'host') {
     if (message === 'ping') return socket.send('pong')
     const relay = message.startsWith('+')

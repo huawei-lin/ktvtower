@@ -1,3 +1,4 @@
+import { phonePacketChars, screenPacketChars } from '../../shared/limits.js'
 import { box } from '../../shared/sealed.js'
 
 // One fresh key per connection, delivered in the encrypted invitation response.
@@ -41,7 +42,12 @@ export function relay(ws, key, host, callbacks) {
     return true
   }
   ws.onmessage = ({ data }) => {
-    if (ended || ++waiting > 96 || typeof data !== 'string' || data.length > (host ? 4096 : 65536))
+    if (
+      ended ||
+      ++waiting > 96 ||
+      typeof data !== 'string' ||
+      data.length > (host ? phonePacketChars : screenPacketChars)
+    )
       return stop()
     const label = inbound + '/' + received++
     read = read

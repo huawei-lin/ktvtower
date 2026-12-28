@@ -97,3 +97,16 @@ test('homepage explains room retention and search caches in both languages', () 
     parts.forEach(([, , text], i) => assert.match(text, sections[i]))
   }
 })
+
+test('both shell languages render metadata and update controls directly from copy', () => {
+  const template = readFileSync('frontend/index.html', 'utf8')
+  for (const [lang, copy] of Object.entries(homeCopy)) {
+    const html = renderHome(template, lang)
+    assert.doesNotMatch(html, /\{\{.*?\}\}/)
+    assert.ok(html.includes(`<html lang="${copy.htmlLang}">`))
+    assert.ok(html.includes(`content="${copy.description}"`))
+    assert.ok(html.includes(`<title>${copy.title}</title>`))
+    assert.ok(html.includes(`<span>${copy.updateReady}</span>`))
+    assert.ok(html.includes(`title="${copy.reloadTitle}">${copy.reload}</button>`))
+  }
+})

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { mediaRequest } from '../backend/services/media.js'
 import { Room } from '../backend/room/room.js'
 import { allowRequest } from '../backend/traffic.js'
-import { windowLimit } from '../frontend/room/frequency.js'
+import { readFileSync } from 'node:fs'
+import * as limits from '../shared/limits.js'
+import { commandGate, windowLimit } from '../frontend/room/frequency.js'
 import { searchFor } from '../frontend/room/online.js'
 import { configFor } from './deployment-fixture.mjs'
 
@@ -113,4 +115,36 @@ test('search rejects oversized streamed requests before calling providers', asyn
   assert.equal(request.headers.get('content-length'), null)
   assert.equal((await mediaRequest(request, {})).status, 413)
   assert.equal(calls.mock.callCount(), 0)
+})
+
+test('both READMEs list every setting and its exact positive integer default', () => {
+  for (const value of Object.values(limits)) assert.ok(Number.isSafeInteger(value) && value > 0)
+  for (const file of ['README.md', 'README.en.md']) {
+    const text = readFileSync(file, 'utf8')
+    const rows = [...text.matchAll(/^\| `(\w+)` \| (\d+) \| .+ \|$/gm)]
+    assert.equal(rows.length, Object.keys(limits).length, file)
+    assert.deepEqual(
+      Object.fromEntries(rows.map(([, k, v]) => [k, Number(v)])),
+      { ...limits },
+      file
+    )
+  }
+})
+
+test('each connection counts edits together, independently of adds, and drops bursts silently', () => {
+  const notices = []
+  const allow = commandGate((message) => notices.push(message))
+  const other = commandGate(assert.fail)
+  const actions = ['pause', 'resume', 'top', 'up', 'remove', 'restart', 'next']
+  for (let i = 0; i < 16; i++)
+    assert.equal(allow({ op: actions[i % actions.length] }, 1000 + i * 200), true)
+  assert.equal(allow({ op: 'next' }, 4400), false)
+  assert.equal(allow({ op: 'add' }, 4400), true)
+  assert.equal(other({ op: 'next' }, 4400), true)
+  assert.equal(allow({ op: 'pause' }, 11000), true)
+  for (let i = 0; i < 12; i++) assert.equal(allow({ op: 'ping' }, 12000), true)
+  assert.equal(allow({ op: 'ping' }, 12000), false)
+  assert.equal(allow({ op: 'ping' }, 12501), true)
+  assert.equal(allow({ op: 'ping', value: 'x'.repeat(512) }, 13000), false)
+  assert.deepEqual(notices, ['操作过于频繁，请稍后再试。'])
 })

@@ -1,27 +1,47 @@
 <canvas id="land" aria-hidden="true"></canvas>
 <header>
-  <div class="brand" aria-label="KTV Tower"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span><span class="brandName">KTV Tower</span></div>
-    <aside id="videoInfo" aria-label="播放信息" aria-live="polite">
-      <span id="videoNote" role="alert" hidden></span>
-      <div><small>当前歌曲</small><span class="nowTrack"><strong id="mvTitle"></strong><span aria-hidden="true">·</span><span id="mvSinger" aria-label="点歌人"></span></span></div>
-      <div><small>下一首</small><strong id="mvNext"></strong></div>
-    </aside>
-  <button id="online" title="房间设置"><span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span></button>
+  <div class="brand" aria-label="KTV Tower">
+    <span class="mark"><i></i><i></i><i></i><i></i><i></i></span
+    ><span class="brandName">KTV Tower</span>
+  </div>
+  <aside id="videoInfo" aria-label="播放信息" aria-live="polite">
+    <span id="videoNote" role="alert" hidden></span>
+    <div>
+      <small>当前歌曲</small
+      ><span class="nowTrack"
+        ><strong id="mvTitle"></strong><span aria-hidden="true">·</span
+        ><span id="mvSinger" aria-label="点歌人"></span
+      ></span>
+    </div>
+    <div><small>下一首</small><strong id="mvNext"></strong></div>
+  </aside>
+  <button id="online" title="房间设置">
+    <span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span>
+  </button>
   <nav id="hostNav">
     <button id="screenMode" title="全屏" aria-label="全屏"></button>
-    <button id="settings" title="房间设置" aria-label="房间设置"><i data-lucide="sliders-horizontal"></i></button>
+    <button id="settings" title="房间设置" aria-label="房间设置">
+      <i data-lucide="sliders-horizontal"></i>
+    </button>
     <button class="primary" id="invite"><i data-lucide="qr-code"></i>邀请成员</button>
   </nav>
   <button hidden id="nickname"><i data-lucide="pencil"></i><span></span></button>
-  <button hidden id="feedback" title="意见反馈" aria-label="意见反馈"><i data-lucide="message-square-text"></i></button>
+  <button hidden id="feedback" title="意见反馈" aria-label="意见反馈">
+    <i data-lucide="message-square-text"></i>
+  </button>
 </header>
-<button hidden id="pin" title="放大点歌码"><canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span><small id="pinRoom"></small></button>
+<button hidden id="pin" title="放大点歌码">
+  <canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span
+  ><small id="pinRoom"></small>
+</button>
 <main id="stage">
   <section id="cinema" hidden>
     <div id="videoFrame"></div>
   </section>
   <section class="lyrics" id="lyricBox">
-    <div id="before"></div><h1 id="line"></h1><div id="after"></div>
+    <div id="before"></div>
+    <h1 id="line"></h1>
+    <div id="after"></div>
   </section>
   <button id="hint" hidden></button>
   <div id="first">
@@ -31,7 +51,7 @@
 <footer>
   <div id="timeline">
     <span id="elapsed">00:00</span>
-    <input type="range" min="0" max="50" value="0" step=".05" id="seek" aria-label="播放进度">
+    <input type="range" min="0" max="50" value="0" step=".05" id="seek" aria-label="播放进度" />
     <span id="duration">00:50</span>
   </div>
   <div class="player">
@@ -39,13 +59,23 @@
       <canvas class="cover" id="cover" width="144" height="144"></canvas>
       <span class="meta"><strong id="title"></strong><small id="artist"></small></span>
     </button>
-    <div class="meta" id="upcoming"><small id="ahead">等待点歌</small><strong id="upNext">扫码点歌</strong></div>
+    <div class="meta" id="upcoming">
+      <small id="ahead">等待点歌</small><strong id="upNext">扫码点歌</strong>
+    </div>
   </div>
 </footer>
 <section id="mobile" hidden>
   <div id="playbackCard" class="mini">
-    <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">手机点歌台</span><span id="phoneRoom"></span></div>
-    <div class="phoneHero"><div><strong id="mobileSong">等待连接</strong><p id="mobileLine"></p></div></div>
+    <div class="caption">
+      <i data-lucide="audio-lines"></i><span id="nowLabel">手机点歌台</span
+      ><span id="phoneRoom"></span>
+    </div>
+    <div class="phoneHero">
+      <div>
+        <strong id="mobileSong">等待连接</strong>
+        <p id="mobileLine"></p>
+      </div>
+    </div>
     <div id="phoneTime" hidden>
       <span id="phoneElapsed"></span>
       <progress id="phoneProgress" value="0" max="1" aria-label="播放进度"></progress>
@@ -59,17 +89,35 @@
     <div id="phoneNext" hidden></div>
     <div id="reactions" hidden role="group" aria-label="为歌手加油"></div>
   </div>
-  <button id="retry" hidden class="primary">重新连接</button><button hidden id="checkRoom">检查房间状态</button><button hidden id="phoneHome">返回首页</button><div class="tabs" role="navigation" aria-label="点歌台">
-    <button id="pending"><i data-lucide="list-music"></i>播放<span id="queueCount" hidden></span></button>
+  <button id="retry" hidden class="primary">重新连接</button
+  ><button hidden id="checkRoom">检查房间状态</button
+  ><button hidden id="phoneHome">返回首页</button>
+  <div class="tabs" role="navigation" aria-label="点歌台">
+    <button id="pending">
+      <i data-lucide="list-music"></i>播放<span id="queueCount" hidden></span>
+    </button>
     <button id="lyricsTab"><i data-lucide="mic-vocal"></i>歌词</button>
-    <button id="nowPlaying" aria-label="当前播放" aria-controls="panel" aria-haspopup="dialog" aria-expanded="false"><i data-lucide="audio-lines"></i></button>
+    <button
+      id="nowPlaying"
+      aria-label="当前播放"
+      aria-controls="panel"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+    >
+      <i data-lucide="audio-lines"></i>
+    </button>
     <button id="pick"><i data-lucide="search"></i>搜索</button>
     <button id="recommend"><i data-lucide="library"></i>推荐</button>
   </div>
   <div id="phoneList"></div>
 </section>
 <dialog id="panel" aria-labelledby="heading">
-  <div class="dialogTitle"><h2 id="heading"></h2><button hidden id="dialogQR" title="邀请成员" aria-label="邀请成员"><i data-lucide="qr-code"></i></button><button id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
+  <div class="dialogTitle">
+    <h2 id="heading"></h2>
+    <button hidden id="dialogQR" title="邀请成员" aria-label="邀请成员">
+      <i data-lucide="qr-code"></i></button
+    ><button id="close" aria-label="关闭"><i data-lucide="x"></i></button>
+  </div>
   <div id="body"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>

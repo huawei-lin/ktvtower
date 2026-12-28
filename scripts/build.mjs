@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
 import { deployment } from './deployment.mjs'
 import { routes } from '../frontend/routes.js'
-import { homeCopy, renderHome } from '../frontend/home/copy.js'
+import { renderHome } from '../frontend/home/copy.js'
 
 const bundle = async (entry, define = {}) =>
   (
@@ -94,33 +94,11 @@ for (const input of Object.keys(client.metafile.inputs).sort()) {
 const runtime = runtimeHash.digest('hex').slice(0, 20)
 
 function buildPage(lang) {
-  const t = homeCopy[lang]
-  const zh = homeCopy.zh
-  return shell
-    .replace('<html lang="zh-CN">', '<html lang="' + t.htmlLang + '">')
-    .replace(
-      '<meta name="description" content="' + zh.description + '">',
-      '<meta name="description" content="' + t.description + '">'
-    )
-    .replace('<title>' + zh.title + '</title>', '<title>' + t.title + '</title>')
-    .replace(
-      '<span>' +
-        zh.updateReady +
-        '</span><button id="upgrade" title="' +
-        zh.reloadTitle +
-        '">' +
-        zh.reload +
-        '</button>',
-      '<span>' +
-        t.updateReady +
-        '</span><button id="upgrade" title="' +
-        t.reloadTitle +
-        '">' +
-        t.reload +
-        '</button>'
-    )
+  return renderHome(
+    shell.replace('<!--HOME-->', () => homeTemplate),
+    lang
+  )
     .replace('./main.js', './' + main)
-    .replace('<!--HOME-->', () => renderHome(homeTemplate, lang))
     .replace('<!--ROOM-->', () => stage)
     .replace('/*STYLE*/', () => css)
 }

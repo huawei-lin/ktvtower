@@ -1,0 +1,110 @@
+import { $, icon } from '../ui.js'
+
+const fmt = (sec) =>
+  [Math.floor(sec / 60), Math.floor(sec % 60)].map((n) => String(n).padStart(2, '0')).join(':')
+export function renderPhoneTime({ elapsed, duration }) {
+  const visible = Number.isFinite(elapsed)
+  const total = Number.isFinite(duration) && duration > 0
+  $('phoneTime').hidden = !visible
+  $('phoneElapsed').textContent = visible ? fmt(elapsed) : ''
+  $('phoneDuration').textContent = total ? fmt(duration) : ''
+  const bar = $('phoneProgress')
+  bar.hidden = !total
+  bar.max = total ? duration : 1
+  bar.value = visible && total ? Math.min(elapsed, duration) : 0
+}
+export function range(el, value) {
+  el.value = value
+  el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
+}
+let stageSheet, stageIndex
+function showNearbyLyrics(rows, sheet, index) {
+  if (sheet === stageSheet && index === stageIndex) return
+  stageSheet = sheet
+  stageIndex = index
+  for (const direction of [-1, 1]) {
+    const lines = []
+    for (let i = index + direction; rows[i] && lines.length < 5; i += direction) {
+      if (!rows[i].text) continue
+      const span = document.createElement('span')
+      span.textContent = rows[i].text
+      lines.push(span)
+    }
+    if (direction < 0) lines.reverse()
+    $(direction < 0 ? 'before' : 'after').replaceChildren(...lines)
+  }
+}
+
+export function renderStage({ track, current, video, browsing, sheet, rows, line, lineIndex }) {
+  const lyricStage = track?.provider === 'am' && !browsing
+  document.body.classList.toggle('theater', video || lyricStage)
+  const headline = current ? (lyricStage ? line[1] : track.title) : '等待点歌'
+  if ($('line').textContent !== headline) {
+    $('line').textContent = headline
+    $('line').classList.toggle('long', headline.length > 16)
+  }
+  if (lyricStage && sheet) showNearbyLyrics(rows, sheet, lineIndex)
+  else {
+    stageSheet = undefined
+    $('before').textContent = current ? track.artist : ''
+    $('after').textContent = current
+      ? lyricStage
+        ? line[2]
+        : '来自 ' + current.name
+      : '请用手机扫码或打开邀请链接'
+  }
+}
+export function renderTimeline({ track, current, pos, duration, scrubbing, paused }) {
+  $('title').textContent = track?.title || ''
+  $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
+  $('elapsed').textContent = fmt(pos)
+  $('duration').textContent = fmt(duration)
+  $('seek').max = duration || 1
+  if (!scrubbing) range($('seek'), pos)
+  if ($('localPlay')) $('localPlay').textContent = paused ? '继续' : '暂停'
+}
+export function renderHint({ video, apple, error, paused, current }) {
+  if (video || (apple && !error) || !paused || !current) $('hint').hidden = true
+  else if (error) {
+    $('hint').textContent = error
+    $('hint').hidden = false
+  } else if ($('hint').hidden) {
+    $('hint').textContent = '已暂停 · 点击继续'
+    $('hint').hidden = false
+  }
+}
+
+export function renderControls(current, browsing, canControl) {
+  const hidden = !current || !!browsing
+  $('reactions').hidden = hidden
+  $('remote').hidden = hidden || !canControl
+}
+
+export function renderPhonePlayback(msg, current, canControl) {
+  renderControls(current, msg.browsing, canControl)
+  $('remote').querySelector('[data-cmd="play"]').hidden = !!msg.manual
+  $('remote').classList.toggle('manual', !!msg.manual)
+  $('nowLabel').textContent = msg.browsing
+    ? '等待大屏返回'
+    : msg.manual
+      ? 'MV'
+      : msg.idle
+        ? '等待点歌'
+        : msg.paused
+          ? '已暂停'
+          : '正在播放'
+  $('nowPlaying').classList.toggle('playing', !msg.idle && !msg.paused && !msg.browsing)
+  const title = $('mobileSong')
+  if (title.textContent !== msg.title) {
+    const by = current && ' · 来自 ' + current.name
+    if (by && msg.title.endsWith(by)) {
+      const small = document.createElement('small')
+      small.textContent = by
+      title.replaceChildren(msg.title.slice(0, -by.length), small)
+    } else title.textContent = msg.title
+  }
+  $('mobileLine').textContent = msg.lyric
+  renderPhoneTime(msg)
+  $('playLabel').textContent = msg.paused ? '继续' : '暂停'
+  icon($('playIcon'), msg.paused ? 'Play' : 'Pause', $('playLabel').textContent)
+}

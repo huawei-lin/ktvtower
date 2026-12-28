@@ -1,3 +1,4 @@
+import { searchLimit, searchWindowMs, concurrentSearches } from '../../shared/limits.js'
 import { windowLimit } from './frequency.js'
 import { editionQuery } from '../../shared/edition.js'
 import { sify } from 'chinese-conv'
@@ -113,7 +114,7 @@ export function stopSearches() {
   active.clear()
 }
 export function searchFor(peer, touch) {
-  const canSearch = windowLimit(30, 60000)
+  const canSearch = windowLimit(searchLimit, searchWindowMs)
   let current,
     last = 0
   function cancel() {
@@ -128,7 +129,7 @@ export function searchFor(peer, touch) {
     const reply = (tracks, done, partial, limited) =>
       peer.send({ type: 'results', id, tracks, done, partial, limited })
     if (!Number.isSafeInteger(id) || !validQuery(q)) return
-    if (active.size >= 6 || !canSearch()) return reply([], true, true, true)
+    if (active.size >= concurrentSearches || !canSearch()) return reply([], true, true, true)
     const job = (current = new AbortController())
     active.add(job)
     try {

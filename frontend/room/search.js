@@ -47,8 +47,7 @@ const catalog = groups.flatMap(({ artist, aliases, songs }) => {
 const byId = new Map(catalog.map((track) => [track.id, track]))
 export const singers = groups.map((group) => group.artist)
 export const publishedSong = (id) => byId.get(id)
-// Keep distinct editions, but never display the same canonical ID twice.
-export function searchSongs(tracks, query = '', mode = 'all', online = []) {
+function mergeTracks(tracks, online) {
   const room = tracks
     .filter((t) => !byId.has(t.id))
     .map((t) => ({ ...t, names: keys(t.title), singer: keys(t.artist) }))
@@ -71,6 +70,36 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
       }
       options.set(t.id, merged)
     } else options.set(t.id, { ...t, names: keys(t.title), singer: keys(t.artist) })
+  return options
+}
+
+function matchRank(item, words) {
+  let rank = 0
+  const { names, singer } = item
+  for (const q of words) {
+    if (names.includes(q)) continue
+    if (singer.includes(q)) rank += 1
+    else if (names.some((key) => key.startsWith(q))) rank += 2
+    else if ([...names, ...singer].some((key) => key.includes(q))) rank += 3
+    else if ((singer[0] + names[0]).includes(q) || (names[0] + singer[0]).includes(q)) rank += 4
+    else return Infinity
+  }
+  return rank
+}
+
+function videoQuality(item) {
+  // Prefer confirmed HD. Labels are a weaker signal when a catalog does not
+  // publish a definition. Thumbnail dimensions say nothing about the video.
+  if (item.definition === 'hd') return 3
+  if (item.definition === 'sd') return 0
+  const highResolution = /(?:^|[^a-z0-9])(?:4k|8k|2160p|1080p|720p|hd|uhd)(?![a-z0-9])|高清|超清/i
+  return highResolution.test(item.title) ? 2 : 1
+}
+
+// Keep distinct editions, but never display the same canonical ID twice.
+export function searchSongs(tracks, query = '', mode = 'all', online = []) {
+  const options = mergeTracks(tracks, online)
+  const onlineIds = new Set(online.map((track) => track.id))
   const { title, preference } = editionQuery(query)
   const words = title.trim().split(/\s+/).map(compact).filter(Boolean)
   if (query.trim() && !words.length) return []
@@ -85,35 +114,11 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
     const edition = editionOf(item)
     const filtering = mode === 'original' || mode === 'karaoke'
     if (filtering && mode !== edition) continue
-    let rank = 0
-    const { names, singer } = item
-    for (const q of words) {
-      if (names.includes(q)) continue
-      if (singer.includes(q)) rank += 1
-      else if (names.some((key) => key.startsWith(q))) rank += 2
-      else if ([...names, ...singer].some((key) => key.includes(q))) rank += 3
-      else if ((singer[0] + names[0]).includes(q) || (names[0] + singer[0]).includes(q)) rank += 4
-      else {
-        rank = Infinity
-        break
-      }
-    }
-    if (!preference && !filtering && online.some((x) => x.id === item.id))
+    let rank = matchRank(item, words)
+    if (!preference && !filtering && onlineIds.has(item.id))
       rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
     if (!Number.isFinite(rank)) continue
     const order = item.lyrics ? (words.length ? -1 : 1.5) : (favorites.get(item.title) ?? 100)
-    // Prefer confirmed HD. Labels are a weaker signal when a catalog does not
-    // publish a definition. Thumbnail dimensions say nothing about the video.
-    const quality =
-      item.definition === 'hd'
-        ? 3
-        : item.definition === 'sd'
-          ? 0
-          : /(?:^|[^a-z0-9])(?:4k|8k|2160p|1080p|720p|hd|uhd)(?![a-z0-9])|高清|超清/i.test(
-                item.title
-              )
-            ? 2
-            : 1
     const alternate = !filtering && !!preference && preference !== edition
     const label = alternate ? '其他版本' : edition === 'karaoke' ? '伴奏' : ''
     found.push({
@@ -121,7 +126,7 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
       alternate,
       rank,
       order,
-      quality,
+      quality: videoQuality(item),
     })
   }
   return found

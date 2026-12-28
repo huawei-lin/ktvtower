@@ -1,4 +1,13 @@
-import { windowLimit } from './frequency.js'
+import {
+  range,
+  renderControls,
+  renderPhoneTime,
+  renderPhonePlayback,
+  renderStage,
+  renderTimeline,
+  renderHint,
+} from './playback-view.js'
+import { commandGate } from './frequency.js'
 import { phoneLimit } from '../../shared/limits.js'
 import { routes, invitationUrl } from '../routes.js'
 import { bindFeedback } from './feedback.js'
@@ -15,7 +24,8 @@ import { invitations, copyInvite } from './invitation.js'
 import { quickJoin, validInvitation, checkRoom } from './quick.js'
 import { landscape } from '../landscape.js'
 import { catalog } from './catalog.js'
-import { artwork, media, providers, validArtwork, videoProviders } from '../../shared/media.js'
+import { appleCover, renderSongs, songArt } from './song-list.js'
+import { media, providers, validArtwork, videoProviders } from '../../shared/media.js'
 import { displayName } from '../../shared/name.js'
 import { searchFor, stopSearches } from './online.js'
 import { openMembers, updateMembers } from './members.js'
@@ -184,8 +194,7 @@ function register(id, peer) {
   }
   peers.set(id, peer)
   const search = searchFor(peer, () => session.touch())
-  const canAdd = windowLimit(8, 10000)
-  const canEdit = windowLimit(16, 10000)
+  const allow = commandGate((message) => peer.send({ type: 'notice', message }))
   function leave() {
     if (peers.get(id) !== peer) return
     search.cancel()
@@ -210,23 +219,9 @@ function register(id, peer) {
   worker.postMessage({ type: 'join', peer: id, admin: false })
   members.set(id, member)
   publishMembers()
-  let windowStart = 0,
-    burst = 0
   return {
     message(cmd) {
-      if (peers.get(id) !== peer || !cmd || !checkExpiry()) return
-      if (performance.now() - windowStart > 500) {
-        windowStart = performance.now()
-        burst = 0
-      }
-      if (++burst > 12 || JSON.stringify(cmd).length > 512) return
-      if (cmd.op === 'add' && !canAdd())
-        return peer.send({ type: 'notice', message: '点歌过于频繁，请稍后再试。' })
-      if (
-        ['remove', 'up', 'top', 'next', 'restart', 'pause', 'resume'].includes(cmd.op) &&
-        !canEdit()
-      )
-        return peer.send({ type: 'notice', message: '操作过于频繁，请稍后再试。' })
+      if (peers.get(id) !== peer || !cmd || !checkExpiry() || !allow(cmd)) return
       if (cmd.op === 'react') {
         if (!member.name || !state.current || cmd.id !== state.current.seq || homePage.isConnected)
           return
@@ -546,7 +541,7 @@ function phone(resumingUpdate) {
   const hero = card.querySelector('.phoneHero')
   function refreshCover() {
     hero.querySelector('.songArt')?.remove()
-    if (!card.hidden && state.current) hero.prepend(songArt(song(state.current.id)))
+    if (!card.hidden && state.current) hero.prepend(songArt(song(state.current.id), appleArt))
   }
   now.onclick = () => {
     if (!channel || $('panel').open) return
@@ -655,6 +650,101 @@ function phone(resumingUpdate) {
     send(op === 'play' ? (playback.paused ? 'resume' : 'pause') : op, state.current.seq)
   }
   show(memory.page)
+  function showResults(msg) {
+    for (const row of msg.tracks || [])
+      if (row?.id?.startsWith('am:') && validArtwork(row.artwork)) {
+        appleArt.set(row.id, row.artwork)
+        if (appleArt.size > 200) appleArt.delete(appleArt.keys().next().value)
+      }
+    return findSongs?.receive?.(msg)
+  }
+  function confirmName(msg) {
+    if (!msg.error) {
+      nickname = msg.name
+      memory.remember(nickname, ticket, msg.request === 'restore')
+      $('nickname').querySelector('span').textContent = nickname
+    }
+    if (msg.request === 'restore' && msg.error) {
+      memory.clear()
+      editName()
+      $('name').select()
+      toast(msg.error)
+    }
+    if (pendingName?.id === msg.request) pendingName.finish(msg.error)
+  }
+  function updateRole(msg) {
+    admin = msg.admin
+    if (!admin) {
+      updateMembers([])
+      if ($('memberList') || $('confirmKick')) close()
+    }
+    if (view === 'queue' || view === 'history') show(view)
+    renderControls(state.current, playback.browsing, admin || state.sharedControls)
+    renderPhoneLyrics()
+    toast(admin ? '已获得管理员权限' : '管理员权限已撤销')
+  }
+  function updateInvitation(msg) {
+    const token = msg.url?.split('#r=')[1]
+    if ($('shareText')?.value && msg.url !== shareUrl) close()
+    shareUrl = validInvitation(token) ? invitationUrl(token) : null
+    if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
+    if (shareUrl && token !== sharedCode) {
+      memory.rotate(token)
+      sharedCode = token
+      history.replaceState(null, '', shareUrl)
+    }
+  }
+  function endSession(msg) {
+    replaced = msg.type === 'replaced'
+    memory.clear()
+    clearTimeout(retryTimer)
+    kicked = msg.type === 'kicked'
+    ended = true
+    close()
+    history.replaceState(null, '', location.pathname)
+    sharedCode = ''
+    channel?.stop()
+    client.leave()
+  }
+  function welcome(msg) {
+    if (myId === msg.id) return
+    const label = /^[1-9]\d{5}$/.test(msg.roomNumber) ? '房间 ' + msg.roomNumber : ''
+    $('phoneRoom').textContent = label
+    if (label) document.title = 'KTV Tower · ' + label
+    retries = 0
+    ticket = msg.ticket
+    myId = msg.id
+    admin = msg.admin
+    $('nickname').querySelector('span').textContent = '填写昵称'
+    const saved = memory.previous
+    const preferred = memory.preferredName
+    if (saved && ticket)
+      channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
+    else if (preferred) send('name', 'restore', preferred)
+    else editName()
+    if (firstEntry) {
+      firstEntry = false
+      if ($('panel').open) $('panel').addEventListener('close', startPhoneAtTop, { once: true })
+      else startPhoneAtTop()
+    }
+    if (view === 'queue' || view === 'history') show(view)
+    else renderList()
+  }
+  function updateQueue(msg) {
+    const changed = state.current?.seq !== msg.state.current?.seq
+    if (changed) {
+      inbox.select()
+      playback = {}
+    }
+    state = msg.state
+    if (changed) refreshCover()
+    renderPhoneLyrics()
+    renderControls(state.current, playback.browsing, admin || state.sharedControls)
+    const next = state.queue[0]
+    $('phoneNext').hidden = !next
+    if (next) $('phoneNext').textContent = '下一首　' + song(next.id).title + ' · 来自 ' + next.name
+    renderList()
+  }
   const client = {
     open(peer) {
       joining = false
@@ -669,154 +759,45 @@ function phone(resumingUpdate) {
     message(msg) {
       if (ended) return
       alive()
-      if (msg.type === 'pong') return
-      if (msg.type === 'sheet') {
-        if (inbox.receive(msg)) renderPhoneLyrics()
-        return
-      }
-      if (msg.type === 'results') {
-        for (const row of msg.tracks || [])
-          if (row?.id?.startsWith('am:') && validArtwork(row.artwork)) {
-            appleArt.set(row.id, row.artwork)
-            if (appleArt.size > 200) appleArt.delete(appleArt.keys().next().value)
-          }
-        return findSongs?.receive?.(msg)
-      }
-      if (msg.type === 'nameResult') {
-        if (!msg.error) {
-          nickname = msg.name
-          memory.remember(nickname, ticket, msg.request === 'restore')
-          $('nickname').querySelector('span').textContent = nickname
-        }
-        if (msg.request === 'restore' && msg.error) {
-          memory.clear()
-          editName()
-          $('name').select()
-          toast(msg.error)
-        }
-        if (pendingName?.id === msg.request) pendingName.finish(msg.error)
-        return
-      }
-      if (msg.type === 'role') {
-        admin = msg.admin
-        if (!admin) {
-          updateMembers([])
-          if ($('memberList') || $('confirmKick')) close()
-        }
-        if (view === 'queue' || view === 'history') show(view)
-        $('remote').hidden =
-          !!playback.browsing || !state.current || !(admin || state.sharedControls)
-        renderPhoneLyrics()
-        toast(admin ? '已获得管理员权限' : '管理员权限已撤销')
-        return
-      }
-      if (msg.type === 'invitation' || msg.type === 'welcome') {
-        const token = msg.url?.split('#r=')[1]
-        if ($('shareText')?.value && msg.url !== shareUrl) close()
-        shareUrl = validInvitation(token) ? invitationUrl(token) : null
-        if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
-        if (shareUrl && token !== sharedCode) {
-          memory.rotate(token)
-          sharedCode = token
-          history.replaceState(null, '', shareUrl)
-        }
-        if (msg.type === 'invitation') return
-      }
-      if (msg.type === 'members' && admin) return updateMembers(msg.list)
-      if (msg.type === 'ended' || msg.type === 'kicked' || msg.type === 'replaced') {
-        replaced = msg.type === 'replaced'
-        memory.clear()
-        clearTimeout(retryTimer)
-        kicked = msg.type === 'kicked'
-        ended = true
-        close()
-        history.replaceState(null, '', location.pathname)
-        sharedCode = ''
-        channel?.stop()
-        client.leave()
-        return
-      }
-      if (msg.type === 'sources' || msg.type === 'welcome') {
-        enabled = Array.isArray(msg.enabled) ? msg.enabled : providers
-        if (msg.type === 'sources') {
+      switch (msg.type) {
+        case 'sheet':
+          if (inbox.receive(msg)) renderPhoneLyrics()
+          return
+        case 'results':
+          return showResults(msg)
+        case 'nameResult':
+          return confirmName(msg)
+        case 'role':
+          return updateRole(msg)
+        case 'invitation':
+          return updateInvitation(msg)
+        case 'members':
+          if (admin) updateMembers(msg.list)
+          return
+        case 'ended':
+        case 'kicked':
+        case 'replaced':
+          return endSession(msg)
+        case 'sources':
+          enabled = Array.isArray(msg.enabled) ? msg.enabled : providers
           if (findSongs?.reset) findSongs.reset()
           else renderList()
           return
-        }
-        if (myId === msg.id) return
-        const label = /^[1-9]\d{5}$/.test(msg.roomNumber) ? '房间 ' + msg.roomNumber : ''
-        $('phoneRoom').textContent = label
-        if (label) document.title = 'KTV Tower · ' + label
-        retries = 0
-        ticket = msg.ticket
-        myId = msg.id
-        admin = msg.admin
-        $('nickname').querySelector('span').textContent = '填写昵称'
-        const saved = memory.previous
-        const preferred = memory.preferredName
-        if (saved && ticket)
-          channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
-        else if (preferred) send('name', 'restore', preferred)
-        else editName()
-        if (firstEntry) {
-          firstEntry = false
-          if ($('panel').open) $('panel').addEventListener('close', startPhoneAtTop, { once: true })
-          else startPhoneAtTop()
-        }
-        if (view === 'queue' || view === 'history') show(view)
-        else renderList()
-      }
-      if (msg.type === 'notice') toast(msg.message)
-      if (msg.type === 'state') {
-        const changed = state.current?.seq !== msg.state.current?.seq
-        if (changed) {
-          inbox.select()
-          playback = {}
-        }
-        state = msg.state
-        if (changed) refreshCover()
-        $('reactions').hidden = !state.current || !!playback.browsing
-        renderPhoneLyrics()
-        $('remote').hidden =
-          !!playback.browsing || !state.current || !(admin || state.sharedControls)
-        const next = state.queue[0]
-        $('phoneNext').hidden = !next
-        if (next)
-          $('phoneNext').textContent = '下一首　' + song(next.id).title + ' · 来自 ' + next.name
-        renderList()
-      }
-      if (msg.type === 'tick') {
-        $('reactions').hidden = !state.current || !!msg.browsing
-        $('remote').hidden = !!msg.browsing || !state.current || !(admin || state.sharedControls)
-        $('remote').querySelector('[data-cmd="play"]').hidden = !!msg.manual
-        $('remote').classList.toggle('manual', !!msg.manual)
-        $('nowLabel').textContent = msg.browsing
-          ? '等待大屏返回'
-          : msg.manual
-            ? 'MV'
-            : msg.idle
-              ? '等待点歌'
-              : msg.paused
-                ? '已暂停'
-                : '正在播放'
-        now.classList.toggle('playing', !msg.idle && !msg.paused && !msg.browsing)
-        const title = $('mobileSong')
-        if (title.textContent !== msg.title) {
-          const by = state.current && ' · 来自 ' + state.current.name
-          if (by && msg.title.endsWith(by)) {
-            const small = document.createElement('small')
-            small.textContent = by
-            title.replaceChildren(msg.title.slice(0, -by.length), small)
-          } else title.textContent = msg.title
-        }
-        $('mobileLine').textContent = msg.lyric
-        renderPhoneTime(msg)
-        playback = msg
-        playback.receivedAt = performance.now()
-        inbox.select(msg.sheet)
-        renderPhoneLyrics()
-        $('playLabel').textContent = msg.paused ? '继续' : '暂停'
-        icon($('playIcon'), msg.paused ? 'Play' : 'Pause', $('playLabel').textContent)
+        case 'welcome':
+          updateInvitation(msg)
+          enabled = Array.isArray(msg.enabled) ? msg.enabled : providers
+          return welcome(msg)
+        case 'notice':
+          return toast(msg.message)
+        case 'state':
+          return updateQueue(msg)
+        case 'tick':
+          renderPhonePlayback(msg, state.current, admin || state.sharedControls)
+          playback = msg
+          playback.receivedAt = performance.now()
+          inbox.select(msg.sheet)
+          renderPhoneLyrics()
+          return
       }
     },
     leave() {
@@ -1027,190 +1008,33 @@ function show(page, query = '') {
   }
   renderList()
 }
-function songArt(t) {
-  const art = document.createElement('canvas')
-  art.width = art.height = 88
-  art.className = 'thumb'
-  art.getContext('2d').drawImage($('cover'), 0, 0, 88, 88)
-  art.style.filter =
-    'hue-rotate(' + [...t.id].reduce((n, c) => n + c.charCodeAt(0), 0) * 17 + 'deg)'
-  const cover = document.createElement('span')
-  cover.className = 'songArt'
-  cover.append(art)
-  const src =
-    artwork(t.id) ||
-    (t.provider === 'am' ? (validArtwork(t.artwork) ? t.artwork : appleArt.get(t.id)) : undefined)
-  if (src) {
-    cover.classList.add('photo')
-    const img = new Image()
-    img.alt = ''
-    img.loading = 'lazy'
-    img.referrerPolicy = 'no-referrer'
-    img.onerror = () => {
-      const backup = artwork(t.id, true)
-      if (backup && backup !== img.src) img.src = backup
-      else img.remove()
-    }
-    img.onload = () => {
-      // Tencent can return its 213×120 "no picture" placeholder with HTTP 200.
-      if (t.provider === 'qq' && img.naturalWidth === 213 && img.naturalHeight === 120)
-        img.onerror()
-    }
-    img.src = src
-    cover.append(img)
-  }
-  return cover
+function addSong(t) {
+  if (!channel) return toast('请先连接大屏')
+  const submit = () =>
+    send('add', t.id, t.provider ? t.label || t.title : undefined, appleCover(t, appleArt))
+  if (!nickname) return editName(submit)
+  submit()
 }
+
 function renderList() {
   $('queueCount').textContent = '已点 ' + state.queue.length
   $('queueCount').hidden = !state.queue.length
   const root = $('songs')
   if (!root || (!guest && !$('panel').open)) return
-  const query = $('search')?.value.trim() || ''
   const entries = findSongs ? findSongs(state, state.ready ?? state.tracks.length > 0) : state[view]
-  root.replaceChildren()
-
-  if (!entries.length) {
-    root.innerHTML =
-      '<div class="empty">' +
-      {
-        library: query
-          ? '未找到匹配歌曲，请尝试其他关键词'
-          : channel || !guest
-            ? state.ready
-              ? '暂无曲目，请搜索或检查音乐来源'
-              : '正在加载曲库…'
-            : '连接大屏后可查看曲库',
-        recommend: channel ? '当前来源暂无推荐 MV' : '连接大屏后可查看推荐',
-        queue: '待播列表为空',
-        history: '暂无已唱歌曲',
-      }[view] +
-      '</div>'
-    if (view === 'queue') {
-      const more = document.createElement('button')
-      more.dataset.action = 'library'
-      more.className = 'secondary'
-      more.textContent = '搜索歌曲'
-      more.onclick = () => show('library')
-      root.firstChild.append(document.createElement('br'), more)
-    }
-    return
-  }
-  for (const item of entries) {
-    const row = document.createElement('div')
-    row.className = 'row'
-    const t = findSongs ? item : song(item.id)
-    const meta = document.createElement(view === 'recommend' ? 'button' : 'div')
-    meta.className = 'meta'
-    meta.innerHTML = '<strong></strong><small></small>'
-    meta.querySelector('strong').textContent = t.title
-    if (view === 'recommend') {
-      meta.dataset.action = 'pickMV'
-      meta.onclick = () => openSearch(t.title)
-    }
-    row.append(meta)
-    const current = state.current?.id === item.id
-    const queued = state.queue.some((s) => s.id === item.id)
-    row.prepend(songArt(t))
-    row.classList.toggle('singing', current && view === 'library')
-    if (t.provider === 'jm') {
-      const details = document.createElement('a')
-      details.href = 'https://www.jamendo.com/track/' + t.id.slice(3)
-      details.rel = 'noopener noreferrer'
-      details.target = '_blank'
-      details.textContent = '查看许可 ↗'
-      meta.append(details)
-    }
-    const source =
-      { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
-      (t.lyrics ? '同步歌词' : '无歌词')
-    const line = [
-      t.edition,
-      source.startsWith(t.artist) ? null : t.artist,
-      source,
-      t.source,
-      t.definition === 'hd' ? '高清' : null,
-      current ? '正在播放' : queued ? '已点' : null,
-    ]
-    meta.querySelector('small').textContent = findSongs
-      ? line.filter(Boolean).join(' · ')
-      : '来自 ' + item.name
-    function action(key, label, op, id) {
-      const b = document.createElement('button')
-      b.dataset.action = op
-      icon(b, key, label)
-      b.onclick = () => {
-        if (op === 'add' && !channel) return toast('请先连接大屏')
-        const submit = () =>
-          send(
-            op,
-            id,
-            op === 'add' && t.provider ? t.label || t.title : undefined,
-            op === 'add' && t.provider === 'am'
-              ? validArtwork(t.artwork)
-                ? t.artwork
-                : appleArt.get(t.id)
-              : undefined
-          )
-        if (op === 'add' && !nickname) return editName(submit)
-        submit()
-      }
-      return b
-    }
-    if (view === 'queue') {
-      const actions = document.createElement('div')
-      actions.className = 'queueActions'
-      const available = presentation.queueActions(
-        item === state.queue[0],
-        admin || state.sharedControls,
-        admin || state.sharedControls || item.peer === myId
-      )
-      for (const [key, label, op] of available) actions.append(action(key, label, op, item.seq))
-      if (actions.childElementCount) row.append(actions)
-    } else {
-      const b = action(current || queued ? 'Check' : 'Plus', '点歌 ' + t.title, 'add', t.id)
-      if (t.provider)
-        b.setAttribute('aria-label', '点歌 ' + t.title + ' · ' + t.artist + ' · ' + source)
-      row.append(b)
-      b.className = 'add'
-      b.disabled = current || queued || !!(t.provider && !enabled.includes(t.provider))
-    }
-    root.append(row)
-  }
-}
-const fmt = (sec) =>
-  [Math.floor(sec / 60), Math.floor(sec % 60)].map((n) => String(n).padStart(2, '0')).join(':')
-function renderPhoneTime({ elapsed, duration }) {
-  const visible = Number.isFinite(elapsed)
-  const total = Number.isFinite(duration) && duration > 0
-  $('phoneTime').hidden = !visible
-  $('phoneElapsed').textContent = visible ? fmt(elapsed) : ''
-  $('phoneDuration').textContent = total ? fmt(duration) : ''
-  const bar = $('phoneProgress')
-  bar.hidden = !total
-  bar.max = total ? duration : 1
-  bar.value = visible && total ? Math.min(elapsed, duration) : 0
-}
-function range(el, value) {
-  el.value = value
-  el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
-}
-let stageSheet, stageIndex
-function showNearbyLyrics(rows, sheet, index) {
-  if (sheet === stageSheet && index === stageIndex) return
-  stageSheet = sheet
-  stageIndex = index
-  for (const direction of [-1, 1]) {
-    const lines = []
-    for (let i = index + direction; rows[i] && lines.length < 5; i += direction) {
-      if (!rows[i].text) continue
-      const span = document.createElement('span')
-      span.textContent = rows[i].text
-      lines.push(span)
-    }
-    if (direction < 0) lines.reverse()
-    $(direction < 0 ? 'before' : 'after').replaceChildren(...lines)
-  }
+  renderSongs(root, {
+    state,
+    view,
+    entries,
+    connected: !!channel || !guest,
+    control: admin || state.sharedControls,
+    myId,
+    enabled,
+    appleArt,
+    openSearch,
+    send,
+    addSong,
+  })
 }
 function tick(force = false) {
   const { current } = state
@@ -1241,38 +1065,17 @@ function tick(force = false) {
     ? presentation.lines(rows, lyricTime, track.title)
     : ['', '等待点歌', '请用手机扫码或打开邀请链接']
   const lineIndex = sheet ? rows.findLastIndex((row) => row.at <= lyricTime) : undefined
-  const lyricStage = track?.provider === 'am' && !homePage.isConnected
-  document.body.classList.toggle('theater', !!video || lyricStage)
-  const headline = current ? (lyricStage ? line[1] : track.title) : '等待点歌'
-  if ($('line').textContent !== headline) {
-    $('line').textContent = headline
-    $('line').classList.toggle('long', headline.length > 16)
-  }
-  if (lyricStage && sheet) showNearbyLyrics(rows, sheet, lineIndex)
-  else {
-    stageSheet = undefined
-    $('before').textContent = current ? track.artist : ''
-    $('after').textContent = current
-      ? lyricStage
-        ? line[2]
-        : '来自 ' + current.name
-      : '请用手机扫码或打开邀请链接'
-  }
-  $('title').textContent = track?.title || ''
-  $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
-  $('elapsed').textContent = fmt(pos)
-  $('duration').textContent = fmt(duration)
-  $('seek').max = duration || 1
-  if (!scrubbing) range($('seek'), pos)
-  if ($('localPlay')) $('localPlay').textContent = paused() ? '继续' : '暂停'
-  if (video || (applePlayer && !applePlayer.error) || !paused() || !current) $('hint').hidden = true
-  else if (applePlayer?.error) {
-    $('hint').textContent = applePlayer.error
-    $('hint').hidden = false
-  } else if ($('hint').hidden) {
-    $('hint').textContent = '已暂停 · 点击继续'
-    $('hint').hidden = false
-  }
+  const isPaused = paused()
+  const browsing = homePage.isConnected
+  renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex })
+  renderTimeline({ track, current, pos, duration, scrubbing, paused: isPaused })
+  renderHint({
+    video: !!video,
+    apple: !!applePlayer,
+    error: applePlayer?.error,
+    paused: isPaused,
+    current,
+  })
   const msg = {
     type: 'tick',
     elapsed: timed ? Math.floor(pos) : undefined,
@@ -1285,13 +1088,13 @@ function tick(force = false) {
     timingVersion: sheet ? timingVersion : undefined,
     lineIndex,
     lines: sheet ? line : null,
-    browsing: homePage.isConnected,
-    lyric: homePage.isConnected
+    browsing,
+    lyric: browsing
       ? '播放已暂停，仍可点歌'
       : rows.length && current
         ? line[1]
         : (video?.notice ?? applePlayer?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
-    paused: paused(),
+    paused: isPaused,
     idle: !current,
   }
   if (force || JSON.stringify(playback) !== JSON.stringify(msg)) broadcast(msg)

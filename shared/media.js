@@ -17,6 +17,7 @@ export function media(id, label) {
   const name =
     typeof label === 'string'
       ? label
+          // oxlint-disable-next-line no-control-regex -- Strip control and bidi characters from external titles.
           .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ')
           .trim()
           .slice(0, 64)
@@ -133,6 +134,7 @@ export function validQuery(q) {
     typeof q === 'string' &&
     q.trim().length > 0 &&
     q.length <= 80 &&
+    // oxlint-disable-next-line no-control-regex -- Reject C0 controls before forwarding a query.
     !/[:/?#@\\\u0000-\u001f]/.test(q)
   )
 }

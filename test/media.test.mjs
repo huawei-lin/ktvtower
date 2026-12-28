@@ -138,3 +138,37 @@ test('unsupported videos disappear from restored playback, queue, history and tr
     [yt]
   )
 })
+
+test('combined search keeps Jamendo metadata when one variant fails and never exposes stream URLs', async (t) => {
+  const terms = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const target = new URL(url)
+    assert.equal(target.hostname, 'api.jamendo.com')
+    const term = target.searchParams.get('search')
+    terms.push(term)
+    if (term === 'Song karaoke') return new Response(null, { status: 503 })
+    return Response.json({
+      headers: { status: 'success' },
+      results: [
+        { id: '42', name: 'Song', artist_name: 'Demo', audio: 'https://cdn.jamendo.com/mock' },
+      ],
+    })
+  })
+  const response = await mediaRequest(
+    new Request('https://example.org/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: 'Song', enabled: ['jm'] }),
+    }),
+    { JAMENDO_CLIENT_ID: 'fixture' }
+  )
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.deepEqual(terms, ['Song', 'Song karaoke'])
+  assert.equal(body.partial, true)
+  assert.deepEqual(
+    body.tracks.map((track) => track.id),
+    ['jm:42']
+  )
+  assert.ok(!JSON.stringify(body).includes('cdn.jamendo.com'))
+})

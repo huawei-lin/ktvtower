@@ -4,7 +4,7 @@
 
 **No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 24 phones in addition to the host screen.
 
-[Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
+[Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#local-development) · [MIT License](LICENSE)
 
 ![KTV Tower homepage and interactive preview](docs/home-en.png)
 
@@ -84,6 +84,39 @@ Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses 
 - The queue holds up to 100 upcoming tracks including up to 24 online tracks. The current song and history do not count. Remove a queued track or wait for the next song to start to free a slot.
 - Each connected phone can request 8 songs and make 16 combined queue edits and playback commands per 10 seconds, plus 30 online searches per minute. A room can process 6 searches at once. Retry later if you reach these limits.
 
+### Adjusting limits
+
+Maintainers can edit the positive integers in [shared/limits.js](shared/limits.js). These are site-wide release settings. Room hosts cannot change them at runtime. For example, changing only `addLimit` from `8` to `5` allows five song requests per phone in ten seconds and leaves the playback allowance unchanged.
+
+| Setting | Default | Scope and units |
+| --- | ---: | --- |
+| `phoneLimit` | 24 | Connected phones per room, excluding the host screen |
+| `queueLimit` | 100 | Upcoming songs per room, including online tracks |
+| `onlineQueueLimit` | 24 | Online tracks within the total queue limit |
+| `addLimit` | 8 | Song requests per phone per action window |
+| `editLimit` | 16 | Combined reorders, removals and playback commands per phone per action window |
+| `actionWindowMs` | 10000 | Sliding window in ms for the separate request and edit counters |
+| `searchLimit` | 30 | Online searches per phone per search window |
+| `searchWindowMs` | 60000 | Sliding search window in ms |
+| `concurrentSearches` | 6 | Simultaneous searches per room. One search can query several providers |
+| `reactionCooldownMs` | 2000 | Room-wide reaction interval in ms. Also controls button reset and effect cleanup |
+| `trafficPerMinute` | 120 | Pairing handshakes and non-feedback API requests per public IP per minute, counted separately |
+| `feedbackPerMinute` | 3 | Valid feedback submissions per public IP per minute |
+| `commandBurst` | 12 | Commands per phone per burst window. Excess commands are dropped silently |
+| `burstWindowMs` | 500 | Command burst window in ms |
+| `commandChars` | 512 | Maximum JSON string length of a decrypted command |
+| `phoneMessagesPerSecond` | 30 | Messages from the phone per paired connection per second |
+| `screenMessagesPerSecond` | 120 | Messages from the screen per paired connection per second |
+| `phonePacketChars` | 4096 | Maximum string length for encrypted phone messages and pairing messages |
+| `screenPacketChars` | 65536 | Maximum string length for an encrypted screen-to-phone message |
+| `searchBodyBytes` | 1024 | Maximum body size in bytes for `POST /api/search` |
+
+Several limits can apply to the same request. Raising `queueLimit` alone leaves the online cap unchanged. Lowering a queue limit can truncate pending items when a room is restored. After increasing capacity, check synchronization with a full room, a full queue and long titles. Oversized packets or excessive message rates disconnect the affected connection. String lengths use JavaScript UTF-16 code units.
+
+Update both READMEs and the relevant boundary tests with any changes. Follow [Verifying Changes](#verifying-changes) to run `npm run test:all`, then rebuild, deploy and load the new version on both screen and phones. Each browser uses its loaded version. The [deployment script](scripts/deployment.mjs) generates the Worker bindings for IP limits. The local example omits these bindings. Avoid editing generated deployment files directly.
+
+Run `npm run lint` to check undefined variables, duplicate imports, dependency cycles and formatting. The full regression suite runs this check first.
+
 ## Local Development
 
 Requires Node.js 22.18 or newer.
@@ -107,6 +140,8 @@ Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepa
 | `public/effects/` | Short reaction sounds loaded on demand by the host |
 | `public/music/` | Optional licensed audio catalog (empty by default) |
 
+The UI, the host browser’s queue worker and the edge service share code through `shared/`. The [dependency test](test/architecture.test.mjs) checks the imports resolved by the bundler. For list and playback rendering, see [song-list.js](frontend/room/song-list.js) and [playback-view.js](frontend/room/playback-view.js). Implement provider queries in [backend/services/](backend/services/). The [media router](backend/services/media.js) combines the results.
+
 To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit. Optional Apple Music (MusicKit JS) reads server-side secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` to dynamically sign short-lived Developer Tokens without exposing the private key to browsers.
 
 For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`, verified sender `FEEDBACK_FROM`, recipient secret `FEEDBACK_TO` and rate limiter `FEEDBACK_LIMIT`. Incomplete configurations do not send mail.
@@ -123,7 +158,7 @@ Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For 
 
 To check staged files and commit emails locally, configure a GitHub noreply email and run `git config --local core.hooksPath .githooks` in your clone.
 
-The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. At each edge location, one public IP gets separate approximate limits of 120 pairing handshakes and 120 non-feedback API requests per minute. Feedback has its own limit of 3 per minute. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
+The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. IP limits are approximate and counted at each edge location. See [Adjusting limits](#adjusting-limits) for defaults. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
 
 ### Verifying Changes
 

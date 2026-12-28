@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { box, random } from '../shared/sealed.js'
 import assert from 'node:assert/strict'
 import { Room } from '../backend/room/room.js'
 import { parseLrc, lines } from '../frontend/room/lyrics.js'
@@ -47,7 +48,6 @@ test('timing, repeated LRC tags, offset and interlude', () => {
   assert.deepEqual(lines(l, 8), ['你好', '间奏 · 4', '你好'])
   assert.equal(lines(l, 1)[1], '前奏 · 2')
 })
-import { box, random } from '../shared/sealed.js'
 test(' Web Crypto pairing envelope only opens with the invitation key and matching message role', async () => {
   const secret = random(32)
   const a = await box(secret)

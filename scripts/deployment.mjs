@@ -1,3 +1,4 @@
+import { trafficPerMinute, feedbackPerMinute } from '../shared/limits.js'
 import { readFileSync } from 'node:fs'
 import { routes } from '../frontend/routes.js'
 
@@ -40,11 +41,15 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
     vars: { FEEDBACK_FROM: sender, FEEDBACK_TEST: test ? '1' : '0' },
     send_email: [{ name: 'FEEDBACK_MAIL', allowed_sender_addresses: [sender] }],
     ratelimits: [
-      { name: 'FEEDBACK_LIMIT', namespace_id: namespace, simple: { limit: 3, period: 60 } },
+      {
+        name: 'FEEDBACK_LIMIT',
+        namespace_id: namespace,
+        simple: { limit: feedbackPerMinute, period: 60 },
+      },
       {
         name: 'TRAFFIC_LIMIT',
         namespace_id: String(Number(namespace) + 1_000_000),
-        simple: { limit: 120, period: 60 },
+        simple: { limit: trafficPerMinute, period: 60 },
       },
     ],
   }

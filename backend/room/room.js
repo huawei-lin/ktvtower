@@ -42,53 +42,62 @@ export class Room {
     this.skipAfter = this.current ? performance.now() + 900 : 0
   }
 
+  #rename(peer, guest, value) {
+    const name = displayName(value)
+    if (!name) return '请先填写昵称'
+    const key = nameKey(name)
+    for (const other of this.guests.values()) {
+      if (guest !== other && nameKey(other.name) === key) return '昵称已被使用，请更换昵称'
+    }
+    guest.name = name
+    for (const entry of [this.current, ...this.queue]) if (entry?.peer === peer) entry.name = name
+  }
+
+  #add(peer, guest, { id, value, artwork }) {
+    if (guest && !guest.name) return '请先填写昵称'
+    const extra = media(id, value)
+    if (extra && !providers.includes(extra.provider)) return '此版本不支持自动接歌'
+    if (extra?.provider === 'am' && validArtwork(artwork)) extra.artwork = artwork
+    const existing = this.tracks.find((t) => t.id === id)
+    const known = !!existing
+    if (!known && !extra) return '未找到歌曲'
+    if (this.current?.id === id || this.queue.some((t) => t.id === id)) return '歌曲已在歌单中'
+    if (this.queue.length >= queueLimit) return '待播已满 ' + queueLimit + ' 首，请稍后再点。'
+    if (extra && this.queue.filter((t) => media(t.id)).length >= onlineQueueLimit)
+      return '在线歌曲已排满 ' + onlineQueueLimit + ' 首，请稍后再点'
+    if (!known) this.tracks.push(extra)
+    else if (extra?.artwork && !existing.artwork) existing.artwork = extra.artwork
+    const entry = { id, peer, name: guest?.name || '房主', seq: ++this.serial }
+    if (this.current) this.queue.push(entry)
+    else this.current = entry
+  }
+
+  #editQueue(peer, { op, id, order }) {
+    const i = this.queue.findIndex((item) => item.seq === id)
+    if (i < 0) return '歌曲已不在队列'
+    if (op === 'remove') {
+      if (!this.canControl(peer) && this.queue[i].peer !== peer) return '仅可删除自己的待播歌曲'
+      this.queue.splice(i, 1)
+    } else {
+      if (!this.canControl(peer)) return '仅房主和管理员可调整顺序'
+      if (order !== this.order) return '待播顺序已变动，请重试'
+      if (!i) return '已排在首位'
+      const [item] = this.queue.splice(i, 1)
+      this.queue.splice(op === 'top' ? 0 : i - 1, 0, item)
+    }
+    this.order++
+  }
+
   apply(peer, cmd) {
     const guest = this.guests.get(peer)
     if (peer !== 'host' && !guest) return '请重新连接'
     const { op, id } = cmd
     if (op === 'share' && peer === 'host') {
       this.sharedControls = !!cmd.value
-    } else if (op === 'name' && guest) {
-      const name = displayName(cmd.value)
-      if (!name) return '请先填写昵称'
-      const key = nameKey(name)
-      for (const other of this.guests.values()) {
-        if (guest !== other && nameKey(other.name) === key) return '昵称已被使用，请更换昵称'
-      }
-      guest.name = name
-      for (const entry of [this.current, ...this.queue]) if (entry?.peer === peer) entry.name = name
-    } else if (op === 'add') {
-      if (guest && !guest.name) return '请先填写昵称'
-      const extra = media(id, cmd.value)
-      if (extra && !providers.includes(extra.provider)) return '此版本不支持自动接歌'
-      if (extra?.provider === 'am' && validArtwork(cmd.artwork)) extra.artwork = cmd.artwork
-      const existing = this.tracks.find((t) => t.id === id)
-      const known = !!existing
-      if (!known && !extra) return '未找到歌曲'
-      if (this.current?.id === id || this.queue.some((t) => t.id === id)) return '歌曲已在歌单中'
-      if (this.queue.length >= queueLimit) return '待播已满 ' + queueLimit + ' 首，请稍后再点。'
-      if (extra && this.queue.filter((t) => media(t.id)).length >= onlineQueueLimit)
-        return '在线歌曲已排满 ' + onlineQueueLimit + ' 首，请稍后再点'
-      if (!known) this.tracks.push(extra)
-      else if (extra?.artwork && !existing.artwork) existing.artwork = extra.artwork
-      const entry = { id, peer, name: guest?.name || '房主', seq: ++this.serial }
-      if (this.current) this.queue.push(entry)
-      else this.current = entry
-    } else if (op === 'remove' || op === 'top' || op === 'up') {
-      const i = this.queue.findIndex((item) => item.seq === id)
-      if (i < 0) return '歌曲已不在队列'
-      if (op === 'remove') {
-        if (!this.canControl(peer) && this.queue[i].peer !== peer) return '仅可删除自己的待播歌曲'
-        this.queue.splice(i, 1)
-      } else {
-        if (!this.canControl(peer)) return '仅房主和管理员可调整顺序'
-        if (cmd.order !== this.order) return '待播顺序已变动，请重试'
-        if (!i) return '已排在首位'
-        const [item] = this.queue.splice(i, 1)
-        this.queue.splice(op === 'top' ? 0 : i - 1, 0, item)
-      }
-      this.order++
-    } else if ((op === 'next' && this.canControl(peer)) || (op === 'finished' && peer === 'host')) {
+    } else if (op === 'name' && guest) return this.#rename(peer, guest, cmd.value)
+    else if (op === 'add') return this.#add(peer, guest, cmd)
+    else if (op === 'remove' || op === 'top' || op === 'up') return this.#editQueue(peer, cmd)
+    else if ((op === 'next' && this.canControl(peer)) || (op === 'finished' && peer === 'host')) {
       if (!this.current || id !== this.current.seq) return '当前歌曲已切换'
       if (op === 'next' && performance.now() < this.skipAfter) return '切歌过于频繁，请稍后重试'
       if (peer !== 'host') {

@@ -6,7 +6,7 @@ import { updates } from './updates.js'
 import { $ } from './ui.js'
 
 const t = () => homeCopy[pageLang()]
-const invitation = () => /^#r=/.test(location.hash)
+const invitation = () => location.hash.startsWith('#r=')
 // A phone restores the selected tab, not a document offset from the old list.
 if (invitation()) history.scrollRestoration = 'manual'
 // Feature and UA checks keep narrow desktop windows usable and exclude

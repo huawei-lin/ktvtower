@@ -1,3 +1,4 @@
+import { reactionCooldownMs as cooldown } from '../../shared/limits.js'
 export const reactions = {
   clap: ['👏', '鼓掌'],
   cheer: ['🥳', '喝彩'],
@@ -7,7 +8,6 @@ export const reactions = {
   party: ['🎉', '礼炮'],
 }
 
-const cooldown = 2000
 export function reactionButtons(root, submit) {
   for (const [kind, [symbol, label]] of Object.entries(reactions)) {
     const b = document.createElement('button')

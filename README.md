@@ -4,7 +4,7 @@
 
 **免安装、免注册，一键开唱。** 电脑打开网页建房，手机扫码点歌、看歌词，电脑或电视播放 MV。每间房最多同时连接 24 部手机，房主大屏不占名额。
 
-[使用指南](#开始唱歌) · [本地开发](#本地开发) · [MIT 许可](LICENSE)
+[使用指南](#开始唱歌) · [调整限制](#调整限制) · [本地开发](#本地开发) · [MIT 许可](LICENSE)
 
 ![KTV Tower 首页与互动预览](docs/home.png)
 
@@ -84,6 +84,39 @@ Cloudflare 托管网站并中转加密消息，可能记录 IP 地址和连接�
 - 最多待播 100 首，其中在线歌曲最多 24 首。当前歌曲和已唱历史不占待播名额。队列满时，可移除待播歌曲或等下一首开始播放。
 - 每部已连接的手机每 10 秒最多发起 8 次点歌、16 次队列编辑和播放控制，每分钟最多在线搜索 30 次。每间房最多同时处理 6 次在线搜索。触发限制时请稍后再试。
 
+### 调整限制
+
+维护者可以编辑 [shared/limits.js](shared/limits.js) 里的正整数。这些值随站点版本发布，房主设置中没有实时调节开关。比如仅将 `addLimit` 从 `8` 改为 `5`，每部手机就只能在 10 秒内请求点歌 5 次，控歌次数保持不变。
+
+| 配置项 | 默认值 | 作用范围和单位 |
+| --- | ---: | --- |
+| `phoneLimit` | 24 | 每间房同时在线的手机数，大屏不占名额 |
+| `queueLimit` | 100 | 每间房待播总数，含在线歌曲 |
+| `onlineQueueLimit` | 24 | 待播中的在线歌曲上限，同时受总数限制 |
+| `addLimit` | 8 | 每部手机在操作窗口内的点歌请求次数 |
+| `editLimit` | 16 | 每部手机在操作窗口内的排序、删除和播放控制合计次数 |
+| `actionWindowMs` | 10000 | 点歌和控歌各自计数的滚动窗口，毫秒 |
+| `searchLimit` | 30 | 每部手机在搜索窗口内的在线搜索次数 |
+| `searchWindowMs` | 60000 | 搜索滚动窗口，毫秒 |
+| `concurrentSearches` | 6 | 每间房同时处理的在线搜索数，一次搜索可能请求多个平台 |
+| `reactionCooldownMs` | 2000 | 全房表情间隔，毫秒。也控制按钮恢复和大屏特效清理 |
+| `trafficPerMinute` | 120 | 每个公网 IP 每分钟的配对握手和其他非反馈 API 请求，两类独立计数 |
+| `feedbackPerMinute` | 3 | 每个公网 IP 每分钟提交的有效反馈次数 |
+| `commandBurst` | 12 | 每部手机在短时间窗口内的指令总数，超出后静默丢弃 |
+| `burstWindowMs` | 500 | 指令突发流量的计数窗口，毫秒 |
+| `commandChars` | 512 | 单条解密指令的 JSON 字符串长度上限 |
+| `phoneMessagesPerSecond` | 30 | 每条已配对连接每秒从手机发出的消息数 |
+| `screenMessagesPerSecond` | 120 | 每条已配对连接每秒从大屏发出的消息数 |
+| `phonePacketChars` | 4096 | 手机加密消息和配对阶段消息的字符串长度上限 |
+| `screenPacketChars` | 65536 | 大屏向单部手机发送的加密消息字符串长度上限 |
+| `searchBodyBytes` | 1024 | 单次 `POST /api/search` 请求体的字节数上限 |
+
+**调整前**，注意同一请求可能触发多层限制。只提高 `queueLimit` 不会增加在线歌曲名额。调低队列上限后，恢复房间时会截断超出的待播项。提高人数或歌单上限后，请用满员、满队列和长歌名验证同步。消息过大或发送过快会断开对应连接。字符串长度按 JavaScript 的 UTF-16 码元计算。
+
+修改配置后，请同步更新两份 README 和相关边界用例。按[验证改动](#验证改动)运行 `npm run test:all`，再重新构建、部署并让大屏和手机加载新版。浏览器使用各自已加载的代码。IP 限制由[部署脚本](scripts/deployment.mjs)写入 Worker 配置，本地示例默认不绑定 IP 限流器。请勿直接修改生成的部署文件。
+
+`npm run lint` 可单独检查未定义变量、重复导入、循环依赖和代码格式。完整回归会先执行这项检查。
+
 ## 本地开发
 
 使用 Node.js 22.18 或更新版本。
@@ -107,6 +140,8 @@ npm start
 | `public/effects/` | 大屏互动短音效，收到互动时按需加载 |
 | `public/music/` | 可选的授权曲目索引，默认空白 |
 
+页面、房主浏览器里的队列 Worker 和边缘服务之间通过 `shared/` 复用代码。[依赖检查](test/architecture.test.mjs)会读取打包器解析出的导入关系。修改列表或播放状态的显示时，分别查看 [song-list.js](frontend/room/song-list.js) 和 [playback-view.js](frontend/room/playback-view.js)。新增搜索来源时，在 [backend/services/](backend/services/) 中实现平台查询，由 [media.js](backend/services/media.js) 合并结果。
+
 要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
 
 自建站点如需接收反馈，请配置服务端邮件绑定 `FEEDBACK_MAIL`、已验证的发件地址 `FEEDBACK_FROM`、收件地址密钥 `FEEDBACK_TO` 和限流绑定 `FEEDBACK_LIMIT`。缺少配置时不会发送邮件。
@@ -121,7 +156,7 @@ npm start
 
 `npm run build` 在项目根目录生成 `wrangler.test.jsonc`，可用 `npx wrangler deploy --config wrangler.test.jsonc` 部署。正式站将 `target` 改为 `production`，使用独立的服务名、域名和限流编号，部署文件为 `wrangler.production.jsonc`。自动构建时 `main` 仅用于测试，`stable` 仅用于正式发布。收件地址和 API 密钥只放在运行时密钥中。
 
-部署脚本配置 Cloudflare 的 `TRAFFIC_LIMIT`，编号为反馈限流编号加 1000000，部署时请确保各站编号互不冲突。在每个边缘节点，每个公网 IP 的配对握手和非反馈 API 请求分别按每分钟 120 次限流，反馈另限每分钟 3 次。同一网络下的设备可能共享公网 IP。已建立连接的房间消息另有限制。这些计数是近似值，大规模流量防护还需要在托管平台上配置。
+部署脚本配置 Cloudflare 的 `TRAFFIC_LIMIT`，编号为反馈限流编号加 1000000，部署时请确保各站编号互不冲突。IP 限流按边缘节点分别计数，默认值见[调整限制](#调整限制)。同一网络下的设备可能共享公网 IP。已建立连接的房间消息另有限制。这些计数是近似值，大规模流量防护还需要在托管平台上配置。
 
 如需在提交前检查暂存文件和提交邮箱，先设置 GitHub 隐私邮箱，再运行 `git config --local core.hooksPath .githooks`。此检查只在当前克隆中生效。
 

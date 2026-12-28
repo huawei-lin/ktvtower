@@ -223,6 +223,12 @@ const escapeHtml = (value) =>
 export function renderHome(template, lang = 'zh') {
   const t = homeCopy[lang] || homeCopy.zh
   const values = {
+    htmlLang: t.htmlLang,
+    title: t.title,
+    description: t.description,
+    updateReady: t.updateReady,
+    reloadTitle: t.reloadTitle,
+    reload: t.reload,
     navGuide: t.navGuide,
     navFaq: t.navFaq,
     langHref: t.langHref,

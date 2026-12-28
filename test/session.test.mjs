@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { phoneMemory, monitorConnection } from '../frontend/room/recovery.js'
 import assert from 'node:assert/strict'
 import { hostSession, remembered, lifetime } from '../frontend/session.js'
 
@@ -48,8 +49,6 @@ test('72h local host lease, code rotation and expiry', (t) => {
   session.save()
   assert.equal(remembered(), null)
 })
-
-import { phoneMemory, monitorConnection } from '../frontend/room/recovery.js'
 
 test('guest ticket stays within its invitation and tab, follows rotation and expires', (t) => {
   const storage = new Map()

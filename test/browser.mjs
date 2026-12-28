@@ -1,7 +1,6 @@
-import { openPlayer, closePlayer } from './phone.mjs'
+import { openPlayer, closePlayer, identify, mockArt } from './phone.mjs'
 import { stageRelease, applyRelease, checkUpdate } from './release.mjs'
 import { mockCatalog } from './silence.mjs'
-import { identify, mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'

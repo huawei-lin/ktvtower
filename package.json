@@ -11,8 +11,9 @@
     "build": "node scripts/build.mjs",
     "start": "npm run build && node scripts/serve.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:all": "npm test && npm run build && node test/all.mjs",
-    "test:browser": "npm run build && node test/browser.mjs && node test/video.mjs && node test/layout.mjs"
+    "test:all": "npm run lint && npm test && npm run build && node test/all.mjs",
+    "test:browser": "npm run build && node test/browser.mjs && node test/video.mjs && node test/layout.mjs",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives frontend backend shared scripts test && prettier --check \"{frontend,backend,shared,scripts,test}/**/*.{js,mjs,css,html}\""
   },
   "dependencies": {
     "chinese-conv": "4.1.1",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "jsqr": "1.4.0",
+    "oxlint": "1.100.0",
     "playwright": "1.63.0",
     "pngjs": "5.0.0",
     "prettier": "3.9.10",

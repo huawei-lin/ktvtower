@@ -1,4 +1,4 @@
-import { validReply, containsInvite } from '../../shared/feedback.js'
+import { validReply, containsInvite, hasControlCharacter } from '../../shared/feedback.js'
 const reply = (status) =>
   new Response(null, {
     status,
@@ -29,7 +29,7 @@ export async function feedback(request, env) {
     typeof name !== 'string' ||
     typeof email !== 'string' ||
     name.length > 50 ||
-    /[\x00-\x1f\x7f]/.test(name) ||
+    hasControlCharacter(name) ||
     !validReply(email) ||
     containsInvite(name) ||
     containsInvite(email)

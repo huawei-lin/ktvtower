@@ -87,7 +87,6 @@ try {
     appleLangs = [],
     lyricQueries = []
   let simulateMissing = false
-  let applePreviewOnly = true
   const mockMusicKit = `(() => {
     const States = { none: 0, loading: 1, playing: 2, paused: 3, stopped: 4, ended: 5, seeking: 6, waiting: 8, stalled: 9, completed: 10 };
     const listeners = new Map();
@@ -652,7 +651,7 @@ try {
   assert.equal(await list.locator('[data-line]').count(), 82)
   assert.equal(await list.locator('[data-line]').last().textContent(), '同步测试 · 80')
   const goTo = async (currentTime) =>
-    playingFrame.evaluate((t) => emit('infoDelivery', { currentTime: t }), currentTime)
+    playingFrame.evaluate((t) => window.emit('infoDelivery', { currentTime: t }), currentTime)
   await goTo(40)
   await live.filter({ hasText: '同步测试 · 11' }).waitFor()
   await phone.waitForTimeout(100)
@@ -712,9 +711,9 @@ try {
   }
   await goTo(18)
   await live.filter({ hasText: '测试标记 A' }).waitFor()
-  await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18.6 }))
+  await playingFrame.evaluate(() => window.emit('infoDelivery', { currentTime: 18.6 }))
   await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 B' }).waitFor()
-  await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18 }))
+  await playingFrame.evaluate(() => window.emit('infoDelivery', { currentTime: 18 }))
   await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 A' }).waitFor()
   await host.screenshot({ path: 'test-results/captions.png', mask: [host.locator('#pinCode')] })
   await phone.click('#advanceLine')
@@ -1061,19 +1060,19 @@ try {
   assert.equal(await host.isVisible('#mvLyrics'), false)
   const frame = host.frames().find((f) => f.url().startsWith('https://www.youtube-nocookie.com/'))
   assert.equal(new URL(frame.url()).searchParams.get('start'), '18')
-  await frame.evaluate(() => emit('onAutoplayBlocked'))
+  await frame.evaluate(() => window.emit('onAutoplayBlocked'))
   await host.getByText('请在大屏视频中点击播放').waitFor()
-  await frame.evaluate(() => emit('onError', 101))
+  await frame.evaluate(() => window.emit('onError', 101))
   await host.getByText(/此视频无法嵌入/).waitFor()
-  await frame.evaluate(() => emit('onStateChange', 0))
+  await frame.evaluate(() => window.emit('onStateChange', 0))
   await host.waitForSelector('iframe[src*="v.qq.com"]')
   assert.equal(await host.isVisible('#videoNote'), false)
   assert.equal(await host.textContent('#mvTitle'), '修炼爱情')
   const firstQQ = host.frames().find((f) => f.url().startsWith('https://v.qq.com/'))
   await firstQQ.waitForFunction(() => window.actions?.includes('VIDEO_END'))
   await firstQQ.evaluate(() => {
-    emit('VIDEO_PLAYING')
-    emit('timeupdate', 'ktvtower', [{ currentTime: 7 }])
+    window.emit('VIDEO_PLAYING')
+    window.emit('timeupdate', 'ktvtower', [{ currentTime: 7 }])
   })
   await openPlayer(phone)
   await phone.locator('#phoneElapsed').filter({ hasText: '00:07' }).waitFor()
@@ -1084,15 +1083,15 @@ try {
   await firstQQ.evaluate(() => {
     parent.postMessage(
       { type: 'send', action: 'getDuration', seq: window.durationSeq, value: 180 },
-      params.get('origin')
+      new URL(location.href).searchParams.get('origin')
     )
-    emit('timeupdate', 'ktvtower', [{ currentTime: 12 }])
+    window.emit('timeupdate', 'ktvtower', [{ currentTime: 12 }])
   })
   await phone.locator('#phoneDuration').filter({ hasText: '03:00' }).waitFor()
   assert.equal(await phone.textContent('#phoneElapsed'), '00:12')
   await phone.click('[data-cmd=play]')
   await phone.locator('#playLabel').filter({ hasText: '继续' }).waitFor()
-  await firstQQ.evaluate(() => emit('timeupdate', 'ktvtower', [{ currentTime: 19 }]))
+  await firstQQ.evaluate(() => window.emit('timeupdate', 'ktvtower', [{ currentTime: 19 }]))
   await host.click('#settings')
   assert.equal(await host.textContent('#localPlay'), '继续')
   await host.click('#close')
@@ -1101,10 +1100,10 @@ try {
   await phone.locator('#playLabel').filter({ hasText: '暂停' }).waitFor()
   await closePlayer(phone)
   assert.deepEqual(
-    await firstQQ.evaluate(() => commands.filter((x) => ['pause', 'play'].includes(x))),
+    await firstQQ.evaluate(() => window.commands.filter((x) => ['pause', 'play'].includes(x))),
     ['pause', 'play']
   )
-  await firstQQ.evaluate(() => emit('VIDEO_END'))
+  await firstQQ.evaluate(() => window.emit('VIDEO_END'))
   await host.locator('#title').filter({ hasText: '测试乙' }).waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
   await host.waitForSelector('#lyricBox:visible')
@@ -1130,24 +1129,24 @@ try {
   const qq = host.frames().find((f) => f.url().startsWith('https://v.qq.com/'))
   await qq.waitForFunction(() => window.actions?.includes('VIDEO_END'))
   await qq.evaluate(() => {
-    emit('VIDEO_END')
-    emit('VIDEO_PLAYING')
-    emit('AD_END')
-    emit('VIDEO_END', 'wrong')
+    window.emit('VIDEO_END')
+    window.emit('VIDEO_PLAYING')
+    window.emit('AD_END')
+    window.emit('VIDEO_END', 'wrong')
   })
   await host.waitForTimeout(600)
   assert.equal(await host.textContent('#mvTitle'), '综合测试')
   await qq.evaluate(() => {
-    emit('VIDEO_END')
-    emit('error')
+    window.emit('VIDEO_END')
+    window.emit('error')
   })
   await host.waitForSelector('#videoNote:visible')
   await host.waitForTimeout(600)
   assert.equal(await host.textContent('#mvTitle'), '综合测试')
   await qq.evaluate(() => {
-    emit('VIDEO_PLAYING')
-    emit('VIDEO_END')
-    emit('VIDEO_END')
+    window.emit('VIDEO_PLAYING')
+    window.emit('VIDEO_END')
+    window.emit('VIDEO_END')
   })
   await host.locator('#title').filter({ hasText: '测试甲' }).waitFor()
   await host.waitForTimeout(950)

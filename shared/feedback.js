@@ -1,7 +1,10 @@
+// oxlint-disable-next-line no-control-regex -- Reject ASCII controls in names and mail headers.
+export const hasControlCharacter = (value) => /[\x00-\x1f\x7f]/.test(value)
+
 // Plain mailboxes only. No display names, address lists or header separators.
 export function validReply(email) {
   if (!email) return true
-  if (email.length > 254 || /[\s\x00-\x1f\x7f]/.test(email)) return false
+  if (email.length > 254 || /\s/.test(email) || hasControlCharacter(email)) return false
   const [local, domain, extra] = email.split('@')
   return (
     extra === undefined &&

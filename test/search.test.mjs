@@ -1,6 +1,7 @@
 import { test } from 'node:test'
+import { searchFor } from '../frontend/room/online.js'
 import assert from 'node:assert/strict'
-import { media } from '../shared/media.js'
+import { media, artwork, frameURL } from '../shared/media.js'
 import { mediaRequest, resetYouTubeCache } from '../backend/services/media.js'
 import { searchSongs, singers } from '../frontend/room/search.js'
 import groups from '../frontend/room/songbook.json' with { type: 'json' }
@@ -101,9 +102,6 @@ test('YouTube search enters cooldown after quota exhaustion while still serving 
   assert.equal(upstreamCalls, afterQuota)
   resetYouTubeCache()
 })
-
-import { artwork, frameURL } from '../shared/media.js'
-import { searchFor } from '../frontend/room/online.js'
 
 test('metadata search forwards only the query to selected providers and handles partial failure', async (t) => {
   const calls = []
