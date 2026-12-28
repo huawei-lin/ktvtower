@@ -393,7 +393,7 @@ try {
   await otherPhone.getByText('继续', { exact: true }).waitFor()
   await otherPhone.locator('[data-cmd=play]').click()
   await other.waitForFunction(() => !document.querySelector('audio').paused)
-  await stageRelease(otherPhone)
+  await stageRelease(otherPhone, { auto: true })
   await otherPhone.locator('[data-cmd=next]').click()
   await other.waitForSelector('#first:visible')
   await otherPhone.waitForSelector('#update', { state: 'hidden' })

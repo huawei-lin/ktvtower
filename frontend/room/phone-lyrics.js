@@ -63,17 +63,6 @@ export function phoneLyrics(area, align) {
     const at = times[candidate.dataset.line]
     const position = clock()
     const previous = current.offset
-    const delta = at - position - previous
-    if (
-      Math.abs(delta) > 10 &&
-      !window.confirm(
-        '本曲在所有手机上的歌词将' +
-          (delta > 0 ? '提前' : '延后') +
-          Math.abs(delta).toFixed(1) +
-          ' 秒。确认这是正在唱的那一句吗？'
-      )
-    )
-      return follow()
     adjust({ at, position, previous })
   }
   let active,

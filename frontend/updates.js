@@ -20,15 +20,22 @@ async function script(name, expected) {
   if (hash !== expected) throw Error('文件版本不匹配')
 }
 
-async function prepare({ version, files }) {
+async function prepare({ version, runtime, files }) {
   if (!files?.['main.js'] || !files['app.js']) return
+  const reload = !runtime || runtime !== document.documentElement.dataset.runtime
   const [html] = await Promise.all([
-    download('./').then((r) => r.text()),
+    download(reload ? location.pathname : './').then((r) => r.text()),
     ...Object.entries(files).map(([name, hash]) => script(name, hash)),
   ])
+  if (!html.includes('data-version="' + version + '"')) return
+  if (runtime && !html.includes('data-runtime="' + runtime + '"')) return
+  if (reload) {
+    if ((await manifest()).version === version) return { version, reload }
+    return
+  }
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1]
-  if (!css || !html.includes('data-version="' + version + '"')) return
-  // The only executable update is a same-origin, versioned presentation module.
+  if (!css) return
+  // Only the stateless presentation module can run inside the current document.
   const url = new URL('./live-' + version + '.js', location.href)
   const next = await import(url.href)
   if (
@@ -37,45 +44,47 @@ async function prepare({ version, files }) {
     !['lines', 'queueActions', 'searchSongs'].every((key) => typeof next[key] === 'function')
   )
     return
-  if ((await manifest()).version !== version) return
-  return { version, css, next }
+  if ((await manifest()).version === version) return { version, reload, css, next }
 }
 
-export function updates(onAccept, canAutoUpdate) {
-  let retry
-  let current = document.documentElement.dataset.version,
+export function updates(onAccept, canAutoUpdate, prepareReload) {
+  let retry,
+    poll,
     ready,
-    checking = false
+    checking = false,
+    navigating = false
+  function clear() {
+    clearTimeout(retry)
+    ready = undefined
+    $('update').hidden = true
+  }
   async function check() {
-    if (document.hidden || checking) return
+    if (document.hidden || checking || navigating) return
     checking = true
+    clearTimeout(poll)
+    let delay = 30000
     try {
       const release = await manifest()
       const { version } = release
       if (release.schema !== 1 || !/^[a-f0-9]{20}$/.test(version)) return
-      if (version === current) {
-        clearTimeout(retry)
-        ready = undefined
-        $('update').hidden = true
-        return
-      }
-      if (version === ready?.version) return
-      const staged = await prepare(release)
-      if (staged) {
-        ready = staged
-        tryAutoUpdate()
-      }
+      if (version === document.documentElement.dataset.version) return clear()
+      if (version === ready?.version) return tryAutoUpdate()
+      clear()
+      ready = await prepare(release)
+      if (ready) tryAutoUpdate()
+      else delay = 5000
     } catch {
-      // A partial download never replaces a complete release or interrupts playback.
+      // During deployment, different files may reach the edge a few seconds apart.
+      delay = 5000
     } finally {
       checking = false
+      if (!navigating) poll = setTimeout(check, delay)
     }
   }
-  // An open dialog or an active song can outlive the download.
   function tryAutoUpdate() {
     clearTimeout(retry)
-    if (!ready) return
-    if (!document.hidden && !$('panel').open && canAutoUpdate()) apply()
+    if (!ready || navigating) return
+    if (!document.hidden && !$('panel').open && canAutoUpdate(ready.reload)) apply()
     else {
       $('update').hidden = false
       retry = setTimeout(tryAutoUpdate, 1000)
@@ -83,27 +92,41 @@ export function updates(onAccept, canAutoUpdate) {
   }
   function apply() {
     clearTimeout(retry)
-    if (!ready) return
+    if (!ready || navigating) return
     const style = document.querySelector('head style')
     const previous = style.textContent
     try {
+      if (ready.reload) {
+        if (!prepareReload()) {
+          $('update').hidden = false
+          retry = setTimeout(tryAutoUpdate, 1000)
+          return
+        }
+        navigating = true
+        location.reload()
+        return
+      }
       style.textContent = ready.css
       if (!onAccept(ready.next)) {
         style.textContent = previous
         $('update').hidden = false
         return
       }
-      current = ready.version
-      $('update').hidden = true
-      ready = undefined
+      document.documentElement.dataset.version = ready.version
+      clear()
     } catch {
+      navigating = false
       style.textContent = previous
       $('update').hidden = false
       toast('暂时无法更新，请稍后重试')
     }
   }
   $('upgrade').onclick = apply
-  setInterval(check, 180000)
+  poll = setTimeout(check, 3000)
   document.addEventListener('visibilitychange', check)
+  window.addEventListener('focus', check)
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) check()
+  })
   window.addEventListener('online', check)
 }

@@ -37,6 +37,7 @@ const client = await build({
   define: { ROOM_WORKER: JSON.stringify(worker), PREVIEW_SONGS: JSON.stringify(samples) },
   bundle: true,
   splitting: true,
+  metafile: true,
   format: 'esm',
   outdir: 'dist',
   entryNames: '[name]-[hash]',
@@ -67,6 +68,25 @@ const css =
   '\n' +
   (await readFile('frontend/home/style.css', 'utf8'))
 
+// The live module can replace styles, search data and presentation code.
+// Changes to any other client input, the room worker or markup need a new document.
+const hotInputs = new Set([
+  'frontend/room/presentation.js',
+  'frontend/room/search.js',
+  'frontend/room/songbook.json',
+])
+const runtimeHash = createHash('sha256')
+  .update(shell)
+  .update(stage)
+  .update(homeTemplate)
+  .update(worker)
+  .update(JSON.stringify(samples))
+for (const input of Object.keys(client.metafile.inputs).sort()) {
+  if (!input.startsWith('<define:') && !hotInputs.has(input))
+    runtimeHash.update(input).update(await readFile(input))
+}
+const runtime = runtimeHash.digest('hex').slice(0, 20)
+
 function buildPage(lang) {
   const t = homeCopy[lang]
   const zh = homeCopy.zh
@@ -89,7 +109,7 @@ function buildPage(lang) {
 
 const zhPage = buildPage('zh')
 const enPage = buildPage('en')
-const hash = createHash('sha256').update(zhPage).update(enPage)
+const hash = createHash('sha256').update(zhPage).update(enPage).update(runtime)
 for (const file of client.outputFiles) hash.update(file.contents)
 const live = (
   await build({
@@ -127,13 +147,17 @@ const credits = await Promise.all(
 const creditComment = '\n<!--\n' + credits.join('\n\n').replaceAll('--', '- -') + '\n-->\n'
 await writeFile(
   'dist/index.html',
-  zhPage.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-version="' + version + '">') +
-    creditComment
+  zhPage.replace(
+    '<html lang="zh-CN">',
+    '<html lang="zh-CN" data-version="' + version + '" data-runtime="' + runtime + '">'
+  ) + creditComment
 )
 await writeFile(
   'dist/en.html',
-  enPage.replace('<html lang="en">', '<html lang="en" data-version="' + version + '">') +
-    creditComment
+  enPage.replace(
+    '<html lang="en">',
+    '<html lang="en" data-version="' + version + '" data-runtime="' + runtime + '">'
+  ) + creditComment
 )
 // Serve the same shell on direct navigation or refresh of either clean URL.
 for (const route of ['screen', 'remote']) await cp('dist/index.html', 'dist/' + route + '.html')
@@ -141,4 +165,4 @@ await writeFile('dist/_headers', await readFile('public/_headers'))
 
 await cp('public/music', 'dist/music', { recursive: true })
 
-await writeFile('dist/version.json', JSON.stringify({ version, schema: 1, files }))
+await writeFile('dist/version.json', JSON.stringify({ version, runtime, schema: 1, files }))

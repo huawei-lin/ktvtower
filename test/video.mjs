@@ -641,22 +641,16 @@ try {
   await phone.click('#delayLine')
   await live.filter({ hasText: '测试标记 A' }).waitFor()
   await centered()
-  for (const accept of [false, true]) {
-    await scrollToLine(13)
-    const dialog = phone.waitForEvent('dialog').then(async (d) => {
-      assert.match(d.message(), /所有手机/)
-      if (accept) await d.accept()
-      else await d.dismiss()
-    })
-    await Promise.all([dialog, align.click()])
-    if (accept) {
-      await live.filter({ hasText: '同步测试 · 12' }).waitFor()
-    } else {
-      await centered()
-      assert.equal(await live.textContent(), '测试标记 A')
-    }
-    assert.equal(await phone.textContent('#phoneElapsed'), '00:18')
+  await scrollToLine(13)
+  const unexpectedDialog = (dialog) => {
+    errors.push('Unexpected second calibration confirmation')
+    return dialog.dismiss()
   }
+  phone.on('dialog', unexpectedDialog)
+  await align.click()
+  await live.filter({ hasText: '同步测试 · 12' }).waitFor()
+  phone.off('dialog', unexpectedDialog)
+  assert.equal(await phone.textContent('#phoneElapsed'), '00:18')
   await centered()
   await scrollToLine(81)
   await host.mouse.move(200, 80)
@@ -716,7 +710,8 @@ try {
   await phone.getByText('已点 2').waitFor()
   await phone.click('#pending')
   await phone.setViewportSize({ width: 320, height: 640 })
-  await stageRelease(phone)
+  const phoneDocument = await phone.evaluateHandle(() => document)
+  await stageRelease(phone, { auto: true })
   const rows = phone.locator('#songs .row')
   assert.deepEqual(
     await rows.evaluateAll((rows) =>
@@ -738,7 +733,8 @@ try {
     )
   )
   await phone.screenshot({ path: 'test-results/queue.png', fullPage: true })
-  await applyRelease(phone)
+  assert.ok(await phone.evaluate((doc) => document === doc, phoneDocument))
+  await phoneDocument.dispose()
   assert.equal(await phone.textContent('#presence'), '已连接')
   await phone.setViewportSize({ width: 390, height: 844 })
   await phone.getByRole('button', { name: '删除' }).last().click()

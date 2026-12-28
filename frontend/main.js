@@ -72,5 +72,6 @@ updates(
     else location.reload()
     return true
   },
-  () => !loading && (!room || room.canAutoUpdate())
+  (reload) => !loading && (!room || room.canAutoUpdate(reload)),
+  () => !loading && (!room || room.prepareReload())
 )

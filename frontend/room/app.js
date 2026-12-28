@@ -455,7 +455,7 @@ function startPhoneAtTop() {
   requestAnimationFrame(reset)
 }
 
-function phone() {
+function phone(resumingUpdate) {
   bindFeedback()
   let ended = false,
     replaced = false,
@@ -484,7 +484,7 @@ function phone() {
     location.reload()
   }
   $('checkRoom').onclick = () => check()
-  let joined = false,
+  let joined = resumingUpdate,
     firstEntry = true
   const alive = monitorConnection(
     () => channel,
@@ -1580,8 +1580,10 @@ $('settings').onclick =
     }
 export function launch() {
   if (guest) {
+    // A simultaneous host update can briefly take the invitation offline.
+    const resumingUpdate = history.state?.roomUpdate === true
     enterStage()
-    return phone()
+    return phone(resumingUpdate)
   }
   let opening = false
   function create() {
@@ -1607,10 +1609,48 @@ export function launch() {
   }
   create()
 }
-export function canAutoUpdate() {
-  if (homePage.isConnected) return true
-  if (guest) return channel && state.ready && (!state.current || playback.paused)
-  return worker && state.ready && (!state.current || (paused() && !loading && !claiming))
+export function canAutoUpdate(reload) {
+  if (guest) {
+    if (!channel || !state.ready) return false
+    if (!reload) return true
+    // A new document needs a usable invitation and drops administrator rights.
+    return (
+      !!shareUrl &&
+      !admin &&
+      !document.activeElement.matches('input, textarea') &&
+      !$('search')?.value &&
+      !document.querySelector('#lineMarker:not([hidden])')
+    )
+  }
+  if (!reload)
+    return (
+      homePage.isConnected ||
+      (worker && state.ready && (!state.current || (paused() && !loading && !claiming)))
+    )
+  // A pause is still a live session. Avoid interrupting playback or locking
+  // connected phones out when the host returns.
+  return (
+    worker &&
+    state.ready &&
+    !state.current &&
+    !state.queue.length &&
+    !leaving &&
+    !loading &&
+    !claiming &&
+    remembered()?.token === session.data.token &&
+    !(session.data.locked && peers.size) &&
+    ![...members.values()].some((m) => m.admin)
+  )
+}
+
+export function prepareReload() {
+  if (!guest) return true
+  if (channel && !shareUrl) {
+    toast('房间已暂停加入，恢复加入后可更新')
+    return false
+  }
+  if (channel) history.replaceState({ roomUpdate: true }, '', location.href)
+  return true
 }
 
 export function upgrade(next) {
