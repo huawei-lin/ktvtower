@@ -32,10 +32,11 @@ export async function stageRelease(page, { interrupt = false } = {}) {
     })
   })
   if (interrupt) {
-    await page.route('**/app.js', (r) =>
+    const app = '**/' + Object.keys(current.files).find((name) => name.startsWith('app-'))
+    await page.route(app, (r) =>
       corrupt ? r.fulfill({ body: 'partial', contentType: 'text/javascript' }) : r.fallback()
     )
-    await Promise.all([page.waitForResponse('**/app.js'), checkUpdate(page)])
+    await Promise.all([page.waitForResponse(app), checkUpdate(page)])
     await page.waitForTimeout(200)
     assert.equal(await page.isVisible('#upgrade'), false)
     corrupt = false

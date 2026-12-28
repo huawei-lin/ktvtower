@@ -60,11 +60,17 @@ try {
   host.on('worker', () => startup.push('worker'))
   host.on('websocket', () => startup.push('socket'))
   host.on('request', (r) => {
-    if (new URL(r.url()).pathname === '/app.js') startup.push('room')
+    if (/^\/app-[A-Z0-9]+\.js$/.test(new URL(r.url()).pathname)) startup.push('room')
     if (r.url().includes('/music/')) startup.push('music')
   })
+  // A stale, unversioned shared script used to break creation on a new release.
+  const legacy = /\/(main|chunk|app)\.js$/
+  const stale = (r) =>
+    r.fulfill({ contentType: 'text/javascript', body: 'throw Error("stale release")' })
+  await host.route(legacy, stale)
   await host.goto(url)
   await host.waitForSelector('#createRoom')
+  assert.match(await host.getAttribute('script[type="module"]', 'src'), /^\.\/main-[A-Z0-9]+\.js$/)
   const version = await host.getAttribute('html', 'data-version')
   assert.match(version, /^[a-f0-9]{20}$/)
   assert.equal(
@@ -85,6 +91,7 @@ try {
   await host.waitForSelector('#roomNumber:visible')
   assert.equal(startup.filter((v) => v === 'worker').length, 1)
   assert.equal(startup.filter((v) => v === 'room').length, 1)
+  await host.unroute(legacy, stale)
   assert.equal(await host.isVisible('#toast'), false)
   const room = await host.textContent('#roomNumber')
   assert.match(room, /^房间 [1-9]\d{5}$/)

@@ -33,16 +33,30 @@ const client = await build({
   splitting: true,
   format: 'esm',
   outdir: 'dist',
-  chunkNames: '[name]',
+  entryNames: '[name]-[hash]',
+  chunkNames: '[name]-[hash]',
   minify: true,
   platform: 'browser',
   target: 'es2022',
   legalComments: 'inline',
   write: false,
 })
+const modules = new Map(client.outputFiles.map((file) => [basename(file.path), file.contents]))
+const named = (prefix) => {
+  const name = [...modules.keys()].find((name) => name.startsWith(prefix + '-'))
+  if (!name) throw Error('Missing module ' + prefix)
+  return name
+}
+const main = named('main')
+// Previously opened pages and their release checks still request the original
+// filenames. New pages and every import in their graph use immutable names.
+modules.set('main.js', 'import "./' + main + '"')
+modules.set('app.js', 'export * from "./' + named('app') + '"')
+modules.set('chunk.js', modules.get(named('chunk')))
 const home = await readFile('frontend/home/index.html', 'utf8')
 const stage = await readFile('frontend/room/stage.html', 'utf8')
 const html = (await readFile('frontend/index.html', 'utf8'))
+  .replace('./main.js', './' + main)
   .replace('<!--HOME-->', () => home)
   .replace('<!--ROOM-->', () => stage)
 const css =
@@ -65,13 +79,11 @@ const live = (
 hash.update(live)
 const version = hash.digest('hex').slice(0, 20)
 await mkdir('dist', { recursive: true })
-for (const file of client.outputFiles) await writeFile(file.path, file.contents)
-const files = Object.fromEntries(
-  client.outputFiles.map((file) => [
-    basename(file.path),
-    createHash('sha256').update(file.contents).digest('hex'),
-  ])
-)
+const files = {}
+for (const [name, bytes] of modules) {
+  await writeFile('dist/' + name, bytes)
+  files[name] = createHash('sha256').update(bytes).digest('hex')
+}
 await writeFile(
   'dist/live-' + version + '.js',
   'export const release = "' + version + '";\n' + new TextDecoder().decode(live)
