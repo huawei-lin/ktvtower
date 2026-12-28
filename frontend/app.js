@@ -177,8 +177,9 @@ function host(saved, offline) {
   }
   loadCatalog()
   stopInvites = invitations(register, session)
-  if (saved && session.enabled) toast('已回到房间 ' + roomNumber + '，手机可重新扫码加入')
-  else if (!session.enabled) toast('当前浏览器无法记住房间，关闭页面后本场将结束')
+  if (!session.enabled) toast('当前浏览器无法记住房间，关闭页面后本场将结束')
+  else if (saved) toast('已回到房间 ' + roomNumber + '，手机可重新扫码加入')
+  else toast('此浏览器会记住房间 72 小时，可在房间设置中关闭')
   setVolume(0.8)
   tick()
 }
@@ -723,9 +724,11 @@ $('settings').onclick =
       }
       showMemory()
       remember.onchange = () => {
-        session.remember(remember.checked)
+        const requested = remember.checked
+        session.remember(requested)
         savePlayback()
-        if (remember.checked && !session.enabled) toast('浏览器无法保存，请检查网站存储权限')
+        if (requested && !session.enabled) toast('浏览器无法保存，请检查网站存储权限')
+        if (!requested) toast('已清除本机保存的房间，本场可以继续唱')
         showMemory()
       }
       $('volume').oninput = (e) => setVolume(Number(e.target.value))
