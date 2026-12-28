@@ -1,7 +1,7 @@
 // An MV must expose an end event to join a room queue. Keep parsing legacy
 // identifiers for migration, but never return them to the picker or player.
 export const videoProviders = ['yt', 'qq']
-export const providers = [...videoProviders, 'jm']
+export const providers = [...videoProviders, 'jm', 'am']
 
 // Only compact, canonical identifiers cross the room protocol. Never load a guest URL.
 export function media(id, label) {
@@ -12,6 +12,7 @@ export function media(id, label) {
   else if (/^qq:[a-zA-Z0-9]{11}$/.test(id)) artist = 'QQ 音乐'
   else if (/^bv:BV[A-Za-z0-9]{10}:[1-9]\d{0,2}$/.test(id)) artist = '哔哩哔哩'
   else if (/^jm:[1-9]\d{0,9}$/.test(id)) artist = 'Jamendo'
+  else if (/^am:[1-9]\d{0,15}$/.test(id)) artist = 'Apple Music'
   else return
   const name =
     typeof label === 'string'
@@ -106,6 +107,25 @@ export function artwork(id, backup = false) {
     return !backup
       ? 'https://puui.qpic.cn/qqvideo_ori/0/' + code + '_496_280/0'
       : 'https://puui.qpic.cn/vpic_cover/' + code + '/' + code + '_hz.jpg'
+}
+
+export function validArtwork(value) {
+  if (typeof value !== 'string' || value.length > 240) return false
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      /^is\d-ssl\.mzstatic\.com$/.test(url.hostname) &&
+      /^\/image\/thumb\/[\w./%-]+\.(?:jpg|jpeg|png|webp)$/i.test(url.pathname) &&
+      !url.search &&
+      !url.hash
+    )
+  } catch {
+    return false
+  }
 }
 
 export function validQuery(q) {

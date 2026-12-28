@@ -100,7 +100,12 @@ test('metadata endpoints only address approved hosts, never follow arbitrary red
       })),
     })
   })
-  assert.deepEqual(await (await req('sources')).json(), { jamendo: false, youtube: false })
+  assert.deepEqual(await (await req('sources')).json(), {
+    jamendo: false,
+    youtube: false,
+    apple: false,
+  })
+  assert.equal((await req('apple/token')).status, 404)
   assert.equal((await req('jamendo?q=abc')).status, 404)
   assert.equal((await req('title?id=bad')).status, 404)
   assert.equal(mock.mock.calls.length, 0)

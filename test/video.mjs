@@ -84,10 +84,82 @@ try {
   const queries = [],
     lyricQueries = []
   let simulateMissing = false
+  let applePreviewOnly = true
+  const mockMusicKit = `(() => {
+    const States = { none: 0, loading: 1, playing: 2, paused: 3, stopped: 4, ended: 5, seeking: 6, waiting: 8, stalled: 9, completed: 10 };
+    const listeners = new Map();
+    const emit = (type, detail) => { for (const fn of [...(listeners.get(type) || [])]) fn(detail); };
+    const instance = {
+      isAuthorized: false,
+      previewOnly: false,
+      storefrontId: 'cn',
+      playbackState: 0,
+      currentPlaybackTime: 0,
+      currentPlaybackDuration: 240,
+      volume: 0.8,
+      commands: [],
+      addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      async authorize() {
+        this.isAuthorized = true;
+        this.previewOnly = window.__applePreviewOnly === true;
+        return 'mock-user-token';
+      },
+      async unauthorize() {
+        this.isAuthorized = false;
+        this.previewOnly = false;
+      },
+      async setQueue(opts) {
+        this.commands.push({ op: 'setQueue', song: opts.song });
+        this.currentPlaybackTime = 18;
+        this.currentPlaybackDuration = 240;
+        this.playbackState = States.playing;
+        emit('playbackStateDidChange', { state: States.playing });
+        emit('playbackTimeDidChange', { currentPlaybackTime: 18, currentPlaybackDuration: 240 });
+      },
+      async play() {
+        this.commands.push({ op: 'play' });
+        this.playbackState = States.playing;
+        emit('playbackStateDidChange', { state: States.playing });
+      },
+      pause() {
+        this.commands.push({ op: 'pause' });
+        this.playbackState = States.paused;
+        emit('playbackStateDidChange', { state: States.paused });
+      },
+      async stop() {
+        this.commands.push({ op: 'stop' });
+        this.playbackState = States.stopped;
+      },
+      async seekToTime(t) {
+        this.commands.push({ op: 'seek', t });
+        this.currentPlaybackTime = t;
+        emit('playbackTimeDidChange', { currentPlaybackTime: t, currentPlaybackDuration: 240 });
+      },
+      __emitTime(t) {
+        this.currentPlaybackTime = t;
+        emit('playbackTimeDidChange', { currentPlaybackTime: t, currentPlaybackDuration: 240 });
+      },
+      __emitEnded() {
+        this.playbackState = States.completed;
+        emit('playbackStateDidChange', { state: States.completed });
+      },
+    };
+    window.MusicKit = {
+      PlaybackStates: States,
+      async configure() { return instance; },
+      getInstance() { return instance; },
+    };
+    document.dispatchEvent(new Event('musickitloaded'));
+  })();`
   for (const p of pages)
     await p.route('**/*', (route) => {
       const request = route.request(),
         target = new URL(request.url())
+      if (target.href === 'https://js-cdn.music.apple.com/musickit/v3/musickit.js') {
+        if (p !== host) errors.push('only host should load MusicKit')
+        return route.fulfill({ contentType: 'application/javascript', body: mockMusicKit })
+      }
       if (target.origin === 'https://lrclib.net') {
         if (
           p !== host ||
@@ -119,7 +191,17 @@ try {
                     ).join('\n'),
                 },
               ]
-            : []
+            : params.track_name === '苹果测试'
+              ? [
+                  {
+                    trackName: '苹果测试',
+                    artistName: '测试歌手',
+                    duration: 240,
+                    syncedLyrics:
+                      '[00:01.00]苹果歌词 A\n[00:18.50]苹果歌词 B\n[00:30.00]苹果歌词 C',
+                  },
+                ]
+              : []
         return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json })
       }
       if (target.port === '23330') errors.push('Unexpected local desktop connection')
@@ -137,21 +219,37 @@ try {
           const tracks =
             q === '示例'
               ? [{ id: 'jm:123', title: '示例曲目 · 测试歌手' }]
-              : q === '综合测试' && enabled.includes('qq')
+              : q === '苹果测试' && enabled.includes('am')
                 ? [
                     {
-                      id: simulateMissing ? 'qq:TestVideo03' : 'qq:TestVideo01',
-                      title: q,
+                      id: 'am:535824738',
+                      title: '苹果测试',
                       artist: '测试歌手',
+                      duration: 240,
+                      artwork:
+                        'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/aa/160x160bb.jpg',
                     },
                   ]
-                : []
+                : q === '综合测试' && enabled.includes('qq')
+                  ? [
+                      {
+                        id: simulateMissing ? 'qq:TestVideo03' : 'qq:TestVideo01',
+                        title: q,
+                        artist: '测试歌手',
+                      },
+                    ]
+                  : []
           return route.fulfill({ json: { tracks } })
         }
         if (target.pathname === '/api/title') return route.fulfill({ json: { title: '测试 MV' } })
         if (target.pathname === '/api/b23')
           return route.fulfill({ json: { id: 'bv:BV1test00001:2' } })
-        if (target.pathname === '/api/sources') return route.fulfill({ json: { jamendo: true } })
+        if (target.pathname === '/api/sources')
+          return route.fulfill({ json: { jamendo: true, apple: true } })
+        if (target.pathname === '/api/apple/token') {
+          if (p !== host) errors.push('only host should request apple token')
+          return route.fulfill({ json: { token: 'mock-dev-token', expires: Date.now() + 3600000 } })
+        }
         if (target.pathname === '/api/jamendo') {
           const track = { id: 'jm:123', title: '示例曲目 · 测试歌手' }
           if (target.searchParams.has('id')) {
@@ -162,7 +260,7 @@ try {
         }
         return route.continue()
       }
-      if (['i.ytimg.com', 'puui.qpic.cn'].includes(target.hostname)) {
+      if (['i.ytimg.com', 'puui.qpic.cn', 'is1-ssl.mzstatic.com'].includes(target.hostname)) {
         if (request.headers().referer) errors.push('unexpected cover referrer')
         if (simulateMissing && target.hostname === 'puui.qpic.cn') {
           if (target.pathname.includes('vpic_cover')) return route.fulfill({ status: 404 })
@@ -841,9 +939,67 @@ try {
   await host.click('#settings')
   await host.click('#localSkip')
   await host.waitForSelector('#first:visible')
+  // Exercise Apple Music host authentication, subscription gate, playback, synced lyrics and logout.
+  await host.click('#settings')
+  await host.check('#lrclib')
+  await host.click('#platforms summary')
+  await host.waitForSelector('#appleLogin:visible')
+  assert.equal(await host.isDisabled('#sourceAM'), true)
+  await host.evaluate(() => {
+    window.__applePreviewOnly = true
+  })
+  await host.click('#appleLogin')
+  await host
+    .locator('#appleStatus')
+    .filter({ hasText: /需要有效的 Apple Music 订阅/ })
+    .waitFor()
+  assert.equal(await host.isDisabled('#sourceAM'), true)
+  await host.evaluate(() => {
+    window.__applePreviewOnly = false
+  })
+  await host.click('#appleLogin')
+  await host
+    .locator('#appleStatus')
+    .filter({ hasText: /已登录 Apple Music（CN）/ })
+    .waitFor()
+  assert.equal(await host.isChecked('#sourceAM'), true)
+  await host.uncheck('#sourceAM')
+  await host.check('#sourceAM')
+  await host.click('#close')
+  await phone.click('#pick')
+  await phone.fill('#search', '苹果测试')
+  await phone.press('#search', 'Enter')
+  await phone.waitForFunction(
+    () => document.querySelector('#songs img[src*="mzstatic.com"]')?.naturalWidth > 0
+  )
+  await phone.getByRole('button', { name: /点歌 苹果测试 .*Apple Music/ }).click()
+  await host.locator('#line').filter({ hasText: '苹果歌词 A' }).waitFor()
+  await host.locator('#after').filter({ hasText: '苹果歌词 B' }).waitFor()
+  await phone.click('#lyricsTab')
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '苹果歌词 A' }).waitFor()
+  await phone.click('#advanceLine')
+  await host.locator('#line').filter({ hasText: '苹果歌词 B' }).waitFor()
+  await phone.locator('#phoneLyrics strong').filter({ hasText: '苹果歌词 B' }).waitFor()
+  await phone.click('[data-cmd=play]')
+  await phone.getByText('已暂停', { exact: true }).waitFor()
+  await phone.click('[data-cmd=play]')
+  await phone.getByText('正在播放', { exact: true }).first().waitFor()
+  await phone.click('[data-cmd=restart]')
+  await host.evaluate(() => window.MusicKit.getInstance().__emitEnded())
+  await host.waitForSelector('#first:visible')
+  await host.click('#settings')
+  await host.click('#platforms summary')
+  await host.click('#appleLogout')
+  await host.waitForSelector('#appleLogin:visible')
+  assert.equal(await host.isDisabled('#sourceAM'), true)
+  await host.click('#close')
+  assert.equal(
+    await host.evaluate(() => localStorage.getItem('ktvtower.host.v1').includes('mock-dev-token')),
+    false
+  )
   assert.deepEqual(errors, [])
   console.log(
-    'Passed: mobile MV queue, simulated YouTube controls, room restore, automatic YouTube and Tencent transitions and return to lyrics, optional simulated Jamendo'
+    'Passed: mobile MV queue, simulated YouTube controls, room restore, automatic YouTube and Tencent transitions and return to lyrics, optional simulated Jamendo and Apple Music'
   )
 } finally {
   for (const b of browsers) await b.close()

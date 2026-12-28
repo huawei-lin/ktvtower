@@ -38,6 +38,7 @@ Open **Room Settings → Music Sources** on the big screen to enable multiple pl
 
 - **QQ Music MV** uses public search suggestions and the Tencent Video player, automatically advancing when the main video finishes. Some songs do not have an available MV.
 - **YouTube** supports the platform player and mobile remote controls. If the browser blocks autoplay, click play inside the big-screen video.
+- **Apple Music (optional)** When the server is configured with MusicKit keys, the host can sign in to their own active Apple Music subscription under **Room Settings → Music Sources** to play full tracks on the big screen with LRCLIB synced lyrics on both the screen and phones. Guest phones do not need Apple Music accounts.
 
 Only MVs that support automatic next-song playback are listed. When relevance ties, versions with HD metadata are prioritized; actual resolution depends on the platform and network. The top bar on the big screen shows **Title · Requester**, Up Next, and the QR code, with the online phone count displayed beneath the KTV Tower brand name on the top left.
 
@@ -88,7 +89,7 @@ Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepa
 | `shared/` | Wire protocol, message encryption, nickname and media ID validation |
 | `public/music/` | Optional licensed audio catalog (empty by default) |
 
-To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit.
+To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit. Optional Apple Music (MusicKit JS) reads server-side secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` to dynamically sign short-lived Developer Tokens without exposing the private key to browsers.
 
 For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`, verified sender `FEEDBACK_FROM`, recipient secret `FEEDBACK_TO` and rate limiter `FEEDBACK_LIMIT`. Incomplete configurations do not send mail.
 

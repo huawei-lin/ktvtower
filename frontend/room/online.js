@@ -1,6 +1,6 @@
 import { editionQuery } from '../../shared/edition.js'
 import { sify } from 'chinese-conv'
-import { media, parseShare, validQuery, providers } from '../../shared/media.js'
+import { media, parseShare, validQuery, validArtwork, providers } from '../../shared/media.js'
 
 async function json(url, signal, options) {
   const response = await fetch(url, {
@@ -100,6 +100,8 @@ export function resultTrack(row) {
     track.label = track.title + ' · ' + track.artist
   }
   if (['VocaDB', 'Karaoke Nerds'].includes(row.source)) track.source = row.source
+  if (track.provider === 'am' && validArtwork(row.artwork)) track.artwork = row.artwork
+  if (Number.isFinite(row.duration) && row.duration > 0) track.duration = Math.round(row.duration)
   return track
 }
 
@@ -118,7 +120,7 @@ export function searchFor(peer, touch) {
       current = null
     }
   }
-  async function run({ q, id, mv }, enabled) {
+  async function run({ q, id, mv }, enabled, storefront) {
     cancel()
     const reply = (tracks, done, partial) =>
       peer.send({ type: 'results', id, tracks, done, partial })
@@ -134,12 +136,21 @@ export function searchFor(peer, touch) {
       touch()
       const signal = AbortSignal.any([job.signal, AbortSignal.timeout(7500)])
       const queries = []
-      if (enabled.includes('qq') || enabled.includes('yt') || (!mv && enabled.includes('jm')))
+      if (
+        enabled.includes('qq') ||
+        enabled.includes('yt') ||
+        (!mv && (enabled.includes('jm') || enabled.includes('am')))
+      )
         queries.push(
           json('/api/search', signal, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ q, mv: !!mv, enabled }),
+            body: JSON.stringify({
+              q,
+              mv: !!mv,
+              enabled,
+              ...(storefront ? { storefront } : {}),
+            }),
           })
         )
       if (enabled.includes('yt')) {
@@ -159,12 +170,14 @@ export function searchFor(peer, touch) {
               .map(resultTrack)
               .filter((t) => t && enabled.includes(t.provider))
               .slice(0, 64)
-              .map(({ id, title, artist, source, definition }) => ({
+              .map(({ id, title, artist, source, definition, artwork, duration }) => ({
                 id,
                 title,
                 artist,
                 source,
                 definition,
+                ...(artwork ? { artwork } : {}),
+                ...(duration ? { duration } : {}),
               }))
           } catch {
             partial = true

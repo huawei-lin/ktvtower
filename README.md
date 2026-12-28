@@ -38,6 +38,7 @@
 
 - **QQ 音乐 MV** 使用公开搜索建议和腾讯视频播放器，收到正片结束通知时自动接歌。部分歌曲没有可用的 MV。
 - **YouTube** 支持平台播放器和手机遥控。自动播放受限时，请在大屏视频内点击播放。
+- **Apple Music（可选）** 服务端配置 MusicKit 密钥后，房主可在「房间设置 → 音乐来源」登录自己已订阅的 Apple Music 账号，在本机大屏播放完整歌曲并自动联动 LRCLIB 在大屏与手机同步歌词。手机访客无需登录 Apple Music。
 
 只列出支持自动接歌的 MV。匹配度相同的结果优先显示有高清信息的版本，实际画质由平台和网络决定。大屏顶部显示「歌名 · 点歌人」、下一首和点歌码。左上角的 KTV Tower 名称下方显示在线手机数。
 
@@ -88,7 +89,7 @@ npm start
 | `shared/` | 连接协议、消息加密、昵称和媒体编号校验 |
 | `public/music/` | 可选的授权曲目索引，默认空白 |
 
-要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。
+要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
 
 自建站点如需接收反馈，请配置服务端邮件绑定 `FEEDBACK_MAIL`、已验证的发件地址 `FEEDBACK_FROM`、收件地址密钥 `FEEDBACK_TO` 和限流绑定 `FEEDBACK_LIMIT`。缺少配置时不会发送邮件。
 

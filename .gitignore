@@ -3,6 +3,8 @@ dist/
 .sound/
 .wrangler/
 .env*
+.dev.vars*
+*.p8
 *.log
 .DS_Store
 test-results/

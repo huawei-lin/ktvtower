@@ -12,11 +12,12 @@ import { invitations, copyInvite } from './invitation.js'
 import { quickJoin, validInvitation, checkRoom } from './quick.js'
 import { landscape } from '../landscape.js'
 import { catalog } from './catalog.js'
-import { artwork, media, providers, videoProviders } from '../../shared/media.js'
+import { artwork, media, providers, validArtwork, videoProviders } from '../../shared/media.js'
 import { displayName } from '../../shared/name.js'
 import { searchFor, stopSearches } from './online.js'
 import { openMembers, updateMembers } from './members.js'
 import { picker, lookup } from './picker.js'
+import { createApple } from './apple.js'
 import { createVideo } from './video.js'
 import { presentation, install } from './live.js'
 
@@ -81,8 +82,10 @@ function resumeRoom() {
 }
 const audio = $('audio')
 let library = new Map()
-let enabled = providers,
-  hasJamendo = false
+let enabled = providers.filter((p) => p !== 'am'),
+  hasJamendo = false,
+  hasApple = false
+const apple = createApple()
 
 const sheets = lyricSource(),
   inbox = lyricInbox()
@@ -256,8 +259,12 @@ function register(id, peer) {
       if (requested && !enabled.includes(requested.provider))
         return peer.send({ type: 'notice', message: '房主已关闭该音乐来源' })
       if (cmd.op === 'kick') return member.admin ? kick(cmd.id, id) : undefined
-      if (cmd.op === 'search')
-        return search.run(cmd, hasJamendo ? enabled : enabled.filter((p) => p !== 'jm'))
+      if (cmd.op === 'search') {
+        const active = enabled.filter(
+          (p) => (p !== 'jm' || hasJamendo) && (p !== 'am' || apple.authorized)
+        )
+        return search.run(cmd, active, apple.authorized ? apple.storefront : undefined)
+      }
       if (cmd.op === 'cancelSearch') return search.cancel()
       worker.postMessage({ type: 'command', peer: id, cmd })
     },
@@ -276,12 +283,13 @@ function publishLibrary() {
   }))
   worker.postMessage({ type: 'library', tracks, saved: restoring })
 }
-let video
+let video, applePlayer
 const captions = synchronizedLyrics(() => {
   if (!leaving) tick(true)
 })
-const paused = () => video?.paused ?? audio.paused
-const position = () => video?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
+const paused = () => video?.paused ?? applePlayer?.paused ?? audio.paused
+const position = () =>
+  video?.position ?? applePlayer?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
 function savePlayback() {
   if (leaving || !session || !state.ready) return
   session.capture(state, position())
@@ -291,10 +299,11 @@ function host(saved) {
   lookup('sources')
     .then((info) => {
       hasJamendo = !!info.jamendo
+      hasApple = !!info.apple
     })
     .catch(() => {})
   if (Array.isArray(session.data.enabled)) {
-    enabled = providers.filter((p) => session.data.enabled.includes(p))
+    enabled = providers.filter((p) => p !== 'am' && session.data.enabled.includes(p))
     if (session.data.enabled.includes('bv') && !enabled.some((p) => videoProviders.includes(p)))
       enabled.push('qq')
   }
@@ -322,6 +331,8 @@ function host(saved) {
     () => {
       stopSearches()
       captions.clear()
+      applePlayer?.destroy()
+      applePlayer = null
       admission?.stop()
       if (!leaving) {
         savePlayback()
@@ -776,6 +787,8 @@ function endRoom() {
   download?.abort()
   playAttempt++
   video?.destroy()
+  applePlayer?.destroy()
+  applePlayer = null
   audio.pause()
   broadcast({ type: 'ended' })
   // Give connected phones time to receive the notice before unloading.
@@ -893,7 +906,8 @@ function renderList() {
     const cover = document.createElement('span')
     cover.className = 'songArt'
     cover.append(art)
-    const src = artwork(t.id)
+    const src =
+      artwork(t.id) || (t.provider === 'am' && validArtwork(t.artwork) ? t.artwork : undefined)
     if (src) {
       cover.classList.add('photo')
       const img = new Image()
@@ -925,7 +939,7 @@ function renderList() {
       row.querySelector('.meta').append(details)
     }
     const source =
-      { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo' }[t.provider] ||
+      { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
       (t.lyrics ? '同步歌词' : '无歌词')
     const line = [
       t.edition,
@@ -995,10 +1009,15 @@ function tick(force = false) {
   const pos = current ? position() : 0
   const duration = video
     ? video.duration
-    : Number.isFinite(audio.duration)
-      ? audio.duration
-      : track?.duration || 0
-  const timed = current && !homePage.isConnected && (video ? video.timed : !!bufferUrl)
+    : applePlayer
+      ? applePlayer.duration
+      : Number.isFinite(audio.duration)
+        ? audio.duration
+        : track?.duration || 0
+  const timed =
+    current &&
+    !homePage.isConnected &&
+    (video ? video.timed : applePlayer ? applePlayer.timed : !!bufferUrl)
   $('first').hidden = !!current
   const rows = track?.rows?.length
     ? track.rows
@@ -1011,13 +1030,18 @@ function tick(force = false) {
   const line = current
     ? presentation.lines(rows, lyricTime, track.title)
     : ['', '等待点歌', '请用手机扫码或打开邀请链接']
-  const headline = current ? track.title : '等待点歌'
+  const screenLyrics = track?.provider === 'am' && rows.length > 0
+  const headline = current ? (screenLyrics ? line[1] : track.title) : '等待点歌'
   if ($('line').textContent !== headline) {
     $('line').textContent = headline
     $('line').classList.toggle('long', headline.length > 16)
   }
-  $('before').textContent = current ? track.artist : ''
-  $('after').textContent = current ? '来自 ' + current.name : '请用手机扫码或打开邀请链接'
+  $('before').textContent = current ? (screenLyrics ? line[0] : track.artist) : ''
+  $('after').textContent = current
+    ? screenLyrics
+      ? line[2]
+      : '来自 ' + current.name
+    : '请用手机扫码或打开邀请链接'
   $('title').textContent = track?.title || ''
   $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
   $('elapsed').textContent = fmt(pos)
@@ -1025,8 +1049,11 @@ function tick(force = false) {
   $('seek').max = duration || 1
   if (!scrubbing) range($('seek'), pos)
   if ($('localPlay')) $('localPlay').textContent = paused() ? '继续' : '暂停'
-  if (video || !paused() || !current) $('hint').hidden = true
-  else if ($('hint').hidden) {
+  if (video || (applePlayer && !applePlayer.error) || !paused() || !current) $('hint').hidden = true
+  else if (applePlayer?.error) {
+    $('hint').textContent = applePlayer.error
+    $('hint').hidden = false
+  } else if ($('hint').hidden) {
     $('hint').textContent = '已暂停 · 点击继续'
     $('hint').hidden = false
   }
@@ -1035,7 +1062,7 @@ function tick(force = false) {
     elapsed: timed ? Math.floor(pos) : undefined,
     duration: timed && duration > 0 ? Math.ceil(duration) : undefined,
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
-    platform: { yt: 'YouTube', qq: 'QQ 音乐' }[track?.provider],
+    platform: { yt: 'YouTube', qq: 'QQ 音乐', am: 'Apple Music' }[track?.provider],
     sheet,
     position: sheet && timed ? Math.round(pos * 100) / 100 : undefined,
     offset,
@@ -1046,7 +1073,7 @@ function tick(force = false) {
       ? '播放已暂停，仍可点歌'
       : rows.length && current
         ? line[1]
-        : (video?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
+        : (video?.notice ?? applePlayer?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
     paused: paused(),
     idle: !current,
   }
@@ -1057,6 +1084,7 @@ function setVolume(value) {
   if (!Number.isFinite(value)) return
   audio.volume = Math.max(0, Math.min(1, value))
   video?.volume(audio.volume)
+  applePlayer?.volume(audio.volume)
   if ($('volume')) range($('volume'), audio.volume)
 }
 let pendingSeek = 0,
@@ -1093,6 +1121,8 @@ function switchTrack(restored = false) {
   playAttempt++
   video?.destroy()
   video = null
+  applePlayer?.destroy()
+  applePlayer = null
   audio.pause()
   $('hint').hidden = true
   download?.abort()
@@ -1144,6 +1174,42 @@ async function start() {
       tick(true)
       return
     }
+    if (track.provider === 'am') {
+      if (applePlayer) return applePlayer.play()
+      if (!apple.authorized) {
+        $('hint').textContent = '请先在房间设置中登录 Apple Music'
+        $('hint').hidden = false
+        return
+      }
+      const seq = state.current.seq
+      $('hint').textContent = '正在加载 Apple Music…'
+      $('hint').hidden = false
+      const player = await apple.playTrack(
+        track,
+        pendingSeek,
+        audio.volume,
+        () => tick(),
+        () => {
+          if (state.current?.seq === seq) send('finished', seq)
+        },
+        (message) => {
+          if (state.current?.seq !== seq) return
+          toast(message)
+          $('hint').textContent = message
+          $('hint').hidden = false
+          tick(true)
+        }
+      )
+      if (attempt !== playAttempt) {
+        player.destroy()
+        return
+      }
+      applePlayer = player
+      pendingSeek = 0
+      $('hint').hidden = true
+      tick(true)
+      return
+    }
     // The host's CDN may ignore Range headers. Buffer this short track
     // once in memory to make seeking reliable without writing files.
     if (!bufferUrl) {
@@ -1182,6 +1248,12 @@ async function start() {
     } else if (attempt === playAttempt && track.provider === 'jm') {
       toast('Jamendo 曲目不可用，已跳过')
       send('finished', state.current.seq)
+    } else if (attempt === playAttempt && track.provider === 'am') {
+      const message = e?.message || 'Apple Music 播放失败，请检查订阅状态或重试'
+      toast(message)
+      $('hint').textContent = message
+      $('hint').hidden = false
+      tick(true)
     } else if (attempt === playAttempt && !bufferUrl) {
       loading = null
       $('hint').textContent = '歌曲加载失败，检查网络后点击重试'
@@ -1196,6 +1268,12 @@ function run(op) {
     if (op === 'restart') video.restart()
     else if (op === 'pause' || (op === 'play' && !video.paused)) video.pause()
     else video.play()
+    return
+  }
+  if (applePlayer) {
+    if (op === 'restart') applePlayer.restart()
+    else if (op === 'pause' || (op === 'play' && !applePlayer.paused)) applePlayer.pause()
+    else applePlayer.play()
     return
   }
   if (op === 'pause') {
@@ -1234,6 +1312,10 @@ $('seek').oninput = (e) => {
 $('seek').onchange = (e) => {
   scrubbing = false
   if (!track) return
+  if (applePlayer) {
+    applePlayer.seek(Number(e.target.value))
+    return
+  }
   if (!bufferUrl) {
     pendingSeek = Number(e.target.value)
     tick()
@@ -1298,7 +1380,11 @@ $('settings').onclick =
           '<details id="platforms"><summary>音乐来源</summary><p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>' +
           '<label class="bar">QQ 音乐 MV<input type="checkbox" id="sourceQQ" value="qq"></label>' +
           '<label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt"></label>' +
-          '<label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm"></label><p class="help">仅使用自有或已获授权的音乐。</p></details>' +
+          '<label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm"></label>' +
+          '<label hidden class="bar">Apple Music<input type="checkbox" id="sourceAM" value="am"></label>' +
+          '<p id="appleStatus" hidden role="status" class="help"></p>' +
+          '<div id="appleActions" hidden class="actions"><button id="appleLogin" class="secondary">登录 Apple Music</button><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button></div>' +
+          '<p class="help">仅使用自有或已获授权的音乐。</p></details>' +
           '<label class="bar"><span>允许所有人控歌</span><input type="checkbox" id="shared"></label>' +
           '<p id="permissionHint" class="help"></p>' +
           '<label class="bar"><span>允许新成员加入</span><input type="checkbox" id="allowNew"></label>' +
@@ -1320,24 +1406,94 @@ $('settings').onclick =
       $('backHome').onclick = browseHome
       updateFullscreen()
       const panel = $('platforms')
+      const sourceAM = panel.querySelector('#sourceAM')
+      const appleStatus = $('appleStatus')
+      const appleActions = $('appleActions')
+      const appleLogin = $('appleLogin')
+      const appleLogout = $('appleLogout')
+      let appleError = ''
+      function syncAppleUI() {
+        const visible = hasApple || apple.authorized
+        sourceAM.parentElement.hidden = !visible
+        appleStatus.hidden = !visible
+        appleActions.hidden = !visible
+        if (!visible) return
+        const authed = apple.authorized
+        sourceAM.disabled = !authed
+        sourceAM.checked = authed && enabled.includes('am')
+        appleLogin.hidden = authed
+        appleLogin.disabled = apple.busy
+        appleLogout.hidden = !authed
+        appleLogout.disabled = apple.busy
+        appleStatus.textContent =
+          appleError ||
+          (apple.busy
+            ? '正在连接 Apple Music…'
+            : authed
+              ? '已登录 Apple Music（' +
+                apple.storefront.toUpperCase() +
+                '），手机可搜歌点播，歌词自动同步。'
+              : '需房主登录已订阅的 Apple Music 账号，仅在本机播放完整歌曲，手机无需登录。')
+      }
+      function updateSources() {
+        stopSearches()
+        enabled = Array.from(panel.querySelectorAll('input:checked'), (el) => el.value).filter(
+          (p) => p !== 'am' || apple.authorized
+        )
+        session.data.enabled = enabled.filter((p) => p !== 'am')
+        session.touch()
+        broadcast({ type: 'sources', enabled })
+      }
+      appleLogin.onclick = async () => {
+        appleError = ''
+        appleLogin.disabled = true
+        appleStatus.textContent = '正在连接 Apple Music…'
+        try {
+          await apple.connect()
+          if (!enabled.includes('am')) enabled = [...enabled, 'am']
+          session.touch()
+          broadcast({ type: 'sources', enabled })
+          toast('已登录 Apple Music')
+          if (track?.provider === 'am' && !applePlayer) start()
+        } catch (err) {
+          appleError = err?.message || 'Apple Music 登录失败，请重试。'
+        } finally {
+          if (appleStatus.isConnected) syncAppleUI()
+        }
+      }
+      appleLogout.onclick = async () => {
+        appleError = ''
+        appleLogout.disabled = true
+        await apple.disconnect()
+        enabled = enabled.filter((p) => p !== 'am')
+        if (applePlayer) {
+          applePlayer.destroy()
+          applePlayer = null
+          $('hint').textContent = '已退出 Apple Music，请切歌或重新登录'
+          $('hint').hidden = false
+          tick(true)
+        }
+        session.touch()
+        broadcast({ type: 'sources', enabled })
+        toast('已退出 Apple Music')
+        if (appleStatus.isConnected) syncAppleUI()
+      }
+      if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
+      syncAppleUI()
       panel.ontoggle = () => {
         if (panel.open)
           lookup('sources')
             .then((info) => {
               hasJamendo = !!info.jamendo
+              hasApple = !!info.apple
               if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
+              syncAppleUI()
             })
             .catch(() => {})
       }
       for (const input of panel.querySelectorAll('input')) {
-        input.checked = enabled.includes(input.value)
-        input.onchange = () => {
-          stopSearches()
-          enabled = Array.from(panel.querySelectorAll('input:checked'), (el) => el.value)
-          session.data.enabled = enabled
-          session.touch()
-          broadcast({ type: 'sources', enabled })
-        }
+        input.checked = enabled.includes(input.value) && (input.value !== 'am' || apple.authorized)
+        input.onchange = updateSources
       }
       const allowNew = $('allowNew')
       function showNetwork() {

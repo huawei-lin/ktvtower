@@ -1,5 +1,6 @@
 import { editionQuery } from '../../shared/edition.js'
 import { qqVideos, karaoke } from './discovery.js'
+import { appleDeveloperToken, appleTracks, hasApple, validStorefront } from './apple.js'
 import { media, parseShare, validQuery } from '../../shared/media.js'
 
 const YOUTUBE_CACHE_TTL = 24 * 60 * 60 * 1000
@@ -115,6 +116,10 @@ export async function mediaRequest(request, env) {
     const terms = [...new Set([title, backing].filter(validQuery))]
     if (enabled.includes('qq')) for (const term of terms) queries.push(qqVideos(term, options))
     if (enabled.includes('yt')) queries.push(karaoke(title, options))
+    if (enabled.includes('am') && hasApple(env) && !body.mv) {
+      const storefront = validStorefront(body.storefront) ? body.storefront : undefined
+      for (const term of terms) queries.push(appleTracks(term, storefront, env, options))
+    }
     for (const [name, key] of [
       ['youtube', env.YOUTUBE_API_KEY],
       ['jamendo', env.JAMENDO_CLIENT_ID],
@@ -155,7 +160,15 @@ export async function mediaRequest(request, env) {
   const options = { redirect: 'manual', signal: AbortSignal.timeout(5500) }
   try {
     if (route === '/api/sources')
-      return json({ jamendo: !!env.JAMENDO_CLIENT_ID, youtube: !!env.YOUTUBE_API_KEY })
+      return json({
+        jamendo: !!env.JAMENDO_CLIENT_ID,
+        youtube: !!env.YOUTUBE_API_KEY,
+        apple: hasApple(env),
+      })
+    if (route === '/api/apple/token') {
+      if (!hasApple(env)) return json({}, 404)
+      return json(await appleDeveloperToken(env, url.origin))
+    }
     if (route === '/api/youtube' && env.YOUTUBE_API_KEY) {
       const q = get('q').trim()
       if (!q || q.length > 80 || q.includes('://')) return json({}, 400)
