@@ -1,0 +1,89 @@
+import { random } from '../shared/sealed.js'
+
+const storageKey = 'ktvtower.host.v1'
+export const lifetime = 72 * 60 * 60 * 1000
+export function forget() {
+  try {
+    localStorage.removeItem(storageKey)
+  } catch {
+    // Storage may be disabled by the browser.
+  }
+}
+
+export function remembered() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey))
+    if (!saved) return null
+    if (
+      /^[1-9]\d{5}$/.test(saved.number) &&
+      /^[a-f0-9]{96}$/.test(saved.token) &&
+      Number.isFinite(saved.expires) &&
+      saved.expires > Date.now() &&
+      saved.expires <= Date.now() + lifetime
+    )
+      return saved
+  } catch {
+    // Failed reads and invalid snapshots must not prevent opening the site.
+  }
+  forget()
+  return null
+}
+
+export function hostSession(saved, offline) {
+  const data = saved || {
+    number: String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)),
+    token: random(48),
+  }
+  data.offline = offline
+  let enabled = !!navigator.locks
+  function save() {
+    if (!enabled) return
+    data.expires = Date.now() + lifetime
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(data))
+    } catch {
+      enabled = false
+      forget()
+    }
+  }
+  save()
+  return {
+    data,
+    save,
+    get enabled() {
+      return enabled
+    },
+    remember(value) {
+      enabled = value && !!navigator.locks
+      if (enabled) save()
+      else forget()
+    },
+    rotate(offline) {
+      data.token = random(48)
+      data.offline = offline
+      save()
+    },
+    capture({ current, queue, history, sharedControls }, position) {
+      // Never restore guest permissions or old data channel identities.
+      const entry = ({ id, name }) => ({ id, name })
+      data.playlist = {
+        current: current ? entry(current) : null,
+        queue: queue.map(entry),
+        history: history.map(entry),
+        sharedControls,
+        position,
+      }
+      save()
+    },
+  }
+}
+
+// A page that didn't win the lock cannot open a second host socket or save over the room.
+export function claimHost(onReady, onBusy) {
+  if (!navigator.locks) return onReady()
+  return navigator.locks.request('ktvtower-host', { ifAvailable: true }, (lock) => {
+    if (!lock) return onBusy()
+    onReady()
+    return new Promise((resolve) => window.addEventListener('pagehide', resolve, { once: true }))
+  })
+}

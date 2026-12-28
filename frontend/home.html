@@ -1,0 +1,119 @@
+<div id="home">
+  <div class="homeBar">
+    <div class="brand">
+      <span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower
+    </div>
+    <a href="#guide">使用方法</a>
+    <a href="#faq">常见问题</a>
+    <a class="source" href="https://github.com/huawei-lin/ktvtower" target="_blank" rel="noopener"
+      >GitHub <i data-lucide="arrow-up-right"></i
+    ></a>
+  </div>
+  <main class="intro">
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <div class="pitch">
+      <div class="eyebrow"><i></i>开源<span>·</span>免安装<span>·</span>无需注册</div>
+      <h1>把客厅变成 <em>KTV</em></h1>
+      <p>手机扫码点歌，电脑同步播放。<br class="narrow" />把歌词投到电视上，和朋友一起唱。</p>
+      <div class="homeActions">
+        <button id="createRoom">创建房间 <i data-lucide="arrow-right"></i></button>
+        <button id="joinRoom"><i data-lucide="qr-code"></i> 加入房间</button>
+      </div>
+      <div id="homeHint">用电脑创建房间，手机和电脑连同一 Wi-Fi</div>
+    </div>
+    <figure class="preview" aria-label="交互预览">
+      <div class="devices">
+        <div class="screenDemo">
+          <div class="browserBar">
+            <span></span><span></span><span></span
+            ><small><i data-lucide="lock-keyhole"></i> ktvtower.huaweilin.dev</small>
+          </div>
+          <div class="demoStage">
+            <canvas id="view" width="1440" height="810" aria-hidden="true"></canvas>
+            <div class="demoWords" aria-live="polite"><span></span><b></b><span></span></div>
+            <div class="demoTrack">
+              <div></div>
+              <strong></strong><span> KTV Tower</span>
+            </div>
+          </div>
+        </div>
+        <div class="phoneDemo">
+          <div class="phoneBar">
+            9:41 <span></span><i data-lucide="wifi"></i><i data-lucide="battery-full"></i>
+          </div>
+          <div class="demoBrand"><i data-lucide="audio-lines"></i>KTV Tower</div>
+          <div class="demoNow">
+            <span><i data-lucide="audio-lines"></i> 正在唱</span>
+            <b id="demoTitle"></b>
+            <small id="demoLine"></small>
+          </div>
+          <div class="demoPick">点歌</div>
+          <div id="demoSongs"></div>
+        </div>
+      </div>
+      <figcaption>
+        <i data-lucide="mouse-pointer-click"></i>点一下手机里的歌名，预览大屏歌词
+      </figcaption>
+    </figure>
+    <section id="guide">
+      <h2>怎么一起唱？</h2>
+      <ol>
+        <li>
+          <i data-lucide="monitor"></i>
+          <h3>电脑创建房间</h3>
+          <p>点击「创建房间」，大屏会显示专属二维码。用屏幕镜像或 HDMI 就能投到电视上。</p>
+        </li>
+        <li>
+          <i data-lucide="qr-code"></i>
+          <h3>手机扫码加入</h3>
+          <p>连上同一 Wi-Fi，用手机相机扫大屏上的码。大家可以同时扫，无需输入房间号。</p>
+        </li>
+        <li>
+          <i data-lucide="mic-vocal"></i>
+          <h3>点首歌，开唱</h3>
+          <p>手机上点 ＋ 排歌，电脑播放音乐和同步歌词。想先唱哪首，就在「已点」里顶歌。</p>
+        </li>
+      </ol>
+    </section>
+    <section id="faq">
+      <h2>常见问题</h2>
+      <details>
+        <summary>现在能唱哪些歌？</summary>
+        <p>
+          试用版有《晚风来信》《星光》《蓝色海面》三首原创试唱伴奏。暂未接入 QQ 音乐、网易云音乐或
+          Spotify。
+        </p>
+      </details>
+      <details>
+        <summary>几组人能同时创建房间吗？</summary>
+        <p>
+          可以。每组用一台电脑创建房间，各自扫码加入。房间之间的歌单和播放控制相互独立。唱歌时请保持房主网页打开，刷新或关闭网页会断开手机。
+        </p>
+      </details>
+      <details>
+        <summary>关闭网页后，还能回到原来的房间吗？</summary>
+        <p>
+          可以。默认会在房主浏览器里保留房间码、歌单和进度 72
+          小时。用同一浏览器打开本站即可回到房间，手机重新扫码就能加入。共用电脑请在离开前结束房间，或在房间设置里关闭记忆。
+        </p>
+      </details>
+      <details>
+        <summary>扫码后连不上怎么办？</summary>
+        <p>
+          请确认手机和电脑连接同一
+          Wi-Fi，允许浏览器访问本地网络，并避开会隔离设备的访客网络。也可以在大屏点「放大扫码 →
+          双向扫码」，按提示完成配对。
+        </p>
+      </details>
+      <details>
+        <summary>谁能看到我的点歌记录？</summary>
+        <p>
+          本房间的朋友能看到昵称和歌单。手机与大屏通过 WebRTC
+          直连，歌单保存在房主浏览器里。默认扫码由 Cloudflare 转交加密的配对消息，服务商可以看到 IP
+          和连接时间。双向扫码可以跳过转交服务。加载网页和在线歌曲仍需联网。
+        </p>
+      </details>
+    </section>
+    <div class="homeBottom"><span>KTV Tower</span><a href="#home">回到顶部 ↑</a></div>
+  </main>
+</div>

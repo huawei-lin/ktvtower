@@ -7,7 +7,8 @@ function render(canvas, link) {
   QRCode.toCanvas(canvas, link, { scale: 10, margin: 4, errorCorrectionLevel: 'M' })
 }
 
-export function invitations(register, roomNumber) {
+export function invitations(register, session) {
+  const roomNumber = session.data.number
   const pin = $('pin')
   let url,
     stop,
@@ -35,7 +36,7 @@ export function invitations(register, roomNumber) {
     update(null)
     if (!wanted) return
     try {
-      stop = listen(register, (address) => {
+      stop = listen(register, session.data.token, (address) => {
         stalled = !address
         update(address)
       })
@@ -66,6 +67,7 @@ export function invitations(register, roomNumber) {
     $('rotate').disabled = !wanted
     $('rotate').onclick = () => {
       stop?.()
+      session.rotate(false)
       start()
       toast('旧码已失效，已连接的朋友不受影响')
     }
@@ -73,6 +75,7 @@ export function invitations(register, roomNumber) {
     $('toggle').onclick = () => {
       stop?.()
       wanted = !wanted
+      session.rotate(!wanted)
       history.replaceState(null, '', wanted ? location.pathname : location.pathname + '#offline')
       start()
       open()

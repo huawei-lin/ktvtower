@@ -2,7 +2,7 @@ import { Room } from './room.js'
 
 const room = new Room()
 const broadcast = () => postMessage({ type: 'state', state: room.snapshot() })
-onmessage = ({ data: { type, peer, cmd, admin, tracks } }) => {
+onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
   switch (type) {
     case 'join':
       room.connect(peer, admin)
@@ -12,6 +12,7 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks } }) => {
       break
     case 'library':
       room.tracks = tracks
+      room.restore(saved)
       break
     case 'command': {
       if (['resume', 'pause', 'restart'].includes(cmd.op)) {

@@ -1,3 +1,7 @@
+import { random } from '../shared/sealed.js'
+import { claimHost, hostSession, remembered } from './session.js'
+import { home } from './home.js'
+import { updates } from './updates.js'
 import { $, modal, close, icon, toast } from './ui.js'
 import { invitations } from './invitation.js'
 import { quickJoin } from './quick.js'
@@ -12,14 +16,18 @@ function paint() {
   land.height = Math.round((land.width * innerHeight) / innerWidth)
   landscape(land)
 }
-paint()
-landscape($('cover'), true)
-let resize
-window.onresize = () => {
-  clearTimeout(resize)
-  resize = setTimeout(paint, 150)
+function enterStage() {
+  $('home').remove()
+  document.body.classList.remove('landing')
+  window.scrollTo(0, 0)
+  paint()
+  landscape($('cover'), true)
+  let resize
+  window.onresize = () => {
+    clearTimeout(resize)
+    resize = setTimeout(paint, 150)
+  }
 }
-
 const audio = $('audio')
 let library = new Map()
 let previewTrack
@@ -29,9 +37,10 @@ const joinCode = location.hash.startsWith('#join=') ? location.hash.slice(6) : '
 const sharedCode = location.hash.startsWith('#r=') ? location.hash.slice(3) : ''
 const guest = !!(joinCode || sharedCode)
 // A visual label only. Each invitation has independent routing and key material.
-const roomNumber = guest
-  ? null
-  : String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
+let roomNumber,
+  session,
+  restoring,
+  leaving = false
 let state = { tracks: [], queue: [], history: [], count: 0 }
 let worker,
   stopInvites,
@@ -87,9 +96,40 @@ function publishLibrary() {
     id,
     lyrics: !!rows.length,
   }))
-  worker.postMessage({ type: 'library', tracks })
+  worker.postMessage({ type: 'library', tracks, saved: restoring })
 }
-function host() {
+function savePlayback() {
+  if (leaving || !session || !state.tracks.length) return
+  session.capture(state, bufferUrl ? audio.currentTime : pendingSeek)
+}
+function host(saved, offline) {
+  session = hostSession(saved, offline)
+  restoring = session.data.playlist
+  window.addEventListener(
+    'pagehide',
+    () => {
+      stopInvites?.()
+      if (!leaving) {
+        savePlayback()
+        session.save()
+      }
+      leaving = true
+    },
+    { once: true }
+  )
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) location.reload()
+  })
+  document.addEventListener('visibilitychange', savePlayback)
+  setInterval(() => {
+    if (!leaving && !audio.paused) savePlayback()
+  }, 5000)
+  setInterval(() => {
+    if (!leaving && audio.paused) session.save()
+  }, 60000)
+  enterStage()
+  document.body.classList.add('hosting')
+  roomNumber = session.data.number
   $('roomNumber').hidden = false
   $('roomNumber').textContent = $('pinRoom').textContent = '房间 ' + roomNumber
   document.title = 'KTV Tower · 房间 ' + roomNumber
@@ -102,6 +142,7 @@ function host() {
       if (msg.cmd.id === state.current?.seq) run(msg.cmd.op)
     } else {
       const changed = state.current?.seq !== msg.state.current?.seq
+      if (changed && state.current) pendingSeek = 0
       state = msg.state
       $('presence').textContent = state.count ? state.count + ' 人在线' : ''
       $('first').hidden = !!state.current
@@ -118,12 +159,26 @@ function host() {
           : '用手机扫码选歌'
       document.body.classList.toggle('performing', !!state.current)
       broadcast(msg)
-      if (changed) switchTrack()
+      if (changed) {
+        if (restoring) {
+          const pos = restoring.current?.id === state.current?.id ? restoring.position : 0
+          pendingSeek = Number.isFinite(pos)
+            ? Math.max(0, Math.min(pos, library.get(state.current.id).duration || 0))
+            : 0
+        }
+        switchTrack(!!restoring)
+      }
+      if (state.tracks.length) {
+        restoring = null
+        savePlayback()
+      }
       tick(true)
     }
   }
   loadCatalog()
-  stopInvites = invitations(register, roomNumber)
+  stopInvites = invitations(register, session)
+  if (saved && session.enabled) toast('已回到房间 ' + roomNumber + '，手机可重新扫码加入')
+  else if (!session.enabled) toast('当前浏览器无法记住房间，关闭页面后本场将结束')
   setVolume(0.8)
   tick()
 }
@@ -276,15 +331,25 @@ function editName() {
     close()
   }
 }
-function changeRoom(invitation) {
+function changeRoom(invitation, restart = false, keep = false) {
+  if (leaving) return
+  if (keep) savePlayback()
+  else session?.remember(false)
+  leaving = true
   stopInvites?.()
   worker?.terminate()
   audio.pause()
-  broadcast({ type: 'ended' })
+  if (!keep) broadcast({ type: 'ended' })
   // Give connected phones time to receive the notice before unloading.
   setTimeout(
     () => {
-      if (invitation) history.replaceState(null, '', '#' + invitation)
+      history.replaceState(
+        restart ? { restart: true } : null,
+        '',
+        location.pathname +
+          location.search +
+          (invitation ? '#' + invitation : location.hash === '#offline' ? '#offline' : '')
+      )
       location.reload()
     },
     peers.size ? 350 : 0
@@ -293,7 +358,7 @@ function changeRoom(invitation) {
 function joinDialog() {
   modal(
     '加入房间',
-    '<p class="help">粘贴大屏的邀请链接或双向配对信息。加入后，这个页面会切换为手机点歌器。</p><textarea id="raw" rows="4" placeholder="邀请链接或配对信息"></textarea><div class="actions"><button id="go" class="primary">加入房间</button></div>'
+    '<p class="help">用手机相机扫描大屏上的二维码即可点歌。也可以在下方粘贴邀请链接或双向配对信息。</p><textarea id="raw" rows="4" placeholder="邀请链接或配对信息"></textarea><div class="actions"><button id="go" class="primary">加入房间</button></div>'
   )
   $('go').onclick = () => {
     const raw = $('raw').value.trim().split('#').pop()
@@ -414,7 +479,7 @@ function range(el, value) {
 function tick(force = false) {
   if (!track) return
   const { current } = state
-  const pos = audio.currentTime || 0
+  const pos = bufferUrl ? audio.currentTime || 0 : pendingSeek
   const duration = Number.isFinite(audio.duration) ? audio.duration : track.duration || 0
   const preview = !current
   const line = lines(track.rows, preview ? 5 : pos + (offsets.get(track.id) || 0), track.title)
@@ -477,7 +542,7 @@ function claimPlayer() {
   }).finally(() => (claiming = null))
   return claiming
 }
-function switchTrack() {
+function switchTrack(restored = false) {
   playAttempt++
   audio.pause()
   $('hint').hidden = true
@@ -489,8 +554,9 @@ function switchTrack() {
   audio.load()
   track = state.current ? library.get(state.current.id) : previewTrack
   wake()
-  if (state.current) start()
-  else {
+  if (state.current) {
+    if (!restored) start()
+  } else {
     releasePlayer?.()
     releasePlayer = null
   }
@@ -581,8 +647,12 @@ $('seek').oninput = (e) => {
 $('seek').onchange = (e) => {
   scrubbing = false
   if (!track) return
-  if (!state.current) {
+  if (!state.current || !bufferUrl) {
     pendingSeek = Number(e.target.value)
+    if (state.current) {
+      tick()
+      return
+    }
     send('add', track.id)
   } else audio.currentTime = e.target.value
 }
@@ -617,7 +687,7 @@ function wake() {
 document.onpointermove = document.onpointerdown = wake
 document.onkeydown = (e) => {
   wake()
-  if (!guest && !$('panel').open && e.code === 'Space' && e.target === document.body) {
+  if (worker && !$('panel').open && e.code === 'Space' && e.target === document.body) {
     e.preventDefault()
     run('play')
   }
@@ -640,9 +710,24 @@ $('settings').onclick =
           peers.size +
           ' 人在线</h3><p class="help">房主码可以管理队列，请在投屏前用自己的手机配对。</p>' +
           '<div class="actions"><button id="admin">配对房主手机</button><button id="join">加入其他房间</button></div>' +
-          '<h3>开新房间</h3><p class="help">想让两组人同时唱？用另一台电脑打开首页，就会自动创建独立房间。</p>' +
-          '<div class="actions"><button id="end">结束本场并新开随机房间</button></div>'
+          '<label class="bar"><span>在这台设备上记住房间</span><input type="checkbox" id="remember"></label><p class="help" id="memoryHint"></p>' +
+          '<h3>管理房间</h3><p class="help">想让两组人同时唱？在另一台电脑上打开首页，点「创建房间」即可。</p>' +
+          '<div class="actions"><button id="end">结束房间</button></div>'
       )
+      const remember = $('remember')
+      function showMemory() {
+        remember.checked = session.enabled
+        $('memoryHint').textContent = session.enabled
+          ? '离开后保留 72 小时。房间码、歌单和进度只存在此浏览器。共用电脑请在离开前结束房间。'
+          : '关闭或刷新页面后，房间和歌单将丢失。'
+      }
+      showMemory()
+      remember.onchange = () => {
+        session.remember(remember.checked)
+        savePlayback()
+        if (remember.checked && !session.enabled) toast('浏览器无法保存，请检查网站存储权限')
+        showMemory()
+      }
       $('volume').oninput = (e) => setVolume(Number(e.target.value))
       setVolume(audio.volume)
       if ($('localPlay')) {
@@ -682,15 +767,68 @@ $('settings').onclick =
       $('end').onclick = () => {
         modal(
           '结束房间 ' + roomNumber + '？',
-          '<p class="help">正在播放的歌曲会停止，本场歌单和已唱记录会清空。所有手机都要重新扫码加入新房间。</p>' +
-            '<div class="actions"><button id="cancelEnd">保留当前房间</button><button class="primary" id="newRoom">确认新开房间</button></div>'
+          '<p class="help">正在播放的歌曲会停止，本场歌单和已唱记录会清空。手机将断开连接。</p>' +
+            '<div class="actions"><button id="cancelEnd">保留当前房间</button><button id="newRoom">新开房间</button><button class="primary" id="returnHome">返回首页</button></div>'
         )
         $('cancelEnd').onclick = close
+        $('returnHome').onclick = () => changeRoom()
         $('newRoom').onclick = () => {
           $('newRoom').disabled = true
-          changeRoom()
+          changeRoom(null, true)
         }
       }
     }
-if (guest) phone()
-else host()
+if (guest) {
+  enterStage()
+  phone()
+} else {
+  const offline = location.hash === '#offline'
+  let opening = false
+  function create() {
+    if (worker || opening) return
+    opening = true
+    claimHost(
+      () => {
+        const saved = navigator.locks ? remembered() : null
+        const manual = offline || !!saved?.offline
+        if (offline && saved && !saved.offline) saved.token = random(48)
+        history.replaceState(
+          null,
+          '',
+          location.pathname + location.search + (manual ? '#offline' : '')
+        )
+        host(saved, manual)
+      },
+      () => {
+        opening = false
+        if ($('home').hidden) {
+          $('home').hidden = false
+          home(create, joinDialog)
+        }
+        $('createRoom').textContent = '重新进入'
+        $('homeHint').textContent = '此浏览器已有房间，请回到原标签页，或关闭原页后重新进入。'
+      }
+    )
+  }
+  if (history.state?.restart || (navigator.locks && remembered())) {
+    $('home').hidden = true
+    create()
+  } else home(create, joinDialog)
+  updates(() => {
+    if (!worker) return location.reload()
+    const keep = session.enabled
+    const message = keep
+      ? '更新会暂停歌曲并断开手机。房间和歌单会保留，更新后手机可重新扫码加入。'
+      : '更新会结束当前房间，停止播放并清空歌单。建议唱完再更新。'
+    modal(
+      '更新 KTV Tower？',
+      '<p class="help">' +
+        message +
+        '</p><div class="actions"><button id="stay">继续唱</button><button class="primary" id="confirmUpdate">' +
+        (keep ? '暂停并更新' : '结束并更新') +
+        '</button></div>'
+    )
+    $('stay').onclick = close
+    $('confirmUpdate').onclick = () => changeRoom(null, false, keep)
+  })
+}

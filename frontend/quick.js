@@ -9,9 +9,9 @@ function socket(room, id) {
   return new WebSocket(url)
 }
 
-export function listen(register, status) {
-  const room = random(16),
-    secret = random(32)
+export function listen(register, token, status) {
+  const room = token.slice(0, 32),
+    secret = token.slice(32)
   const url = location.href.split('#')[0] + '#r=' + room + secret
   const cipher = box(secret)
   const pending = new Set()

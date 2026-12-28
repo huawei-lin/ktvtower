@@ -1,6 +1,14 @@
 import {
   createElement,
   createIcons,
+  ArrowRight,
+  ArrowUpRight,
+  Monitor,
+  MicVocal,
+  LockKeyhole,
+  Wifi,
+  BatteryFull,
+  MousePointerClick,
   AudioLines,
   Library,
   ListMusic,
@@ -22,6 +30,14 @@ import {
 } from 'lucide'
 
 const icons = {
+  ArrowRight,
+  ArrowUpRight,
+  Monitor,
+  MicVocal,
+  LockKeyhole,
+  Wifi,
+  BatteryFull,
+  MousePointerClick,
   AudioLines,
   Library,
   ListMusic,
@@ -72,7 +88,7 @@ export function modal(title, html, dispose) {
   cleanup = dispose
   $('heading').textContent = title
   $('body').innerHTML = html
-  const allowQR = !document.body.classList.contains('guest') && !$('code') && !$('roomLink')
+  const allowQR = document.body.classList.contains('hosting') && !$('code') && !$('roomLink')
   $('dialogQR').hidden = !allowQR
   if (allowQR) $('panel').append($('pin'))
   $('panel').showModal()

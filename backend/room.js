@@ -75,6 +75,28 @@ export class Room {
     } else return '不支持此操作'
   }
 
+  restore(saved) {
+    if (!saved || !Array.isArray(saved.queue) || !Array.isArray(saved.history)) return
+    const valid = new Set(this.tracks.map((t) => t.id))
+    const restoreEntry = (item) => ({
+      id: item.id,
+      name: String(item.name || '歌友').slice(0, 16),
+      peer: 'host',
+      seq: ++this.serial,
+    })
+    this.sharedControls = saved.sharedControls !== false
+    this.history = saved.history
+      .slice(0, 30)
+      .filter((item) => valid.has(item?.id))
+      .map(restoreEntry)
+    for (const item of [saved.current, ...saved.queue]) {
+      if (!valid.delete(item?.id)) continue
+      const entry = restoreEntry(item)
+      if (!this.current) this.current = entry
+      else this.queue.push(entry)
+    }
+  }
+
   snapshot() {
     return {
       tracks: this.tracks,

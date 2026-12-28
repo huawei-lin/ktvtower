@@ -93,3 +93,24 @@ test('concurrent requests never double-skip, replace a winning top request or mu
   assert.equal(other.current, null)
   assert.equal(other.queue.length, 0)
 })
+
+test('restore keeps valid songs in order with new ownership and no guest privileges', () => {
+  const room = new Room()
+  room.tracks = [{ id: 'a' }, { id: 'b' }]
+  room.restore({
+    current: { id: 'gone' },
+    queue: [{ id: 'a', peer: 'old' }, { id: 'a' }, { id: 'b' }],
+    history: [{ id: 'a', name: '歌友' }],
+    sharedControls: false,
+  })
+  assert.equal(room.current.id, 'a')
+  assert.equal(room.current.peer, 'host')
+  assert.deepEqual(
+    room.queue.map((t) => t.id),
+    ['b']
+  )
+  assert.equal(room.history[0].name, '歌友')
+  assert.equal(room.guests.size, 0)
+  assert.equal(room.sharedControls, false)
+  assert.ok(room.serial >= room.queue[0].seq)
+})

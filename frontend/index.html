@@ -7,10 +7,13 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2316142c'/%3E%3Cpath d='M7 18v7m7-12v16m7-22v26m7-20v14m6-8v4' stroke='%23d6b9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src 'self' blob:; worker-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://ktvtower.huaweilin.dev wss://ktvtower.huaweilin-cs.workers.dev; base-uri 'none'; form-action 'none'">
-<title>KTV Tower · 客厅点歌台</title>
+<meta name="description" content="在电脑浏览器创建 KTV 房间，用手机扫码点歌，投屏到电视跟着同步歌词一起唱。开源、免安装、无需注册。">
+<title>KTV Tower · 手机点歌，大屏开唱</title>
 <style>/*STYLE*/</style>
 </head>
-<body>
+<body class="landing">
+<!--HOME-->
+<aside id="update" role="status" hidden><span>有新版本</span><button id="later">稍后</button><button id="upgrade">更新</button></aside>
 <canvas id="land" aria-hidden="true"></canvas>
 <header>
   <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>

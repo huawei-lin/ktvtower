@@ -182,7 +182,7 @@ export function invite(onConnect, admin = false) {
       drawCode(url)
       if (local) {
         $('steps').textContent =
-          '在另一台设备打开同一网页，点「房间设置 → 加入其他房间」，粘贴下方的邀请。'
+          '在另一台设备打开同一网页，点「加入房间」，粘贴下方的邀请。'
         $('manual').open = true
       }
       status.textContent = local
