@@ -1,5 +1,6 @@
-import { $, icon } from './ui.js'
-import { landscape } from './landscape.js'
+import { artwork } from '../../shared/media.js'
+import { $, icon } from '../ui.js'
+import { landscape } from '../landscape.js'
 
 function drawWave() {
   const canvas = $('wave')
@@ -26,9 +27,9 @@ function drawWave() {
   }
 }
 
-export function home(create, join) {
+export function home(create) {
+  $('siteHost').textContent = location.host
   $('createRoom').onclick = create
-  $('joinRoom').onclick = join
   if (location.hash === '#offline')
     $('homeHint').textContent = '双向扫码模式 · 每台手机单独配对，无需在线配对服务'
   document.querySelector('.privacyLink').onclick = () => {
@@ -37,24 +38,57 @@ export function home(create, join) {
   if ($('demoSongs').childElementCount) return
   drawWave()
   landscape($('view'))
-  // The preview uses three short excerpts embedded at build time. No room or audio.
+  // Showcase metadata only. Preview lyrics belong to the original sample.
   const samples = PREVIEW_SONGS
-  const buttons = samples.map(({ title, genre }, i) => {
+  const buttons = samples.map(({ title, artist, id }, i) => {
     const b = document.createElement('button')
     b.innerHTML =
       '<span class="art"></span><span><b></b><small></small></span><span class="pickIcon"></span>'
     b.querySelector('b').textContent = title
-    b.querySelector('small').textContent = genre
+    b.querySelector('small').textContent = artist
+    const art = b.querySelector('.art')
+    if (id) {
+      const img = new Image()
+      img.referrerPolicy = 'no-referrer'
+      img.alt = ''
+      img.onerror = () => img.remove()
+      img.src = artwork(id)
+      art.append(img)
+    } else {
+      const canvas = document.createElement('canvas')
+      canvas.height = canvas.width = 120
+      landscape(canvas, true)
+      art.append(canvas)
+    }
     b.setAttribute('aria-label', '预览 ' + title)
     b.onclick = () => preview(i)
     $('demoSongs').append(b)
     return b
   })
   function preview(i) {
-    const { title, words } = samples[i]
+    const { title, artist, id, words } = samples[i]
+    $('demoArtist').textContent = artist
+    const image = $('demoMV')
+    image.hidden = true
+    const showText = () => {
+      document.querySelector('.demoWords').hidden = false
+    }
+    showText()
+    if (id) {
+      image.onload = () => {
+        if (image.dataset.track !== id) return
+        image.hidden = false
+        document.querySelector('.demoWords').hidden = true
+      }
+      image.onerror = showText
+      image.src = artwork(id).replace('mqdefault', 'hqdefault')
+    }
+    image.dataset.track = id || ''
     $('demoTitle').textContent = document.querySelector('.demoTrack strong').textContent = title
-    $('demoLine').textContent = words[1]
-    document.querySelectorAll('.demoWords > *').forEach((el, n) => (el.textContent = words[n]))
+    $('demoLine').textContent = words ? words[1] : artist + ' · MV'
+    document
+      .querySelectorAll('.demoWords > *')
+      .forEach((el, n) => (el.textContent = (words || [artist, title, 'MV'])[n]))
     buttons.forEach((b, n) => {
       b.setAttribute('aria-pressed', n === i)
       icon(b.lastChild, n === i ? 'AudioLines' : 'Plus', n === i ? '预览中' : '预览')

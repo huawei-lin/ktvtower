@@ -1,4 +1,4 @@
-import { mediaRequest } from './media.js'
+import { mediaRequest } from './services/media.js'
 import { DurableObject } from 'cloudflare:workers'
 import { route, admit, forward, disconnected } from './pairing.js'
 

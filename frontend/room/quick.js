@@ -1,5 +1,5 @@
-import { link } from '../shared/rtc.js'
-import { box, random } from '../shared/sealed.js'
+import { link } from '../../shared/rtc.js'
+import { box, random } from '../../shared/sealed.js'
 import { relay } from './relay.js'
 
 export const validInvitation = (value) => /^[a-f0-9]{96}(?:\.x)?$/.test(value)

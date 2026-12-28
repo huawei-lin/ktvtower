@@ -63,11 +63,37 @@ try {
       if(func==='playVideo')emit('onStateChange',1)
     }
   </script>`
+  const queries = []
+  let simulateMissing = false
   for (const p of pages)
     await p.route('**/*', (route) => {
       const request = route.request(),
         target = new URL(request.url())
       if (target.origin === origin) {
+        if (target.pathname === '/api/search') {
+          const { q, enabled } = request.postDataJSON()
+          if (
+            p !== host ||
+            request.method() !== 'POST' ||
+            target.search ||
+            request.headers().referer
+          )
+            errors.push('unexpected search client or referrer')
+          queries.push(q)
+          const tracks =
+            q === '示例'
+              ? [{ id: 'jm:123', title: '示例曲目 · 测试歌手' }]
+              : q === '综合测试' && enabled.includes('qq')
+                ? [
+                    {
+                      id: simulateMissing ? 'qq:TestVideo03' : 'qq:TestVideo01',
+                      title: q,
+                      artist: '测试歌手',
+                    },
+                  ]
+                : []
+          return route.fulfill({ json: { tracks } })
+        }
         if (target.pathname === '/api/title') return route.fulfill({ json: { title: '测试 MV' } })
         if (target.pathname === '/api/b23')
           return route.fulfill({ json: { id: 'bv:BV1test00001:2' } })
@@ -82,7 +108,56 @@ try {
         }
         return route.continue()
       }
-      if (['www.youtube-nocookie.com', 'player.bilibili.com'].includes(target.hostname)) {
+      if (['i.ytimg.com', 'puui.qpic.cn'].includes(target.hostname)) {
+        if (request.headers().referer) errors.push('unexpected cover referrer')
+        if (simulateMissing && target.hostname === 'puui.qpic.cn') {
+          if (target.pathname.includes('vpic_cover')) return route.fulfill({ status: 404 })
+          return route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="213" height="120"></svg>',
+          })
+        }
+        return route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"></svg>',
+        })
+      }
+      if (
+        ['vocadb.net', 'zh.wikipedia.org', 'en.wikipedia.org', 'www.youtube.com'].includes(
+          target.hostname
+        )
+      ) {
+        if (p !== host) errors.push('phone searched')
+        const reply = (json) =>
+          route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } })
+        if (target.hostname === 'vocadb.net')
+          return reply({
+            items:
+              target.searchParams.get('query') === '综合测试'
+                ? [
+                    {
+                      name: '综合测试',
+                      artistString: '原创',
+                      pvs: [{ service: 'Bilibili', pvId: 'BV1test00001' }],
+                    },
+                  ]
+                : [],
+          })
+        if (target.hostname === 'www.youtube.com') return reply({ title: '综合测试 MV' })
+        return reply({
+          query: {
+            pages: [
+              {
+                title: '综合测试',
+                extlinks: [{ url: 'https://www.youtube.com/watch?v=TestVideo02' }],
+              },
+            ],
+          },
+        })
+      }
+      if (
+        ['www.youtube-nocookie.com', 'player.bilibili.com', 'v.qq.com'].includes(target.hostname)
+      ) {
         if (p !== host || request.headers().referer !== origin + '/')
           errors.push('unexpected referrer or client')
         return route.fulfill({ contentType: 'text/html', body: fake })
@@ -106,17 +181,85 @@ try {
   }
   await phone.getByText('已直连', { exact: true }).waitFor({ timeout: 22000 })
   await phone.waitForSelector('#songs .row')
+  await phone.waitForSelector('#name')
+  assert.equal(await phone.inputValue('#name'), '')
+  await phone.fill('#name', '  ')
+  await phone.click('#save')
+  await phone.getByText('请填写昵称').waitFor()
+  await phone.click('#close')
+  await phone.getByRole('button', { name: '点歌 星光' }).click()
+  await phone.getByText('确认并点歌').waitFor()
+  assert.equal(await host.locator('iframe').count(), 0)
+  await phone.fill('#name', '测试')
+  await phone.press('#name', 'Enter')
+  await host.locator('#artist').filter({ hasText: '来自 测试' }).waitFor()
+  await phone.click('#lyricsTab')
+  await phone.waitForFunction(
+    () =>
+      document.querySelector('#phoneLyrics strong').textContent ===
+      document.querySelector('#mobileLine').textContent
+  )
+  await phone.click('#recommend')
+  await phone.getByText('精选 MV').waitFor()
   await phone.click('#nickname')
   await phone.fill('#name', '合唱测试')
   await phone.click('#save')
   await phone.getByText('合唱测试', { exact: true }).waitFor()
+  await phone.click('[data-cmd=next]')
+  await host.locator('#first:visible').waitFor()
+  assert.deepEqual(queries, [])
+  await host.click('#settings')
+  await host.click('#platforms summary')
+  await host.context().route('https://lxmusic.toside.cn/**', (r) => r.fulfill({ body: 'LX Music' }))
+  const [lx] = await Promise.all([host.waitForEvent('popup'), host.click('#lxSite')])
+  assert.equal(lx.url(), 'https://lxmusic.toside.cn/')
+  await lx.close()
+  for (const selector of ['#sourceJM', '#sourceYT', '#sourceBV', '#sourceQQ']) {
+    await host.uncheck(selector)
+    await host.check(selector)
+  }
+  await host.uncheck('#sourceYT')
+  await phone.waitForFunction(
+    () => !document.querySelector('#songs').textContent.includes('YouTube')
+  )
+  await host.check('#sourceYT')
+  await phone.waitForFunction(() =>
+    document.querySelector('#songs').textContent.includes('YouTube')
+  )
+  await host.click('#close')
   await phone.click('#pending')
   await phone.getByRole('button', { name: '去点歌' }).click()
   await phone.click('[data-mode=mv]')
   await phone.click('#more')
   assert.ok((await phone.locator('#songs .row').count()) > 18)
   await phone.fill('#search', '无匹配曲名1234')
-  await phone.getByText(/没找到这首歌/).waitFor()
+  await phone.getByText(/未找到匹配歌曲/).waitFor()
+  assert.deepEqual(queries, ['无匹配曲名1234'])
+  await phone.fill('#search', 'https://example.org')
+  await phone.press('#search', 'Enter')
+  await phone.getByText(/请勿输入链接/).waitFor()
+  await phone.fill('#search', '综合测试')
+  await phone.press('#search', 'Enter')
+  await phone.waitForFunction(() => document.querySelectorAll('#songs .row').length === 3)
+  for (const label of ['QQ 音乐', 'YouTube', 'VocaDB'])
+    assert.ok((await phone.textContent('#songs')).includes(label))
+  await phone.waitForFunction(
+    () => document.querySelector('#songs img[src*="qpic.cn"]')?.naturalWidth > 0
+  )
+  assert.equal(
+    await host.evaluate(() => localStorage.getItem('ktvtower.host.v1').includes('综合测试')),
+    false
+  )
+  assert.equal(queries.length, 2)
+  simulateMissing = true
+  await phone.click('#onlineSearch')
+  await phone.waitForFunction(
+    () =>
+      document.querySelectorAll('#songs .row').length === 3 &&
+      !document.querySelector('#songs img[src*="qpic.cn"]')
+  )
+  await phone.locator('#songs .row').filter({ hasText: 'QQ 音乐' }).locator('canvas').waitFor()
+  simulateMissing = false
   await phone.click('[data-mode=singer]')
   await phone.getByRole('button', { name: '周杰伦', exact: true }).click()
   assert.equal(await phone.inputValue('#search'), '周杰伦')
@@ -124,17 +267,21 @@ try {
   assert.equal(await phone.locator('#songs .row').count(), 2)
   const yt = phone.getByRole('button', { name: /点歌 晴天 .*YouTube/ })
   await yt.click()
-  await host.locator('#title').filter({ hasText: '晴天 · 周杰伦' }).waitFor()
+  await host.locator('#title').filter({ hasText: '晴天 · 周杰伦' }).waitFor({ state: 'attached' })
   await phone.locator('#songs .add:disabled').first().waitFor()
   assert.equal(await yt.isDisabled(), true)
-  await host.getByText('YouTube · MV 播放中').waitFor()
+  await host.waitForSelector('#videoFrame iframe')
+  await host.waitForTimeout(450)
+  assert.equal(await host.isVisible('#videoNote'), false)
+  assert.equal(await host.locator('#videoNext').count(), 0)
+  assert.equal(await host.isVisible('#invite'), false)
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.locator('[data-cmd=play]').click()
-  await phone.getByText('YouTube · MV 播放中').waitFor()
+  await phone.getByText('MV 歌词请查看大屏').waitFor()
   await phone.fill('#search', '林俊傑 修煉愛情')
   await phone.getByRole('button', { name: /点歌 修炼爱情 .*哔哩哔哩/ }).click()
-  await host.locator('#upNext').filter({ hasText: '修炼爱情' }).waitFor()
+  await host.locator('#upNext').filter({ hasText: '修炼爱情' }).waitFor({ state: 'attached' })
   await phone.fill('#search', '')
   await phone.click('[data-mode=lyrics]')
   assert.equal(await phone.locator('#songs .row').count(), 3)
@@ -144,7 +291,9 @@ try {
   await phone.getByRole('button', { name: '撤回' }).last().click()
   await phone.getByText('已点 1').waitFor()
   await phone.click('#sung')
-  await phone.getByText('唱完的歌会出现在这里').waitFor()
+  await phone.locator('#songs strong').filter({ hasText: '星光' }).waitFor()
+  await phone.click('#waiting')
+  await phone.getByRole('button', { name: '撤回' }).waitFor()
   await phone.click('#pick')
   await phone.getByRole('button', { name: '点歌 星光' }).click()
   await phone.getByText('已点 2').waitFor()
@@ -159,7 +308,56 @@ try {
   await licence.close()
   await phone.getByRole('button', { name: /点歌 示例曲目/ }).click()
   await phone.getByText('已点 3').waitFor()
-  await host.screenshot({ path: 'test-results/video.png' })
+  await phone.fill('#search', '综合测试')
+  await phone.getByRole('button', { name: /点歌 综合测试 .*QQ 音乐/ }).click()
+  await phone.getByText('已点 4').waitFor()
+  await host.click('#settings')
+  await host.click('#platforms summary')
+  await host.uncheck('#sourceQQ')
+  await host.click('#close')
+  await phone.waitForFunction(
+    () => !document.querySelector('#songs').textContent.includes('QQ 音乐')
+  )
+  await phone.getByText('已点 4').waitFor()
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [667, 375],
+    [1280, 720],
+    [1920, 1080],
+    [1440, 900],
+  ]) {
+    await host.setViewportSize({ width, height })
+    assert.ok(
+      await host.evaluate(() => {
+        const frame = document.querySelector('iframe').getBoundingClientRect()
+        const rects = [
+          ...document.querySelectorAll('#pin,#videoNext,#settings,#fullscreen,#videoNote,#invite'),
+        ]
+          .filter((el) => el.offsetWidth)
+          .map((el) => el.getBoundingClientRect())
+        return (
+          (innerWidth > innerHeight
+            ? frame.height === innerHeight &&
+              frame.width >= innerWidth * (innerWidth < 800 ? 0.8 : 0.9)
+            : frame.width === innerWidth) &&
+          rects.every(
+            (r, i) =>
+              r.left >= 0 &&
+              r.top >= 0 &&
+              r.bottom <= innerHeight &&
+              r.right <= innerWidth &&
+              [frame, ...rects.slice(0, i)].every(
+                (f) =>
+                  r.right <= f.left || r.left >= f.right || r.bottom <= f.top || r.top >= f.bottom
+              )
+          )
+        )
+      }),
+      'MV layout ' + width
+    )
+  }
+  await host.screenshot({ path: 'test-results/video.png', mask: [host.locator('#pinCode')] })
   if (process.env.TEST_SITE)
     assert.ok(
       await host.evaluate(
@@ -176,7 +374,11 @@ try {
   await host.waitForSelector('#hint:visible')
   assert.equal(await host.locator('iframe').count(), 0)
   await host.click('#hint')
-  await host.getByText('YouTube · MV 播放中').waitFor()
+  await host.waitForSelector('#videoFrame iframe')
+  await host.waitForTimeout(450)
+  assert.equal(await host.isVisible('#videoNote'), false)
+  assert.equal(await host.locator('#videoNext').count(), 0)
+  assert.equal(await host.isVisible('#invite'), false)
   const frame = host.frames().find((f) => f.url().startsWith('https://www.youtube-nocookie.com/'))
   assert.equal(new URL(frame.url()).searchParams.get('start'), '18')
   await frame.evaluate(() => emit('onAutoplayBlocked'))
@@ -184,12 +386,14 @@ try {
   await frame.evaluate(() => emit('onError', 101))
   await host.getByText(/此视频无法嵌入/).waitFor()
   await frame.evaluate(() => emit('onStateChange', 0))
-  await host.getByText(/结束后请手动切歌/).waitFor()
+  await host.waitForSelector('iframe[src*="bilibili.com"]')
+  assert.equal(await host.isVisible('#videoNote'), false)
   const bv = new URL(await host.getAttribute('#videoFrame iframe', 'src'))
   assert.equal(bv.hostname, 'player.bilibili.com')
   assert.equal(bv.searchParams.get('p'), '1')
   await host.waitForTimeout(950)
-  await host.click('#videoNext')
+  await host.click('#settings')
+  await host.click('#localSkip')
   await host.locator('#title').filter({ hasText: '星光' }).waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
   await host.waitForSelector('#lyricBox:visible')
@@ -202,6 +406,20 @@ try {
     await host.evaluate(() => localStorage.getItem('ktvtower.host.v1').includes('sample.mp3')),
     false
   )
+  await host.click('#settings')
+  await host.click('#platforms summary')
+  assert.equal(await host.isChecked('#sourceQQ'), false)
+  await host.waitForTimeout(950)
+  await host.click('#localSkip')
+  await host.waitForSelector('iframe[src*="v.qq.com"]')
+  assert.equal(
+    new URL(await host.getAttribute('iframe', 'src')).searchParams.get('vid'),
+    'TestVideo01'
+  )
+  await host.waitForTimeout(950)
+  await host.click('#settings')
+  await host.click('#localSkip')
+  await host.waitForSelector('#first:visible')
   assert.deepEqual(errors, [])
   console.log(
     'Passed: mobile MV queue, simulated YouTube controls, room restore, manual Bilibili skip and return to lyrics, optional simulated Jamendo'

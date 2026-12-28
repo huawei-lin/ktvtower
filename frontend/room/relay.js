@@ -1,4 +1,4 @@
-import { box } from '../shared/sealed.js'
+import { box } from '../../shared/sealed.js'
 
 // One fresh key per connection, delivered in the encrypted invitation response.
 // Serialize async crypto so commands stay ordered, including simultaneous taps.

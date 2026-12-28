@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { route, admit, forward, disconnected } from '../backend/pairing.js'
-import { validInvitation } from '../frontend/quick.js'
+import { validInvitation } from '../frontend/room/quick.js'
 import { pack, unpack } from '../shared/rtc.js'
 import { random } from '../shared/sealed.js'
 

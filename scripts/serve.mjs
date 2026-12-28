@@ -2,19 +2,31 @@
 import http from 'node:http'
 import { readFileSync, readdirSync } from 'node:fs'
 export function server() {
+  const modules = new Set(
+    readdirSync('dist')
+      .filter((f) => f.endsWith('.js'))
+      .map((f) => '/' + f)
+  )
   const music = new Set(readdirSync('dist/music').map((f) => '/music/' + f))
   return http.createServer((req, res) => {
     const path = req.url === '/' ? '/index.html' : req.url
     if (path === '/api/sources')
       return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
-    if (path !== '/index.html' && path !== '/version.json' && !music.has(path))
+    if (
+      path !== '/index.html' &&
+      path !== '/version.json' &&
+      !music.has(path) &&
+      !modules.has(path)
+    )
       return res.writeHead(404).end()
     const bytes = readFileSync('dist' + path)
-    const type = path.endsWith('.mp3')
-      ? 'audio/mpeg'
-      : path.endsWith('.json')
-        ? 'application/json'
-        : 'text/html; charset=utf-8'
+    const type = modules.has(path)
+      ? 'text/javascript'
+      : path.endsWith('.mp3')
+        ? 'audio/mpeg'
+        : path.endsWith('.json')
+          ? 'application/json'
+          : 'text/html; charset=utf-8'
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
     const start = range ? Number(range[1]) : 0
     const end = range?.[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1

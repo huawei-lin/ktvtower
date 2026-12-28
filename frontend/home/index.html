@@ -15,14 +15,12 @@
       <div class="eyebrow"><i></i>开源<span>·</span>免安装<span>·</span>无需注册</div>
       <h1>把客厅变成 <em>KTV</em></h1>
       <p>
-        手机搜歌名或歌手，点一下就能排歌。<br class="narrow" />把歌词或 MV
-        投到电视上，和朋友一起唱。
+        手机搜歌名或歌手，一键加入歌单。<br class="narrow" />把歌词或 MV 投到电视上，和朋友一起唱。
       </p>
       <div class="homeActions">
         <button id="createRoom">创建房间 <i data-lucide="arrow-right"></i></button>
-        <button id="joinRoom"><i data-lucide="qr-code"></i> 加入房间</button>
       </div>
-      <div id="homeHint">建议用电脑创建房间，手机用 Wi-Fi 或移动网络都可加入</div>
+      <div id="homeHint">建议用电脑创建房间，手机扫码或打开邀请链接加入</div>
       <a class="privacyLink" href="#privacy"
         ><i data-lucide="lock-keyhole"></i>无需自建服务器，本站不在云端保存点歌记录</a
       >
@@ -32,14 +30,15 @@
         <div class="screenDemo">
           <div class="browserBar">
             <span></span><span></span><span></span
-            ><small><i data-lucide="lock-keyhole"></i> ktvtower.huaweilin.dev</small>
+            ><small><i data-lucide="lock-keyhole"></i> <span id="siteHost"></span></small>
           </div>
           <div class="demoStage">
             <canvas id="view" width="1440" height="810" aria-hidden="true"></canvas>
+            <img id="demoMV" hidden alt="" referrerpolicy="no-referrer" />
             <div class="demoWords" aria-live="polite"><span></span><b></b><span></span></div>
             <div class="demoTrack">
               <div></div>
-              <strong></strong><span> KTV Tower</span>
+              <strong></strong><span id="demoArtist"></span>
             </div>
           </div>
         </div>
@@ -58,7 +57,7 @@
         </div>
       </div>
       <figcaption>
-        <i data-lucide="mouse-pointer-click"></i>点一下手机里的歌名，预览大屏歌词
+        <i data-lucide="mouse-pointer-click"></i>点击歌名，预览大屏歌词或 MV 封面
       </figcaption>
     </figure>
     <section id="guide">
@@ -73,13 +72,13 @@
           <i data-lucide="qr-code"></i>
           <h3>手机扫码加入</h3>
           <p>
-            用手机相机扫大屏上的码，或打开房主发来的邀请链接。大家可以同时加入，房间号仅供核对。
+            扫描大屏二维码或打开邀请链接，填写昵称后即可点歌。支持多人同时加入，房间号仅供核对。
           </p>
         </li>
         <li>
           <i data-lucide="mic-vocal"></i>
           <h3>点首歌，开唱</h3>
-          <p>输入歌名、歌手或拼音首字母，点 ＋ 排歌。想先唱哪首，就在「已点」里顶歌。</p>
+          <p>输入歌名、歌手或拼音首字母，点击 ＋ 排歌。在「播放」页可查看待播歌曲或顶歌。</p>
         </li>
       </ol>
     </section>
@@ -89,8 +88,9 @@
         <summary>现在能唱哪些歌？</summary>
         <p>
           在点歌台搜歌，或按歌手浏览曲库。MV
-          通过平台播放器播放，歌词以视频画面为准，部分视频可能受地区或播放权限限制。哔哩哔哩播完后请手动切歌。
-          《晚风来信》《星光》《蓝色海面》三首原创试唱伴奏提供同步歌词。暂未接入 QQ
+          通过平台播放器播放，歌词以视频画面为准，部分视频可能受地区或播放权限限制。哔哩哔哩和 QQ
+          音乐 MV 播放结束后需手动切歌。
+          《晚风来信》《星光》《蓝色海面》三首原创试唱伴奏提供同步歌词。暂不支持登录 QQ
           音乐、网易云音乐或 Spotify。
         </p>
       </details>
@@ -117,7 +117,7 @@
       <details id="privacy">
         <summary>需要服务器吗？会保存我的信息吗？</summary>
         <p>
-          你不用安装软件或维护服务器。站点运营者的电脑不参与配对和播放。KTV Tower
+          无需安装软件或维护服务器。站点运营者的电脑不参与配对和播放。KTV Tower
           不要求注册，不建立用户档案，也不把昵称、歌单和点歌记录写入云端数据库。房间成员可以看到本场昵称和歌单。
         </p>
         <p>
@@ -129,8 +129,8 @@
           中转加密消息。服务商可能留存 IP 和连接时间等网络信息，直连双方也可能看到对方的网络地址。
         </p>
         <p>
-          内置曲库在手机搜索。使用在线搜索时，本站和相应平台会收到搜索词。播放 MV
-          时，大屏直接连接视频平台，平台可见视频编号和网络地址。请只把邀请发给信任的朋友。
+          搜歌时，手机会将关键词加密发给大屏。大屏直接查询部分平台，其余查询由本站 Cloudflare
+          服务转发，本站不保存搜索词。搜索服务会收到关键词，封面和视频平台可见内容编号及网络地址。请勿公开邀请链接。
         </p>
       </details>
     </section>

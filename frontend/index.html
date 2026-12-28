@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0e0c21">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2316142c'/%3E%3Cpath d='M7 18v7m7-12v16m7-22v26m7-20v14m6-8v4' stroke='%23d6b9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src 'self' blob: https://*.jamendo.com; frame-src https://www.youtube-nocookie.com https://player.bilibili.com; worker-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://ktvtower.huaweilin.dev wss://ktvtower.huaweilin-cs.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: https://i.ytimg.com https://puui.qpic.cn; media-src 'self' blob: https://*.jamendo.com; frame-src https://www.youtube-nocookie.com https://player.bilibili.com https://v.qq.com; worker-src blob:; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://vocadb.net https://zh.wikipedia.org https://en.wikipedia.org https://www.youtube.com wss://ktvtower.huaweilin.dev wss://ktvtower.huaweilin-cs.workers.dev; base-uri 'none'; form-action 'none'">
 <meta name="description" content="在电脑浏览器创建 KTV 房间，用手机扫码点歌，投屏到电视跟着同步歌词一起唱。开源、免安装、无需注册。">
 <title>KTV Tower · 手机点歌，大屏开唱</title>
 <style>/*STYLE*/</style>
@@ -14,67 +14,6 @@
 <body class="landing">
 <!--HOME-->
 <aside id="update" role="status" hidden><span>有新版本</span><button id="later">稍后</button><button id="upgrade">更新</button></aside>
-<canvas id="land" aria-hidden="true"></canvas>
-<header>
-  <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>
-  <button id="online" title="房间设置"><span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span></button>
-  <nav id="hostNav">
-    <button id="settings" title="房间设置" aria-label="房间设置"><i data-lucide="sliders-horizontal"></i></button>
-    <button id="fullscreen" title="全屏" aria-label="全屏"><i data-lucide="maximize"></i></button>
-    <button class="primary" id="invite"><i data-lucide="qr-code"></i>邀请朋友</button>
-  </nav>
-  <button hidden id="nickname"><i data-lucide="pencil"></i><span></span></button>
-</header>
-<button hidden id="pin" title="放大点歌码"><canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span><small id="pinRoom"></small></button>
-<main id="stage">
-  <section id="cinema" hidden>
-    <div id="videoFrame"></div>
-    <div><span id="videoNote" role="status"></span><button id="videoNext" class="secondary">切歌</button></div>
-  </section>
-  <section class="lyrics" id="lyricBox">
-    <div id="before"></div><h1 id="line"></h1><div id="after"></div>
-  </section>
-  <button id="hint" hidden></button>
-  <div id="first">
-    <button id="try"><i data-lucide="play"></i>试唱一首</button>
-    <button id="enlarge"><i data-lucide="qr-code"></i>扫码点歌</button>
-  </div>
-</main>
-<footer>
-  <div id="timeline">
-    <span id="elapsed">00:00</span>
-    <input type="range" min="0" max="50" value="0" step=".05" id="seek" aria-label="播放进度">
-    <span id="duration">00:50</span>
-  </div>
-  <div class="player">
-    <button id="info" title="播放设置">
-      <canvas class="cover" id="cover" width="144" height="144"></canvas>
-      <span class="meta"><strong id="title"></strong><small id="artist"></small></span>
-    </button>
-    <div class="meta" id="upcoming"><small id="ahead">等待点歌</small><strong id="upNext">扫码选一首喜欢的歌</strong></div>
-  </div>
-</footer>
-<section id="mobile" hidden>
-  <div class="mini">
-    <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">客厅点歌台</span><span id="phoneRoom"></span></div>
-    <strong id="mobileSong">等待配对</strong>
-    <p id="mobileLine"></p>
-    <div hidden id="remote">
-      <button data-cmd="restart"><i data-lucide="rotate-ccw"></i>重唱</button>
-      <button data-cmd="play"><span id="playIcon"></span><span id="playLabel">暂停</span></button>
-      <button data-cmd="next"><i data-lucide="skip-forward"></i>切歌</button>
-    </div>
-    <div id="phoneNext" hidden></div>
-  </div>
-  <button id="retry" hidden class="primary">重新连接</button><div class="tabs"><button id="pick">点歌</button><button id="pending">已点</button><button id="sung">已唱</button></div>
-  <div id="phoneList"></div>
-</section>
-<dialog id="panel" aria-labelledby="heading">
-  <div class="dialogTitle"><h2 id="heading"></h2><button hidden id="dialogQR" title="邀请朋友" aria-label="邀请朋友"><i data-lucide="qr-code"></i></button><button id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
-  <div id="body"></div>
-</dialog>
-<div id="toast" role="status" hidden></div>
-
-<audio id="audio" preload="none"></audio>
-<script>/*APP*/</script>
+<!--ROOM-->
+<script type="module" src="./main.js"></script>
 </body></html>

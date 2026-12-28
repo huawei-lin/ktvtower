@@ -1,0 +1,176 @@
+import { sify } from 'chinese-conv'
+import { media, parseShare, validQuery } from '../../shared/media.js'
+
+async function json(url, signal, options) {
+  const response = await fetch(url, {
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    signal,
+    ...options,
+  })
+  if (!response.ok) throw Error('搜索服务暂不可用')
+  return response.json()
+}
+function endpoint(url, params) {
+  return url + '?' + new URLSearchParams(params)
+}
+const normalized = (text) =>
+  sify(text.normalize('NFKC'))
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+async function vocal(q, signal, enabled) {
+  const data = await json(
+    endpoint('https://vocadb.net/api/songs', {
+      query: q,
+      fields: 'PVs',
+      maxResults: 8,
+      nameMatchMode: 'Auto',
+      sort: 'RatingScore',
+    }),
+    signal
+  )
+  const tracks = []
+  for (const row of data.items) {
+    for (const pv of row.pvs || []) {
+      if (pv.disabled) continue
+      const id =
+        pv.service === 'Youtube'
+          ? 'yt:' + pv.pvId
+          : pv.service === 'Bilibili'
+            ? 'bv:' + pv.pvId + ':1'
+            : null
+      if (!enabled.includes(media(id)?.provider)) continue
+      tracks.push({ id, title: row.name, artist: row.artistString, source: 'VocaDB' })
+      break
+    }
+  }
+  return { tracks }
+}
+// Public song pages give candidate IDs only. Verify titles independently before display.
+async function videos(q, signal) {
+  const chinese = /\p{Script=Han}/u.test(q)
+  const data = await json(
+    endpoint('https://' + (chinese ? 'zh' : 'en') + '.wikipedia.org/w/api.php', {
+      action: 'query',
+      format: 'json',
+      origin: '*',
+      formatversion: 2,
+      generator: 'search',
+      gsrlimit: 10,
+      gsrsearch: q + (chinese ? ' 歌曲' : ' song'),
+      prop: 'extlinks',
+      ellimit: 500,
+      elprotocol: 'https',
+      elquery: 'www.youtube.com',
+    }),
+    signal
+  )
+  if (data.error) throw Error('搜索服务暂不可用')
+  const words = q.split(/\s+/).map(normalized).filter(Boolean)
+  const ids = new Set()
+  for (const page of (data.query?.pages || []).sort((a, b) => a.index - b.index)) {
+    const name = normalized(page.title)
+    if (!words.some((w) => name.includes(w) || w.includes(name))) continue
+    for (const link of page.extlinks || []) {
+      if (!link.url?.startsWith('https://www.youtube.com/watch?')) continue
+      const track = parseShare(link.url)
+      if (track?.provider === 'yt') ids.add(track.id)
+    }
+  }
+  const results = await Promise.allSettled(
+    [...ids].slice(0, 4).map(async (id) => {
+      const { title } = await json(
+        endpoint('https://www.youtube.com/oembed', {
+          url: 'https://www.youtube.com/watch?v=' + id.slice(3),
+          format: 'json',
+        }),
+        signal
+      )
+      if (words.every((w) => normalized(title).includes(w))) return { id, title }
+    })
+  )
+  return {
+    tracks: results.map((r) => r.value).filter(Boolean),
+    partial: results.length > 0 && results.every((r) => r.status === 'rejected'),
+  }
+}
+export function resultTrack(row) {
+  const track = media(row?.id, row?.title)
+  if (!track || !row.title) return
+  if (row.artist && row.artist !== track.artist && typeof row.artist === 'string') {
+    track.artist = media(track.id, row.artist).title.slice(0, 48)
+    track.label = track.title + ' · ' + track.artist
+  }
+  if (['VocaDB', 'Karaoke Nerds'].includes(row.source)) track.source = row.source
+  return track
+}
+
+const active = new Set()
+export function stopSearches() {
+  for (const job of active) job.abort()
+  active.clear()
+}
+export function searchFor(peer, touch) {
+  let current,
+    last = 0
+  function cancel() {
+    if (current) {
+      current.abort()
+      active.delete(current)
+      current = null
+    }
+  }
+  async function run({ q, id, mv }, enabled) {
+    cancel()
+    const reply = (tracks, done, partial) =>
+      peer.send({ type: 'results', id, tracks, done, partial })
+    if (!Number.isSafeInteger(id) || !validQuery(q)) return
+    if (active.size >= 6) return reply([], true, true)
+    const job = (current = new AbortController())
+    active.add(job)
+    try {
+      const delay = last + 400 - Date.now()
+      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
+      if (job.signal.aborted) return
+      last = Date.now()
+      touch()
+      const signal = AbortSignal.any([job.signal, AbortSignal.timeout(7500)])
+      const queries = []
+      if (enabled.includes('qq') || enabled.includes('yt') || (!mv && enabled.includes('jm')))
+        queries.push(
+          json('/api/search', signal, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ q, mv: !!mv, enabled }),
+          })
+        )
+      if (enabled.includes('yt') || enabled.includes('bv')) queries.push(vocal(q, signal, enabled))
+      if (enabled.includes('yt')) queries.push(videos(q, signal))
+      if (!queries.length) return reply([], true, false)
+      let left = queries.length,
+        partial = false
+      await Promise.all(
+        queries.map(async (query) => {
+          let tracks = []
+          try {
+            const data = await query
+            partial ||= !!data.partial
+            tracks = data.tracks
+              .map(resultTrack)
+              .filter((t) => t && enabled.includes(t.provider))
+              .slice(0, 32)
+              .map(({ id, title, artist, source }) => ({ id, title, artist, source }))
+          } catch {
+            partial = true
+          }
+          if (!job.signal.aborted) reply(tracks, --left === 0, partial)
+        })
+      )
+    } finally {
+      active.delete(job)
+      if (current === job) current = null
+    }
+  }
+  return { run, cancel }
+}

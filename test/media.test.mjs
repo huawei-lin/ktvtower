@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { media, parseShare, frameURL } from '../shared/media.js'
-import { mediaRequest } from '../backend/media.js'
-import { Room } from '../backend/room.js'
+import { mediaRequest } from '../backend/services/media.js'
+import { Room } from '../backend/room/room.js'
 
 const yt = 'yt:TestVideo01',
   bv = 'bv:BV1test00001:2'
@@ -50,6 +50,7 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   const room = new Room()
   room.connect('a', false)
   room.connect('b', false)
+  for (const id of ['a', 'b']) room.apply(id, { op: 'name', value: id })
   room.tracks = [{ id: 'original' }]
   const add = (peer, id) => room.apply(peer, { op: 'add', id, value: '示例' })
   assert.equal(add('a', yt), undefined)

@@ -4,6 +4,7 @@ export function media(id, label) {
   const [provider, code, part] = id.split(':')
   let artist
   if (/^yt:[a-zA-Z0-9_-]{11}$/.test(id)) artist = 'YouTube'
+  else if (/^qq:[a-zA-Z0-9]{11}$/.test(id)) artist = 'QQ 音乐'
   else if (/^bv:BV[A-Za-z0-9]{10}:[1-9]\d{0,2}$/.test(id)) artist = '哔哩哔哩'
   else if (/^jm:[1-9]\d{0,9}$/.test(id)) artist = 'Jamendo'
   else return
@@ -65,6 +66,11 @@ export function frameURL(id, origin, start = 0, autoplay = true) {
   const track = media(id)
   if (!track || track.provider === 'jm') throw Error('不支持的视频')
   const [, code, part] = id.split(':')
+  if (track.provider === 'qq') {
+    const url = new URL('https://v.qq.com/txp/iframe/player.html')
+    url.search = new URLSearchParams({ vid: code, auto: autoplay ? '1' : '0', tiny: '0' })
+    return url
+  }
   const yt = track.provider === 'yt'
   const url = new URL(
     yt
@@ -78,4 +84,24 @@ export function frameURL(id, origin, start = 0, autoplay = true) {
     autoplay: autoplay ? 1 : 0,
   })
   return url
+}
+
+export function artwork(id, backup = false) {
+  const track = media(id)
+  if (!track) return
+  const code = id.split(':')[1]
+  if (track.provider === 'yt') return 'https://i.ytimg.com/vi/' + code + '/mqdefault.jpg'
+  if (track.provider === 'qq')
+    return !backup
+      ? 'https://puui.qpic.cn/qqvideo_ori/0/' + code + '_496_280/0'
+      : 'https://puui.qpic.cn/vpic_cover/' + code + '/' + code + '_hz.jpg'
+}
+
+export function validQuery(q) {
+  return (
+    typeof q === 'string' &&
+    q.trim().length > 0 &&
+    q.length <= 80 &&
+    !/[:/?#@\\\u0000-\u001f]/.test(q)
+  )
 }

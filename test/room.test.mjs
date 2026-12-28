@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Room } from '../backend/room.js'
-import { parseLrc, lines } from '../frontend/lyrics.js'
+import { Room } from '../backend/room/room.js'
+import { parseLrc, lines } from '../frontend/room/lyrics.js'
 import { pack, unpack } from '../shared/rtc.js'
 test('queue, permissions, duplicate requests and history', () => {
   const room = new Room()
@@ -9,9 +9,13 @@ test('queue, permissions, duplicate requests and history', () => {
   room.connect('one', false)
   room.connect('two', false)
   room.connect('owner', true)
+  assert.equal(room.apply('one', { op: 'add', id: 'a' }), '请先填写昵称')
+  for (const value of ['  ', '​', null, {}]) assert.ok(room.apply('one', { op: 'name', value }))
+  room.apply('one', { op: 'name', value: ' 小林 ' })
   const add = (id) => room.apply('one', { op: 'add', id })
   assert.ok(add('missing'))
   for (const id of ['a', 'b', 'c']) assert.equal(add(id), undefined)
+  assert.equal(room.current.name, '小林')
   assert.ok(add('a'))
   assert.ok(add('b'))
   assert.ok(room.apply('two', { op: 'remove', id: room.queue[0].seq }))
@@ -71,6 +75,7 @@ test('concurrent requests never double-skip, replace a winning top request or mu
   room.tracks = ['1', '2', '3', '4'].map((id) => ({ id }))
   for (let i = 0; i < 50; i++) {
     room.connect(i, false)
+    room.apply(i, { op: 'name', value: String(i) })
     room.apply(i, { op: 'add', id: String((i % 4) + 1) })
   }
   assert.equal(room.queue.length, 3)

@@ -1,3 +1,4 @@
+import { mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
@@ -11,6 +12,7 @@ const url = process.env.TEST_SITE || 'http://127.0.0.1:' + srv.address().port + 
 const browser = await chromium.launch()
 const p = await browser.newPage({ ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1' })
 await observe(p)
+await mockArt(p)
 const failures = []
 const sizes = [
   [320, 568],
@@ -57,10 +59,7 @@ try {
   await mkdir('test-results', { recursive: true })
   await p.goto(url)
   p.setDefaultTimeout(7000)
-  assert.equal(
-    await p.textContent('#homeHint'),
-    '建议用电脑创建房间，手机用 Wi-Fi 或移动网络都可加入'
-  )
+  assert.equal(await p.textContent('#homeHint'), '建议用电脑创建房间，手机扫码或打开邀请链接加入')
   await p.context().route('https://github.com/**', (r) => r.fulfill({ body: 'GitHub' }))
   const [repository] = await Promise.all([p.waitForEvent('popup'), p.click('.source')])
   assert.equal(new URL(repository.url()).pathname, '/huawei-lin/ktvtower')
@@ -74,6 +73,10 @@ try {
     assert.equal(await b.getAttribute('aria-pressed'), 'true')
     assert.equal(await b.locator('b').textContent(), await p.textContent('#demoTitle'))
   }
+  await p.waitForSelector('#demoMV:visible')
+  assert.ok((await p.getAttribute('#demoMV', 'src')).includes('G97_rOdHcnY'))
+  await p.getByRole('button', { name: '预览 星光' }).click()
+  assert.equal(await p.isVisible('#demoMV'), false)
   for (const heading of await p.locator('#faq summary').all()) {
     await heading.click()
     assert.ok(await heading.evaluate((e) => e.parentElement.open))
@@ -100,10 +103,8 @@ try {
       }),
       'demo overlaps the pitch at width ' + width
     )
-    await p.click('#joinRoom')
-    await p.click('#go')
-    await inspect('#panel', 'h2, .help, button, textarea, #toast')
-    await p.click('#close')
+    assert.equal(await p.locator('#joinRoom,#raw').count(), 0)
+    assert.equal(await p.locator('.homeActions button').count(), 1)
   }
   await p.setViewportSize({ width: 320, height: 568 })
   await p.click('#createRoom')
@@ -114,7 +115,9 @@ try {
     await inspect('body', 'header button,#first button,#hint,#info')
     if ([320, 667].includes(width)) await snap('stage-' + width)
     await p.click('#settings')
-    await inspect('#panel', 'h2, h3, .help, button, label')
+    await p.click('#platforms summary')
+    await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary, #lxSite')
+    await p.click('#platforms summary')
     if (width === 320) {
       await p.waitForTimeout(300)
       await p.evaluate(() => (document.querySelector('#panel').scrollTop = 0))
@@ -131,17 +134,20 @@ try {
     await p.click('#close')
   }
   await p.click('#online')
-  await p.click('#replaceRoom')
-  await p.click('#cancelNew')
+  assert.equal(await p.locator('#replaceRoom,#join').count(), 0)
+  await p.click('#manage')
+  await p.getByText('还没有手机加入').waitFor()
+  await p.click('#close')
   await p.click('#info')
-  await p.click('#join')
-  await p.waitForSelector('#raw')
+  await p.waitForSelector('#end')
   await p.keyboard.press('Escape')
   assert.equal(await p.isVisible('#panel'), false)
+  await p.click('#settings')
   await p.click('#fullscreen')
   await p.waitForFunction(() => !!document.fullscreenElement)
   await p.click('#fullscreen')
   await p.waitForFunction(() => !document.fullscreenElement)
+  await p.click('#close')
   await p.click('#enlarge')
   if (process.env.TEST_SITE) {
     await p.waitForSelector('#roomLink:visible')
@@ -214,7 +220,7 @@ try {
   assert.equal(await p.isVisible('#stage'), false)
   assert.deepEqual(failures, [])
   console.log(
-    'Passed: landing, privacy, updates, join, stage, settings, invitations across ' +
+    'Passed: landing, privacy, updates, invite-only entry, stage, settings, invitations across ' +
       sizes.length +
       ' viewports'
   )

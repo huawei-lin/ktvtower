@@ -360,6 +360,7 @@ small,
 #volume {
   width: 55%;
 }
+#platforms input,
 #allowNew,
 #allowInternet,
 #shared,
@@ -826,24 +827,6 @@ textarea {
   color: #e4ddee;
   font-size: 15px;
 }
-.guest .tabs {
-  gap: 26px;
-  margin: 19px 0;
-  border-bottom: 1px solid var(--rim);
-}
-.guest .tabs button {
-  color: var(--soft);
-  font-size: 16px;
-  background: none;
-  border: 0;
-  padding: 10px 0 13px;
-  border-radius: 0;
-}
-.guest .tabs button.active {
-  border-bottom: 3px solid var(--accent);
-  color: #fff;
-  font-weight: 600;
-}
 .guest #search {
   background: #100e20a3;
 }
@@ -1105,52 +1088,149 @@ body:has(#pin:not([hidden])) h1.long {
 #remote.manual {
   grid-template-columns: 1fr 1fr;
 }
-.video .lyrics {
+
+body.video {
+  --rail: clamp(110px, 8.8vw, 166px);
+  background: #0c0b14;
+  cursor: auto;
+}
+.video .lyrics,
+.video footer,
+.video header > .brand,
+.video #online,
+.video #land,
+.video #update,
+.video #invite {
+  display: none;
+}
+.video header {
+  inset: auto 0 14px auto;
+  width: var(--rail);
+  padding: 0;
+  height: auto;
+  opacity: 1;
+  pointer-events: auto;
+}
+.video #hostNav {
+  width: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.video #hostNav button {
+  margin: 0;
+  padding: 9px;
+  min-height: 40px;
+}
+.video #invite {
+  font-size: 13px;
+}
+.video #invite svg {
+  display: none;
+}
+.video > #pin {
+  display: grid;
+  inset: 10px 6px auto auto;
+  width: calc(var(--rail) - 12px);
+  transform: none;
+  padding: 5px;
+  gap: 5px;
+  border-radius: 13px;
+  background: #191726;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.video > #pin span {
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+.video #pinRoom {
   display: none;
 }
 #cinema {
   position: absolute;
-  inset: clamp(82px, 12vh, 128px) var(--pad) clamp(106px, 15vh, 170px);
+  inset: 0;
   pointer-events: auto;
   display: grid;
-  grid-template-rows: minmax(200px, 1fr) auto;
-  gap: 8px;
-  color: #eee7ff;
-  font-size: 14px;
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  grid-template-rows: 100%;
+  color: #cfc9df;
+  font-size: 13px;
 }
 #videoFrame {
-  min-width: 200px;
-  min-height: 200px;
+  min-width: 0;
+  min-height: 0;
 }
 #videoFrame iframe {
   width: 100%;
   height: 100%;
   border: 0;
-  background: #040407;
+  background: #000;
   display: block;
 }
-#videoNext {
-  margin-left: 16px;
+#videoNote {
+  align-self: center;
+  margin: 0 9px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  max-height: calc(100% - 340px);
 }
-body.video > #toast {
-  bottom: 3vh;
+#platforms {
+  margin-bottom: 16px;
+  background: #ffffff07;
+  padding: 12px 14px;
+  border-radius: 14px;
 }
-body.video #update {
-  top: auto;
-  bottom: 1vh;
+#platforms summary {
+  font-size: 16px;
 }
-@media (min-width: 741px) and (min-height: 476px) {
-  body:has(#pin:not([hidden])) #cinema {
-    right: calc(var(--pad) + clamp(135px, 11.8vw, 230px) + 24px);
-  }
+#lxSite {
+  color: var(--accent);
+  font-size: 14px;
 }
 @media (max-height: 475px) {
-  .video footer {
+  body.video {
+    --rail: 104px;
+  }
+  .video header {
+    bottom: 5px;
+  }
+  .video > #pin {
+    top: 5px;
+  }
+  .video > #pin span {
     display: none;
   }
+  .video #videoNote {
+    max-height: calc(100% - 180px);
+    font-size: 12px;
+    margin-top: 55px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  body.video {
+    --rail: 114px;
+  }
   #cinema {
-    top: 64px;
-    bottom: 4px;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) var(--rail);
+  }
+  .video > #pin {
+    inset: auto auto 7px 7px;
+    width: 100px;
+  }
+  .video > #pin span {
+    display: none;
+  }
+  .video header {
+    width: 56px;
+    bottom: 36px;
+  }
+  .video #videoNote {
+    margin: 5px 55px 5px 110px;
+    max-height: 100px;
+    font-size: 12px;
   }
 }
 @media (max-width: 370px) {
@@ -1331,4 +1411,168 @@ body.video #update {
 }
 #end {
   color: #ffc1cb;
+}
+#mobile {
+  padding: 0 clamp(14px, 4vw, 22px) calc(100px + env(safe-area-inset-bottom));
+}
+.guest header {
+  height: 62px;
+}
+#mobile .mini {
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+.mini .caption {
+  margin: 0 0 4px;
+}
+.mini strong {
+  font-size: 17px;
+}
+.mini p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+#mobile:not([data-view='queue']) #phoneNext,
+#mobile[data-view='lyrics'] #mobileLine {
+  display: none;
+}
+#remote {
+  margin-top: 12px;
+}
+#remote button {
+  padding: 9px 4px;
+}
+.guest .tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 4;
+  background: #151229f5;
+  border-top: 1px solid var(--rim);
+  padding: 6px max(6px, calc(50vw - 320px)) calc(6px + env(safe-area-inset-bottom));
+  margin: 0;
+  gap: 0;
+  backdrop-filter: blur(18px);
+}
+.guest .tabs button {
+  position: relative;
+  flex: 1;
+  flex-direction: column;
+  padding: 5px 0;
+  gap: 4px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.guest .tabs button.active {
+  background: #d7c2ff19;
+  color: #dec8ff;
+  font-weight: 600;
+}
+#queueCount {
+  position: absolute;
+  top: 0;
+  left: 54%;
+  font-size: 10px;
+  border-radius: 12px;
+  padding: 1px 5px;
+  color: #231635;
+  background: #f6c5ed;
+}
+.guest > #toast {
+  bottom: calc(86px + env(safe-area-inset-bottom));
+}
+.searchBox,
+.queueTools {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 10px;
+}
+.searchBox input {
+  min-width: 0;
+  flex: 1;
+  padding: 12px;
+  font-size: 16px;
+}
+#onlineSearch {
+  padding: 9px 17px;
+  color: #211731;
+  font-size: 15px;
+}
+#searchStatus {
+  margin: 0 0 8px;
+}
+.queueTools button {
+  font-size: 14px;
+  border-radius: 14px;
+  padding: 10px 15px;
+}
+.queueTools button[aria-pressed='true'] {
+  background: #d3baff29;
+  color: #e3d2ff;
+}
+#phoneManage {
+  margin-left: auto;
+  color: var(--accent);
+}
+.member span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.member button,
+#end {
+  color: #ffb9c6;
+  background: #ff9faf14;
+}
+#targetMember {
+  overflow-wrap: anywhere;
+}
+#phoneLyrics {
+  padding: 8vh 0;
+  display: grid;
+  gap: 24px;
+  text-align: center;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+#phoneLyrics strong {
+  color: #fff;
+  font-size: clamp(22px, 5.5vw, 32px);
+}
+.songArt {
+  display: grid;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.guest .songArt > * {
+  grid-area: 1/1;
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+.songArt img {
+  position: relative;
+}
+.guest .row {
+  scroll-margin-bottom: 100px;
+}
+@media (max-width: 380px) {
+  #filters button {
+    padding: 8px 10px;
+  }
+  #onlineSearch {
+    padding: 8px 14px;
+  }
+  .guest .songArt > * {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (min-width: 370px) {
+  .guest .songArt.photo > * {
+    width: 70px;
+    height: 48px;
+  }
 }

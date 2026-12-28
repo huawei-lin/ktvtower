@@ -1,3 +1,4 @@
+import { identify, mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
@@ -21,6 +22,7 @@ async function page(phone = false) {
   const p = await context.newPage()
   pages.push(p)
   await observe(p)
+  await mockArt(p)
   p.setDefaultTimeout(10000)
   p.on('pageerror', (err) => {
     console.log('JS error', err.message)
@@ -55,6 +57,7 @@ try {
   host.on('worker', () => startup.push('worker'))
   host.on('websocket', () => startup.push('socket'))
   host.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/app.js') startup.push('room')
     if (r.url().includes('/music/')) startup.push('music')
   })
   await host.goto(url)
@@ -71,15 +74,14 @@ try {
   assert.equal(await host.evaluate(() => document.documentElement.scrollWidth), 390)
   await host.getByRole('button', { name: '预览 星光' }).click()
   assert.equal(await host.textContent('.demoWords b'), '街角钟声绕了好几圈')
-  await host.click('#joinRoom')
-  assert.equal(await host.isVisible('#dialogQR'), false)
-  await host.click('#close')
+  assert.equal(await host.locator('#joinRoom').count(), 0)
   await host.setViewportSize({ width: 1440, height: 900 })
   assert.deepEqual(startup, [])
   assert.equal(await host.textContent('#roomNumber'), '')
   await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')
   assert.equal(startup.filter((v) => v === 'worker').length, 1)
+  assert.equal(startup.filter((v) => v === 'room').length, 1)
   assert.equal(await host.isVisible('#toast'), false)
   const room = await host.textContent('#roomNumber')
   assert.match(room, /^房间 [1-9]\d{5}$/)
@@ -103,12 +105,7 @@ try {
     console.log('offer QR chars:', offer.length)
     if (!admin) await host.screenshot({ path: 'test-results/invite.png' })
     const phone = await page(true)
-    if (admin) {
-      await phone.goto(url)
-      await phone.click('#joinRoom')
-      await phone.fill('#raw', offer)
-      await phone.click('#go')
-    } else await phone.goto(offer.startsWith('http') ? offer : url + '#join=' + offer)
+    await phone.goto(offer.startsWith('http') ? offer : url + '#join=' + offer)
     const answer = await decode(phone)
     console.log('answer QR chars:', answer.length)
     if (admin) {
@@ -186,6 +183,30 @@ try {
   const admin = await pair(host, true)
   await host.getByText('2 人在线').waitFor()
   for (const p of [phone, admin]) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
+  await identify(phone, '小林')
+  await identify(admin, '房主测试')
+  await admin.click('#pending')
+  await admin.click('#phoneManage')
+  await admin.getByRole('button', { name: /移除 小林/ }).click()
+  await admin.click('#cancelKick')
+  assert.equal(await admin.locator('[data-action=kick]').count(), 1)
+  await admin.click('#close')
+  await admin.click('#pick')
+  if (process.env.TEST_SITE) {
+    const spare = await page(true)
+    const old = await decode(host, '#pinCode')
+    await spare.goto(old)
+    await identify(spare, '小林')
+    await admin.click('#pending')
+    await admin.click('#phoneManage')
+    await admin.getByRole('button', { name: /移除 小林 · 4 号/ }).click()
+    await admin.click('#confirmKick')
+    await spare.getByText('已被房主移出房间').waitFor()
+    await host.getByText('2 人在线').waitFor()
+    assert.ok((await decode(host, '#pinCode')) !== old)
+    await admin.click('#pick')
+    await spare.context().browser().close()
+  }
   // Block further HTTP on the phones; only the host may request audio.
   for (const p of [phone, admin]) await p.route('**/*', (r) => r.abort())
   const media = []
@@ -283,6 +304,7 @@ try {
     otherPhone = await page(true)
     await otherPhone.goto(link)
   } else otherPhone = await pair(other)
+  await identify(otherPhone, '小林')
   await otherPhone.locator('#phoneRoom').filter({ hasText: otherRoom }).waitFor({ timeout: 22000 })
   await Promise.all([
     admin.getByRole('button', { name: '点歌 晚风来信' }).click(),
@@ -296,7 +318,7 @@ try {
   await host.locator('#upNext').filter({ hasText: '星光' }).waitFor()
   await admin.locator('[data-cmd=play]').click()
   await host.waitForFunction(() => document.querySelector('#audio').paused)
-  assert.equal(await other.textContent('#upNext'), '等你来点')
+  assert.equal(await other.textContent('#upNext'), '暂无待播歌曲')
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
   await host.mouse.move(200, 80)
   await host.click('#settings')
@@ -304,8 +326,12 @@ try {
   await host.click('#cancelEnd')
   assert.equal(await host.textContent('#upNext'), '星光')
   await host.click('#settings')
-  await host.click('#replaceRoom')
-  await Promise.all([host.waitForEvent('load'), host.click('#newRoom')])
+  assert.equal(await host.locator('#replaceRoom,#join').count(), 0)
+  await host.click('#end')
+  await Promise.all([host.waitForEvent('load'), host.click('#returnHome')])
+  await host.waitForSelector('#createRoom')
+  assert.equal(await host.evaluate(() => localStorage.getItem('ktvtower.host.v1')), null)
+  await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')
   assert.notEqual(await host.textContent('#roomNumber'), room)
   await host.locator('#upNext').filter({ hasText: '用手机扫码选歌' }).waitFor()
@@ -405,6 +431,7 @@ try {
   await host.waitForSelector('#roomNumber:visible')
   const leaseGuest = process.env.TEST_SITE ? await page(true) : await pair(host)
   if (process.env.TEST_SITE) await leaseGuest.goto(await decode(host, '#pinCode'))
+  await identify(leaseGuest, '小林')
   await leaseGuest.waitForSelector('#songs .row')
   await host.evaluate(() => {
     const now = Date.now

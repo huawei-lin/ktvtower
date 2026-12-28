@@ -1,5 +1,5 @@
 import groups from './songbook.json' with { type: 'json' }
-import { media } from '../shared/media.js'
+import { media } from '../../shared/media.js'
 
 const compact = (value) =>
   value
@@ -66,7 +66,7 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
   for (const item of options.values()) {
     if (
       (mode === 'lyrics' && !item.lyrics) ||
-      (mode === 'mv' && !['yt', 'bv'].includes(item.provider))
+      (mode === 'mv' && !['yt', 'bv', 'qq'].includes(item.provider))
     )
       continue
     let rank = 0
@@ -82,7 +82,9 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
         break
       }
     }
-    if (!Number.isFinite(rank) && !online.some((x) => x.id === item.id)) continue
+    if (online.some((x) => x.id === item.id))
+      rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
+    if (!Number.isFinite(rank)) continue
     const order = item.lyrics
       ? words.length
         ? -1

@@ -1,6 +1,7 @@
 import {
   createElement,
   createIcons,
+  Search,
   ArrowRight,
   ArrowUpRight,
   Monitor,
@@ -20,8 +21,6 @@ import {
   Volume2,
   VolumeX,
   SlidersHorizontal,
-  Maximize,
-  Minimize,
   X,
   Plus,
   Pencil,
@@ -30,6 +29,7 @@ import {
 } from 'lucide'
 
 const icons = {
+  Search,
   ArrowRight,
   ArrowUpRight,
   Monitor,
@@ -49,8 +49,6 @@ const icons = {
   Volume2,
   VolumeX,
   SlidersHorizontal,
-  Maximize,
-  Minimize,
   X,
   Plus,
   Pencil,

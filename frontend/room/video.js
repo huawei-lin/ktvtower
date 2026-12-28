@@ -1,9 +1,9 @@
-import { frameURL } from '../shared/media.js'
-import { $ } from './ui.js'
+import { frameURL } from '../../shared/media.js'
+import { $ } from '../ui.js'
 
 // Keep the third-party player in its own origin, away from host storage and room secrets.
 export function createVideo(track, position, volume, changed, ended) {
-  const manual = track.provider === 'bv'
+  const manual = track.provider !== 'yt'
   const url = frameURL(track.id, location.origin, position)
   const frame = document.createElement('iframe')
   frame.title = track.artist + ' · ' + track.title
@@ -19,7 +19,7 @@ export function createVideo(track, position, volume, changed, ended) {
     position,
     paused: false,
     manual,
-    notice: manual ? '在视频中控制播放，结束后请手动切歌' : '正在连接 YouTube…',
+    notice: manual ? '在视频中控制播放，结束后请手动切歌' : '正在加载视频…',
     play() {
       desired = true
       command('playVideo')
@@ -56,11 +56,12 @@ export function createVideo(track, position, volume, changed, ended) {
   function command(func, args = []) {
     if (ready) post({ event: 'command', func, args })
   }
-  function status(notice, paused) {
+  function status(notice, paused, alert = false) {
     if (closed || (player.notice === notice && player.paused === paused)) return
     player.notice = notice
     player.paused = paused
-    $('videoNote').textContent = notice
+    $('videoNote').hidden = !alert
+    $('videoNote').textContent = alert ? notice : ''
     changed()
   }
   function receive(event) {
@@ -83,7 +84,10 @@ export function createVideo(track, position, volume, changed, ended) {
     if (data.event === 'onError' || data.event === 'onAutoplayBlocked') {
       clearTimeout(timeout)
       status(
-        data.event === 'onError' ? '此视频无法嵌入或播放，请切歌' : '请在大屏视频中点击播放',
+        data.event === 'onError'
+          ? '此视频无法嵌入或播放，请在手机选择其他歌曲'
+          : '请在大屏视频中点击播放',
+        true,
         true
       )
       return
@@ -98,7 +102,7 @@ export function createVideo(track, position, volume, changed, ended) {
       ended()
     } else if (state === 1 || state === 2) {
       clearTimeout(timeout)
-      status(state === 1 ? 'YouTube · MV 播放中' : '已暂停 · 可用手机继续播放', state === 2)
+      status(state === 1 ? 'MV 歌词请查看大屏' : '已暂停 · 可用手机继续播放', state === 2)
     }
   }
   if (!manual) {
@@ -112,11 +116,13 @@ export function createVideo(track, position, volume, changed, ended) {
       clearInterval(timer)
       status(
         ready ? '请在大屏视频中点击播放，或切歌' : '请用视频自带控件播放，无法加载时可切歌',
+        true,
         true
       )
     }, 8000)
   }
-  $('videoNote').textContent = player.notice
+  $('videoNote').hidden = true
+  $('videoNote').textContent = ''
   document.body.classList.add('video')
   $('cinema').hidden = false
   frame.src = url.href

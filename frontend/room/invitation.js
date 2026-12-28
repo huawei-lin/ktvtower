@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { listen } from './quick.js'
 import { invite } from './pair.js'
-import { $, modal, toast } from './ui.js'
+import { $, modal, toast } from '../ui.js'
 
 function render(canvas, link) {
   QRCode.toCanvas(canvas, link, { scale: 10, margin: 4, errorCorrectionLevel: 'M' })
@@ -22,7 +22,7 @@ export function invitations(register, session) {
       ? '已暂停加入'
       : url
         ? '放大扫码'
-        : '邀请朋友'
+        : '邀请成员'
     if (!$('roomLink')) return
     $('roomLink').hidden = !url
     $('copyLink').disabled = !url
@@ -30,11 +30,11 @@ export function invitations(register, session) {
     $('summary').textContent = url
       ? session.data.localOnly
         ? '仅限局域网直连。请连接大屏所在的 Wi-Fi 后扫码。'
-        : '手机扫码或打开邀请链接就能点歌，使用移动网络也可以。请只分享给信任的朋友。'
+        : '手机扫码或打开邀请链接就能点歌，使用移动网络也可以。请勿公开邀请链接。'
       : !wanted
         ? '双向扫码不需要在线配对服务。每台手机单独配对一次。'
         : stalled
-          ? '暂时连不上配对服务。已连接的朋友可以继续点歌，新朋友请用双向扫码。'
+          ? '暂时连不上配对服务。已连接的成员可以继续点歌，新成员请用双向扫码。'
           : '正在准备共享二维码…'
   }
   function start() {
@@ -58,7 +58,7 @@ export function invitations(register, session) {
     session.rotate(!wanted)
     start()
     toast(
-      locked ? '已暂停新成员加入，已连接的朋友可以继续点歌' : '旧邀请已失效，已连接的朋友不受影响'
+      locked ? '已暂停新成员加入，已连接的成员可以继续点歌' : '旧邀请已失效，已连接的成员不受影响'
     )
   }
   function open() {
@@ -82,7 +82,7 @@ export function invitations(register, session) {
         await navigator.clipboard.writeText(url)
         toast('邀请链接已复制')
       } catch {
-        toast('复制失败，请让朋友直接扫码')
+        toast('复制失败，请直接扫码')
       }
     }
     $('rotate').disabled = !wanted
@@ -90,7 +90,7 @@ export function invitations(register, session) {
       stop?.()
       session.rotate(false)
       start()
-      toast('旧码已失效，已连接的朋友不受影响')
+      toast('旧码已失效，已连接的成员不受影响')
     }
     $('toggle').textContent = wanted ? '关闭在线配对' : '启用一次扫码'
     $('toggle').onclick = () => {

@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
-import { link } from '../shared/rtc.js'
-import { $, modal, close, toast } from './ui.js'
+import { link } from '../../shared/rtc.js'
+import { $, modal, close, toast } from '../ui.js'
 
 function uid() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) =>
@@ -55,19 +55,19 @@ export function invite(onConnect, admin = false) {
   }
   let peer, handle
   modal(
-    admin ? '配对房主手机' : '邀请朋友',
+    admin ? '配对房主手机' : '邀请成员',
     '<div class="steps"><span class="here">1　手机扫电脑</span><span>2　电脑扫手机</span></div>' +
       '<p class="help" id="steps">连上同一 Wi-Fi，用手机相机扫描下方二维码。</p>' +
       '<canvas hidden id="code" aria-label="邀请二维码"></canvas>' +
       '<video hidden playsinline muted id="camera"></video>' +
       '<div role="status" id="status">正在生成本次邀请…</div>' +
       '<div class="actions"><button class="primary" id="scan" disabled>打开摄像头扫手机</button><button id="refresh">换一张码</button></div>' +
-      '<details id="manual"><summary>没有摄像头？手动配对</summary><p class="help">把邀请发给朋友，让对方打开链接，复制手机上的配对码发回来。</p>' +
+      '<details id="manual"><summary>没有摄像头？手动配对</summary><p class="help">将邀请链接发给对方，请对方打开链接并发回配对码。</p>' +
       copyArea +
       '<textarea id="input" rows="2" aria-label="回执" placeholder="在这里粘贴手机发回的配对码"></textarea><div class="actions"><button id="accept">连接这台手机</button></div></details>' +
       (admin
-        ? '<p class="help">房主码能控制播放。请先暂停投屏，只用自己的手机扫码。</p>'
-        : '<p class="help">一次只连一台手机。连接成功后，再点「邀请朋友」添加下一位。</p>'),
+        ? '<p class="help">房主手机可控歌和移除普通成员。请先暂停投屏，只用自己的手机扫码。</p>'
+        : '<p class="help">一次只连一台手机。连接成功后，再点「邀请成员」添加下一位。</p>'),
     dispose
   )
   const status = $('status')
@@ -79,7 +79,7 @@ export function invite(onConnect, admin = false) {
         connected = true
         handle = onConnect(id, admin, peer)
         close()
-        toast(admin ? '房主手机已连接，可以遥控播放了' : '手机已连接，朋友可以点歌了')
+        toast(admin ? '房主手机已连接，可以遥控播放了' : '手机已连接')
       },
       received: (msg) => handle?.message(msg),
       closed() {
@@ -181,8 +181,7 @@ export function invite(onConnect, admin = false) {
       const url = local ? code : location.href.split('#')[0] + '#join=' + code
       drawCode(url)
       if (local) {
-        $('steps').textContent =
-          '在另一台设备打开同一网页，点「加入房间」，粘贴下方的邀请。'
+        $('steps').textContent = '在另一台设备打开同一网页，在网址末尾加上 #join= 和下方的邀请。'
         $('manual').open = true
       }
       status.textContent = local
@@ -200,10 +199,10 @@ export function connect(raw, client) {
     active = true,
     peer
   modal(
-    '还差一步，就能点歌',
+    '完成双向配对',
     '<p class="help">请房主在电脑上点「打开摄像头扫手机」，然后把下面的配对码对准电脑摄像头。</p>' +
       '<canvas id="code" hidden aria-label="回执二维码"></canvas><div id="status" role="status">正在生成配对码…</div>' +
-      '<details id="manual"><summary>电脑扫不到？复制配对码</summary><p class="help">把这段文字发给房主，粘贴到电脑的「手动配对」中。</p>' +
+      '<details id="manual"><summary>手动复制配对码</summary><p class="help">把这段文字发给房主，粘贴到电脑的「手动配对」中。</p>' +
       copyArea +
       '</details>',
     () => {

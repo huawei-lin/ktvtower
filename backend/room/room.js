@@ -1,4 +1,5 @@
-import { media } from '../shared/media.js'
+import { displayName } from '../../shared/name.js'
+import { media } from '../../shared/media.js'
 
 // Only the host owns this state. A peer identity is bound to its data channel.
 export class Room {
@@ -17,8 +18,8 @@ export class Room {
 
   claimControl(peer, cmd) {
     if (!this.canControl(peer)) return '仅房主可控歌'
-    if (!this.current || cmd.id !== this.current.seq) return '已经换歌了'
-    if (cmd.control !== this.control) return '有人刚刚操作了播放器，请重试'
+    if (!this.current || cmd.id !== this.current.seq) return '当前歌曲已切换'
+    if (cmd.control !== this.control) return '播放状态已更新，请重试'
     this.control++
   }
 
@@ -28,7 +29,7 @@ export class Room {
   }
 
   connect(id, admin) {
-    this.guests.set(id, { admin, name: '歌友' + ++this.serial })
+    this.guests.set(id, { admin, name: '' })
   }
 
   playNext() {
@@ -48,8 +49,11 @@ export class Room {
     if (op === 'share' && peer === 'host') {
       this.sharedControls = !!cmd.value
     } else if (op === 'name' && guest) {
-      guest.name = String(cmd.value).trim().slice(0, 16) || guest.name
+      const name = displayName(cmd.value)
+      if (!name) return '请先填写昵称'
+      guest.name = name
     } else if (op === 'add') {
+      if (guest && !guest.name) return '请先填写昵称'
       if (!this.tracks.length) return '大屏正在加载曲库，请稍后再点'
       const extra = media(id, cmd.value)
       const known = this.tracks.some((t) => t.id === id)
@@ -73,8 +77,8 @@ export class Room {
         this.queue.unshift(item)
       }
     } else if ((op === 'next' && this.canControl(peer)) || (op === 'finished' && peer === 'host')) {
-      if (!this.current || id !== this.current.seq) return '已经换歌了'
-      if (op === 'next' && performance.now() < this.skipAfter) return '刚刚切过歌，请稍等一下'
+      if (!this.current || id !== this.current.seq) return '当前歌曲已切换'
+      if (op === 'next' && performance.now() < this.skipAfter) return '切歌过于频繁，请稍后重试'
       if (peer !== 'host') {
         const error = this.claimControl(peer, cmd)
         if (error) return error

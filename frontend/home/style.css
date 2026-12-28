@@ -168,11 +168,6 @@ body:not(.landing) #home {
     0 6px 18px #6b3cea40,
     inset 0 1px 0 #ffffff55;
 }
-#joinRoom {
-  background: #ffffffee;
-  border: 1px solid #dcdbea;
-  box-shadow: 0 2px 4px #2d167009;
-}
 .homeActions button:hover {
   transform: translateY(-2px);
   box-shadow: 0 6px 22px #5b38cc30;
@@ -216,7 +211,7 @@ body:not(.landing) #home {
   border-radius: 1.6em 1.6em 0 0;
   background: #19182e;
 }
-.browserBar span {
+.browserBar > span {
   width: 0.83em;
   height: 0.83em;
   background: #67627e;
@@ -393,11 +388,43 @@ body:not(.landing) #home {
     radial-gradient(circle at 62% 31%, #ffeacd 12%, transparent 14%),
     linear-gradient(149deg, transparent 60%, #33294b 61%), linear-gradient(#584889, #ffa799);
 }
-#demoSongs button:nth-child(2) .art {
-  filter: hue-rotate(65deg);
+
+.art {
+  width: 5.1em;
+  overflow: hidden;
 }
-#demoSongs button:nth-child(3) .art {
-  filter: hue-rotate(278deg);
+.art > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#demoMV {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.demoStage:has(#demoMV:not([hidden])):after {
+  content: '';
+  position: absolute;
+  inset: 60% 0 0;
+  background: linear-gradient(transparent, #100c21dd);
+  pointer-events: none;
+}
+.demoTrack {
+  z-index: 1;
+}
+#demoSongs button {
+  min-height: 5.1em;
+  padding: 0.66em 0;
+}
+.demoNow b {
+  margin: 0.3em 0 0.2em;
+}
+.demoPick {
+  padding: 0.7em 0 0.4em;
 }
 .pickIcon {
   margin-left: auto;
@@ -725,4 +752,11 @@ body:not(.landing) #home {
   .homeBar {
     gap: 8px;
   }
+}
+
+#siteHost {
+  max-width: 25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

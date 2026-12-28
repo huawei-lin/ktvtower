@@ -1,0 +1,174 @@
+import { $, toast } from '../ui.js'
+import { searchSongs, singers } from './search.js'
+import { resultTrack } from './online.js'
+import { validQuery } from '../../shared/media.js'
+
+export async function lookup(path, signal) {
+  const response = await fetch('/api/' + path, {
+    credentials: 'omit',
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(7500)])
+      : AbortSignal.timeout(7500),
+  })
+  if (!response.ok) throw Error('查询失败')
+  return response.json()
+}
+
+let serial = 0
+export function picker(root, render, send, recommend = false, enabled) {
+  if (recommend) {
+    root.insertAdjacentHTML(
+      'beforebegin',
+      '<h3>精选 MV</h3><p class="help">按曲目推荐，点 ＋ 加入歌单</p>'
+    )
+    return (tracks) =>
+      tracks.length
+        ? searchSongs(tracks, '', 'mv')
+            .filter((t) => enabled().includes(t.provider))
+            .slice(0, 20)
+        : []
+  }
+  root.insertAdjacentHTML(
+    'beforebegin',
+    `
+    <div class="searchBox"><input id="search" type="search" maxlength="80" enterkeyhint="search" placeholder="搜歌名、歌手或拼音首字母" aria-label="搜索歌名、歌手或拼音首字母"><button class="primary" id="onlineSearch">搜索</button></div>
+    <div id="filters">
+      <button data-mode="all" aria-pressed="true">全部</button>
+      <button data-mode="singer" aria-pressed="false">歌手</button>
+      <button data-mode="mv" aria-pressed="false">MV</button>
+      <button data-mode="lyrics" aria-pressed="false">同步歌词</button>
+    </div>
+    <div id="singers" hidden></div>
+    <div id="searchTools"><span id="matches" role="status"></span></div>
+    <p id="searchStatus" hidden role="status"></p>`
+  )
+  root.insertAdjacentHTML(
+    'afterend',
+    '<button class="secondary" id="more" hidden>显示更多</button>'
+  )
+  const input = $('search'),
+    filters = $('filters'),
+    artists = $('singers'),
+    more = $('more'),
+    external = $('onlineSearch'),
+    status = $('searchStatus')
+  let limit = 18,
+    mode = 'all',
+    online = [],
+    request,
+    timer,
+    deadline
+  function select(next) {
+    mode = next
+    for (const b of filters.children)
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
+    artists.hidden = mode !== 'singer'
+    if (mode === 'singer') input.value = ''
+    reset()
+  }
+  for (const artist of singers) {
+    const b = document.createElement('button')
+    b.textContent = artist
+    b.onclick = () => {
+      input.value = artist
+      select('all')
+    }
+    artists.append(b)
+  }
+  filters.onclick = (e) => {
+    if (e.target.dataset.mode) select(e.target.dataset.mode)
+  }
+  function cancel() {
+    clearTimeout(timer)
+    clearTimeout(deadline)
+    if (request) send({ op: 'cancelSearch' })
+    request = null
+  }
+  function note(text) {
+    status.hidden = !text
+    status.textContent = text
+  }
+  function reset(immediate = false, composing = false) {
+    cancel()
+    online = []
+    limit = 18
+    const q = input.value.trim()
+    note('')
+    if (mode !== 'lyrics' && mode !== 'singer' && q && !composing) {
+      if (!validQuery(q)) note('请输入歌名或歌手，请勿输入链接。')
+      else if (immediate || q.length > 1 || /\p{Script=Han}/u.test(q)) {
+        note('正在搜索多个平台…')
+        timer = setTimeout(
+          () => {
+            request = ++serial
+            if (!send({ op: 'search', id: request, q, mv: mode === 'mv' })) {
+              request = null
+              note('连接大屏后可在线搜索。')
+              render()
+              return
+            }
+            deadline = setTimeout(() => {
+              cancel()
+              note('在线搜索超时，可重新搜索。')
+              render()
+            }, 10000)
+          },
+          immediate ? 0 : 400
+        )
+      }
+    }
+    render()
+  }
+  input.oninput = (e) => {
+    if (mode === 'singer') select('all')
+    reset(false, e.isComposing)
+  }
+  input.oncompositionend = () => reset()
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) external.click()
+  }
+  external.onclick = () => {
+    if (!input.value.trim()) return toast('请输入歌名或歌手')
+    input.blur()
+    reset(true)
+  }
+  more.onclick = () => {
+    limit += 24
+    render()
+  }
+  function results(tracks) {
+    const browse = mode === 'singer'
+    root.hidden = browse
+    $('searchTools').hidden = browse
+    if (browse) {
+      more.hidden = true
+      return []
+    }
+    const results = tracks.length
+      ? searchSongs(tracks, input.value, mode, online).filter(
+          (t) => !t.provider || enabled().includes(t.provider)
+        )
+      : []
+    $('matches').textContent = !tracks.length
+      ? ''
+      : (input.value.trim() ? '找到 ' + results.length + ' 首' : '共 ' + results.length + ' 首') +
+        ' · 点 ＋ 排歌'
+    root.hidden = !results.length && !!status.textContent
+    more.hidden = limit >= results.length
+    return results.slice(0, limit)
+  }
+
+  results.reset = reset
+  results.dispose = cancel
+  results.receive = (msg) => {
+    if (!request || msg.id !== request || !input.isConnected) return
+    online.push(...msg.tracks.map(resultTrack).filter(Boolean))
+    if (msg.done) {
+      clearTimeout(deadline)
+      request = null
+      note(msg.partial ? '部分平台暂时不可用，可重试或选择已有结果。' : '')
+    }
+    render()
+  }
+  return results
+}

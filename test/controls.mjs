@@ -44,12 +44,16 @@ export function verify() {
     'details',
     'github',
     'licence',
+    'kick',
+    'lxSite',
     '#guide',
     '#faq',
     '#home',
     '#privacy',
   ])
-  for (const name of readdirSync('frontend').filter((n) => /\.(js|html)$/.test(n))) {
+  for (const name of readdirSync('frontend', { recursive: true }).filter((n) =>
+    /\.(js|html)$/.test(n)
+  )) {
     const src = readFileSync('frontend/' + name, 'utf8')
     for (const [tag] of src.matchAll(/<(?:button|input|textarea)\b[^>]*>/g)) {
       if (/\breadonly\b/.test(tag)) continue
