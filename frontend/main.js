@@ -1,3 +1,4 @@
+import { routes } from './routes.js'
 import { home } from './home/home.js'
 import { homeCopy, pageLang } from './home/copy.js'
 import { remembered, forget } from './session.js'
@@ -57,9 +58,8 @@ if (invitation() || (!mobile && navigator.locks && remembered())) {
   $('home').hidden = true
   enter()
 } else {
-  if (location.pathname === '/en/') history.replaceState(null, '', '/en')
-  else if (location.pathname !== '/' && location.pathname !== '/en')
-    history.replaceState(null, '', '/')
+  const path = location.pathname === routes.english + '/' ? routes.english : t().path
+  if (location.pathname !== path) history.replaceState(null, '', path)
   home(enter)
 }
 window.addEventListener('hashchange', () => {

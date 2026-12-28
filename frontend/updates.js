@@ -1,3 +1,4 @@
+import { routes } from './routes.js'
 import { $, toast } from './ui.js'
 
 async function download(path, cache = 'reload') {
@@ -24,7 +25,7 @@ async function prepare({ version, runtime, files }) {
   if (!files?.['main.js'] || !files['app.js']) return
   const reload = !runtime || runtime !== document.documentElement.dataset.runtime
   const [html] = await Promise.all([
-    download(reload ? location.pathname : './').then((r) => r.text()),
+    download(reload ? location.pathname : routes.home).then((r) => r.text()),
     ...Object.entries(files).map(([name, hash]) => script(name, hash)),
   ])
   if (!html.includes('data-version="' + version + '"')) return

@@ -711,21 +711,21 @@ header #update button {
   pointer-events: auto;
 }
 @media (max-width: 850px) {
-  body:not(.video) header:has(#update:not([hidden])) .brand {
+  body:not(.theater) header:has(#update:not([hidden])) .brand {
     font-size: 0;
     gap: 0;
   }
 }
 @media (max-width: 480px) {
-  .hosting:not(.video) header:has(#update:not([hidden])) #invite {
+  .hosting:not(.theater) header:has(#update:not([hidden])) #invite {
     font-size: 0;
     gap: 0;
     padding: 9px;
   }
-  .hosting:not(.video) header:has(#update:not([hidden])) #invite svg {
+  .hosting:not(.theater) header:has(#update:not([hidden])) #invite svg {
     display: block;
   }
-  body:not(.video) header:has(#update:not([hidden])) {
+  body:not(.theater) header:has(#update:not([hidden])) {
     column-gap: 5px;
   }
   header #update button {
@@ -844,10 +844,10 @@ header #update button {
   background: #f5f1ff;
 }
 
-.video:has(#update:not([hidden])) {
+.theater:has(#update:not([hidden])) {
   --update-height: clamp(38px, 5vh, 52px);
 }
-.video #update {
+.theater #update {
   position: fixed;
   inset: var(--topbar) 0 auto;
   height: var(--update-height);
@@ -857,11 +857,11 @@ header #update button {
   border-bottom: 1px solid #dfcdff26;
   background: linear-gradient(90deg, #251e38, #35294e 50%, #251e38);
 }
-.video #update span {
+.theater #update span {
   display: inline;
   color: #e9e1fa;
 }
-.video #update button {
+.theater #update button {
   min-height: 0;
   padding: 4px 15px;
 }

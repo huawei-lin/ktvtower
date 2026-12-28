@@ -26,7 +26,7 @@ Queue songs and follow synced lyrics on your phone while the MV plays on your co
 
 ## Synced Lyrics
 
-Open **Lyrics** on your phone. The host browser uses embedded track lyrics first. With **LRCLIB Synced Lyrics** enabled in Room Settings (the default), it sends the song title and artist to [LRCLIB](https://lrclib.net/docs) and checks the duration. The big screen shows the video, including any captions already in the video.
+Open **Lyrics** on your phone. The host browser uses embedded track lyrics first. With **LRCLIB Synced Lyrics** enabled in Room Settings (the default), it sends the song title and artist to [LRCLIB](https://lrclib.net/docs) and checks the duration. MVs keep their own captions on the big screen. For Apple Music, the same area shows the current line highlighted in the center, with up to five lines above and below. In Room Settings, the host can use A− and A+ to adjust the big-screen lyrics from 80% to 140%. The room remembers the setting without changing text on phones.
 
 **Adjust timing** Drag the lyrics until the line you want is centered. Tap the checkmark on the left as that line starts. Scrolling or tapping the words alone never changes timing. After about 4 seconds of inactivity, the lyrics follow playback again. The checkmark applies the adjustment immediately. You can also adjust the timing in 0.5-second steps. Changes apply to all phones for the current song only and never seek the player. When shared controls are off, only administrators can adjust timing. If several phones adjust the same timing, the first valid change received by the host wins. Other phones follow the new timing and can select a line again.
 

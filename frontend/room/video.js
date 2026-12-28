@@ -55,6 +55,7 @@ export function createVideo(track, position, volume, changed, ended) {
       frame.remove()
       document.body.classList.remove('video')
       $('cinema').hidden = true
+      $('videoNote').hidden = true
     },
   }
   function post(payload) {

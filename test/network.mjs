@@ -74,6 +74,8 @@ try {
   assert.equal(await invalid.isVisible('#retry'), false)
   await invalid.click('#phoneHome')
   await invalid.waitForSelector('#homeHint.phoneHint:visible')
+  assert.equal(invalid.url(), url)
+  assert.equal(await invalid.textContent('#siteHost'), new URL(url).host)
   const lost = await device('no-rtc')
   await lost.addInitScript(() => {
     const WebSocketOriginal = window.WebSocket

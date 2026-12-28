@@ -1,3 +1,4 @@
+import { routes, invitationUrl } from '../routes.js'
 import { bindFeedback } from './feedback.js'
 import { lyricSource, lyricInbox, adjustTiming, lyricSeconds } from './song-sheet.js'
 import { phoneLyrics } from './phone-lyrics.js'
@@ -29,7 +30,7 @@ function paint() {
 }
 const homePage = $('home')
 function enterStage() {
-  history.replaceState(null, '', guest ? '/remote' + location.hash : '/screen')
+  history.replaceState(null, '', guest ? routes.remote + location.hash : routes.screen)
   document.title = guest ? 'KTV Tower · 点歌台' : 'KTV Tower · 房间大屏'
   homePage.remove()
   if (guest) $('hostNav').before($('update'))
@@ -326,8 +327,26 @@ function restoreApple(onDone) {
     })
     .catch(() => {})
 }
+const lyricSizes = [80, 90, 100, 110, 120, 130, 140]
+function applyLyricSize() {
+  const size = session.data.lyricSize
+  $('lyricBox').style.setProperty('--lyric-scale', size / 100)
+  if (!$('lyricSize')) return
+  $('lyricSize').value = size + '%'
+  $('smallerLyrics').disabled = size === lyricSizes[0]
+  $('largerLyrics').disabled = size === lyricSizes.at(-1)
+}
+function stepLyricSize(direction) {
+  const next = lyricSizes[lyricSizes.indexOf(session.data.lyricSize) + direction]
+  if (!next) return
+  session.data.lyricSize = next
+  session.save()
+  applyLyricSize()
+}
 function host(saved) {
   session = hostSession(saved)
+  if (!lyricSizes.includes(session.data.lyricSize)) session.data.lyricSize = 100
+  applyLyricSize()
   lookup('sources')
     .then((info) => {
       hasJamendo = !!info.jamendo
@@ -502,7 +521,7 @@ function phone(resumingUpdate) {
     ended = true
     clearTimeout(retryTimer)
     memory.clear()
-    history.replaceState(null, '', '/')
+    history.replaceState(null, '', routes.home)
     location.reload()
   }
   $('checkRoom').onclick = () => check()
@@ -633,7 +652,7 @@ function phone(resumingUpdate) {
       if (msg.type === 'invitation' || msg.type === 'welcome') {
         const token = msg.url?.split('#r=')[1]
         if ($('shareText')?.value && msg.url !== shareUrl) close()
-        shareUrl = validInvitation(token) ? location.origin + '/remote#r=' + token : null
+        shareUrl = validInvitation(token) ? invitationUrl(token) : null
         if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
         if (shareUrl && token !== sharedCode) {
           memory.rotate(token)
@@ -1080,6 +1099,23 @@ function range(el, value) {
   el.value = value
   el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
 }
+let stageSheet, stageIndex
+function showNearbyLyrics(rows, sheet, index) {
+  if (sheet === stageSheet && index === stageIndex) return
+  stageSheet = sheet
+  stageIndex = index
+  for (const direction of [-1, 1]) {
+    const lines = []
+    for (let i = index + direction; rows[i] && lines.length < 5; i += direction) {
+      if (!rows[i].text) continue
+      const span = document.createElement('span')
+      span.textContent = rows[i].text
+      lines.push(span)
+    }
+    if (direction < 0) lines.reverse()
+    $(direction < 0 ? 'before' : 'after').replaceChildren(...lines)
+  }
+}
 function tick(force = false) {
   const { current } = state
   if (current && !track) return
@@ -1108,18 +1144,24 @@ function tick(force = false) {
   const line = current
     ? presentation.lines(rows, lyricTime, track.title)
     : ['', '等待点歌', '请用手机扫码或打开邀请链接']
-  const screenLyrics = track?.provider === 'am' && rows.length > 0
-  const headline = current ? (screenLyrics ? line[1] : track.title) : '等待点歌'
+  const lineIndex = sheet ? rows.findLastIndex((row) => row.at <= lyricTime) : undefined
+  const lyricStage = track?.provider === 'am' && !homePage.isConnected
+  document.body.classList.toggle('theater', !!video || lyricStage)
+  const headline = current ? (lyricStage ? line[1] : track.title) : '等待点歌'
   if ($('line').textContent !== headline) {
     $('line').textContent = headline
     $('line').classList.toggle('long', headline.length > 16)
   }
-  $('before').textContent = current ? (screenLyrics ? line[0] : track.artist) : ''
-  $('after').textContent = current
-    ? screenLyrics
-      ? line[2]
-      : '来自 ' + current.name
-    : '请用手机扫码或打开邀请链接'
+  if (lyricStage && sheet) showNearbyLyrics(rows, sheet, lineIndex)
+  else {
+    stageSheet = undefined
+    $('before').textContent = current ? track.artist : ''
+    $('after').textContent = current
+      ? lyricStage
+        ? line[2]
+        : '来自 ' + current.name
+      : '请用手机扫码或打开邀请链接'
+  }
   $('title').textContent = track?.title || ''
   $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
   $('elapsed').textContent = fmt(pos)
@@ -1145,7 +1187,7 @@ function tick(force = false) {
     position: sheet && timed ? lyricPosition : undefined,
     offset,
     timingVersion: sheet ? timingVersion : undefined,
-    lineIndex: sheet ? rows.findLastIndex((row) => row.at <= lyricTime) : undefined,
+    lineIndex,
     lines: sheet ? line : null,
     browsing: homePage.isConnected,
     lyric: homePage.isConnected
@@ -1458,6 +1500,11 @@ $('settings').onclick =
             : '') +
           '<label class="bar"><span>LRCLIB 同步歌词</span><input type="checkbox" id="lrclib"></label>' +
           '<p class="help">使用歌名和歌手查询歌词。匹配后可在手机「歌词」页查看和校准。</p>' +
+          '<div class="bar lyricSize"><span>大屏歌词字号</span>' +
+          '<div role="group" aria-label="大屏歌词字号">' +
+          '<button id="smallerLyrics" aria-label="减小歌词字号">A−</button>' +
+          '<output id="lyricSize" aria-label="当前字号"></output>' +
+          '<button id="largerLyrics" aria-label="增大歌词字号">A+</button></div></div>' +
           '<details id="platforms"><summary>音乐来源</summary><p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>' +
           '<label class="bar">QQ 音乐 MV<input type="checkbox" id="sourceQQ" value="qq"></label>' +
           '<label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt"></label>' +
@@ -1482,8 +1529,16 @@ $('settings').onclick =
           ' 人在线</h3><p class="help">管理员可控歌、删除待播歌曲和移除普通成员。断线后权限失效。</p>' +
           '<div class="actions"><button id="manage">管理成员</button></div>' +
           '<h3>管理房间</h3>' +
-          '<div class="actions"><button id="end">解散房间</button></div>'
+          '<div class="actions"><button id="end">解散房间</button></div>',
+        () => {
+          if ($('panel').contains($('timeline')))
+            document.querySelector('footer').prepend($('timeline'))
+        }
       )
+      if (track?.provider === 'am') $('volume').parentElement.after($('timeline'))
+      $('smallerLyrics').onclick = () => stepLyricSize(-1)
+      $('largerLyrics').onclick = () => stepLyricSize(1)
+      applyLyricSize()
       $('lrclib').checked = session.data.lrclib !== false
       $('lrclib').onchange = () => {
         session.data.lrclib = $('lrclib').checked

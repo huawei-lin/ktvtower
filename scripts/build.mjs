@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
+import { routes } from '../frontend/routes.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
 
 const bundle = async (entry, define = {}) =>
@@ -98,8 +99,20 @@ function buildPage(lang) {
     )
     .replace('<title>' + zh.title + '</title>', '<title>' + t.title + '</title>')
     .replace(
-      '<span>' + zh.updateReady + '</span><button id="upgrade" title="' + zh.reloadTitle + '">' + zh.reload + '</button>',
-      '<span>' + t.updateReady + '</span><button id="upgrade" title="' + t.reloadTitle + '">' + t.reload + '</button>'
+      '<span>' +
+        zh.updateReady +
+        '</span><button id="upgrade" title="' +
+        zh.reloadTitle +
+        '">' +
+        zh.reload +
+        '</button>',
+      '<span>' +
+        t.updateReady +
+        '</span><button id="upgrade" title="' +
+        t.reloadTitle +
+        '">' +
+        t.reload +
+        '</button>'
     )
     .replace('./main.js', './' + main)
     .replace('<!--HOME-->', () => renderHome(homeTemplate, lang))
@@ -153,14 +166,15 @@ await writeFile(
   ) + creditComment
 )
 await writeFile(
-  'dist/en.html',
+  'dist' + routes.english + '.html',
   enPage.replace(
     '<html lang="en">',
     '<html lang="en" data-version="' + version + '" data-runtime="' + runtime + '">'
   ) + creditComment
 )
 // Serve the same shell on direct navigation or refresh of either clean URL.
-for (const route of ['screen', 'remote']) await cp('dist/index.html', 'dist/' + route + '.html')
+for (const route of [routes.screen, routes.remote])
+  await cp('dist/index.html', 'dist' + route + '.html')
 await writeFile('dist/_headers', await readFile('public/_headers'))
 
 await cp('public/music', 'dist/music', { recursive: true })

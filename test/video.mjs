@@ -205,7 +205,9 @@ try {
                     artistName: '测试歌手',
                     duration: 240,
                     syncedLyrics:
-                      '[00:01.00]苹果歌词 A\n[00:18.50]苹果歌词 B\n[00:30.00]苹果歌词 C',
+                      '[00:01]第一行\n[00:02]第二行\n[00:04]第三行\n[00:06]第四行\n[00:08]第五行\n[00:09]\n' +
+                      '[00:12]苹果歌词 A\n[00:18.50]苹果歌词 B\n[00:30]苹果歌词 C\n' +
+                      '[00:32]第八行\n[00:34]第九行\n[00:36]第十行\n[00:38]第十一行',
                   },
                 ]
               : []
@@ -1030,6 +1032,77 @@ try {
   await phone.getByRole('button', { name: /点歌 苹果测试 .*Apple Music/ }).click()
   await host.locator('#line').filter({ hasText: '苹果歌词 A' }).waitFor()
   await host.locator('#after').filter({ hasText: '苹果歌词 B' }).waitFor()
+  assert.equal(await host.textContent('#mvTitle'), '苹果测试')
+  assert.ok(await host.isVisible('#mvSinger'))
+  assert.ok(await host.isVisible('#mvNext'))
+  assert.ok(await host.isHidden('footer'))
+  assert.ok(await host.isHidden('#cinema'))
+  assert.equal(await host.locator('#before span').count(), 5)
+  assert.equal(await host.textContent('#before span:last-child'), '第五行')
+  assert.equal(await host.locator('#after span').count(), 5)
+  await host.waitForSelector('#toast', { state: 'hidden' })
+  for (const [width, height] of sizes) {
+    await host.setViewportSize({ width, height })
+    for (const banner of [true, false]) {
+      assert.ok(
+        await host.evaluate((banner) => {
+          const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+          document.querySelector('#update').hidden = !banner
+          const area = rect('#lyricBox')
+          const line = rect('#line')
+          return (
+            area.width === innerWidth &&
+            Math.abs(area.top - rect(banner ? '#update' : 'header').bottom) < 1 &&
+            Math.abs(area.bottom - innerHeight) < 1 &&
+            Math.abs(line.top + line.bottom - area.top - area.bottom) < 1 &&
+            rect('#before span:last-child').bottom < line.top &&
+            rect('#after span:first-child').top > line.bottom &&
+            rect('#pin').bottom <= area.top &&
+            (innerHeight < 550 ||
+              (rect('#before span').top >= area.top &&
+                rect('#after span:last-child').bottom <= area.bottom))
+          )
+        }, banner),
+        'Lyrics stage ' + width + ' banner=' + banner
+      )
+    }
+  }
+  await host.screenshot({ path: 'test-results/stage-lyrics.png', mask: [host.locator('#pinCode')] })
+  await host.click('#settings')
+  await host.waitForSelector('#panel #seek:visible')
+  const fontSize = (selector) =>
+    host.locator(selector).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  const normal = await fontSize('#line')
+  const contextSize = await fontSize('#before')
+  assert.equal(await host.textContent('#lyricSize'), '100%')
+  await host.click('#smallerLyrics')
+  await host.click('#smallerLyrics')
+  assert.ok(await host.isDisabled('#smallerLyrics'))
+  assert.equal(await host.textContent('#lyricSize'), '80%')
+  assert.ok((await fontSize('#line')) < normal && (await fontSize('#before')) < contextSize)
+  for (let n = 0; n < 6; n++) await host.click('#largerLyrics')
+  assert.ok(await host.isDisabled('#largerLyrics'))
+  assert.equal(await host.textContent('#lyricSize'), '140%')
+  assert.ok((await fontSize('#line')) > normal && (await fontSize('#after')) > contextSize)
+  assert.equal(await host.textContent('#line'), '苹果歌词 A')
+  assert.equal(await host.evaluate(() => window.MusicKit.getInstance().currentPlaybackTime), 18)
+  await host.click('#close')
+  await host.click('#settings')
+  assert.equal(await host.textContent('#lyricSize'), '140%')
+  await host.uncheck('#lrclib')
+  assert.equal(await host.locator('#lyricBox span').count(), 0)
+  assert.equal(await host.textContent('#after'), '暂无同步歌词')
+  await host.check('#lrclib')
+  await host.click('#close')
+  await host.locator('#line').filter({ hasText: '苹果歌词 A' }).waitFor()
+  await host.evaluate(() => window.MusicKit.getInstance().__emitTime(0))
+  await host.locator('#line').filter({ hasText: '前奏' }).waitFor()
+  assert.equal(await host.locator('#before span').count(), 0)
+  assert.equal(await host.textContent('#after span:first-child'), '第一行')
+  await host.evaluate(() => window.MusicKit.getInstance().__emitTime(39))
+  assert.equal(await host.locator('#after span').count(), 0)
+  await host.evaluate(() => window.MusicKit.getInstance().__emitTime(18))
+  assert.equal(await host.locator('footer #seek').count(), 1)
   // Cover must stay visible in search results after queuing and in history/queue views.
   await phone.waitForFunction(
     () => document.querySelector('#songs img[src*="mzstatic.com"]')?.naturalWidth > 0
@@ -1039,6 +1112,8 @@ try {
   await phone.click('#advanceLine')
   await host.locator('#line').filter({ hasText: '苹果歌词 B' }).waitFor()
   await phone.locator('#phoneLyrics strong').filter({ hasText: '苹果歌词 B' }).waitFor()
+  assert.equal(await host.textContent('#before span:last-child'), '苹果歌词 A')
+  assert.equal(await host.textContent('#after span:first-child'), '苹果歌词 C')
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.click('[data-cmd=play]')
@@ -1046,6 +1121,8 @@ try {
   await phone.click('[data-cmd=restart]')
   await host.evaluate(() => window.MusicKit.getInstance().__emitEnded())
   await host.waitForSelector('#first:visible')
+  assert.equal(await host.locator('#lyricBox span').count(), 0)
+  assert.ok(await host.isHidden('#videoInfo'))
   await phone.click('#pending')
   await phone.click('#sung')
   await phone.waitForFunction(
@@ -1059,6 +1136,7 @@ try {
   await host.reload()
   await host.waitForSelector('#roomNumber:visible')
   await host.click('#settings')
+  assert.equal(await host.textContent('#lyricSize'), '140%')
   await host.click('#platforms summary')
   await host.waitForSelector('#appleLogout:visible')
   assert.equal(await host.isChecked('#sourceAM'), true)

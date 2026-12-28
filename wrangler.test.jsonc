@@ -3,7 +3,9 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": false,
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/en", "/screen", "/remote"]
   },
   "routes": [
     {
@@ -11,7 +13,7 @@
       "custom_domain": true
     }
   ],
-  "main": "backend/signaling.js",
+  "main": "backend/test-site.js",
   "observability": {
     "enabled": false
   },

@@ -1,7 +1,9 @@
+import { routes } from '../routes.js'
+
 export const homeCopy = {
   zh: {
     htmlLang: 'zh-CN',
-    path: '/',
+    path: routes.home,
     title: 'KTV Tower · 手机点歌，大屏开唱',
     description:
       '在电脑浏览器创建 KTV 房间，用手机扫码点歌，投屏到电视跟着同步歌词一起唱。开源、免安装、无需注册。',
@@ -11,7 +13,7 @@ export const homeCopy = {
     navGuide: '使用方法',
     navFaq: '常见问题',
     langLabel: 'English',
-    langHref: '/en',
+    langHref: routes.english,
     langTarget: 'en',
     eyebrow: ['开源', '免安装', '无需注册'],
     heroBefore: '把',
@@ -91,7 +93,7 @@ export const homeCopy = {
           '无需自建服务器。本站不建立用户档案，不将昵称、歌单或点歌记录写入云端数据库。房间成员可以看到昵称和歌单。',
           '房主浏览器默认保存房间密钥、歌单和播放进度。解散房间时清除，最后一次操作后 72 小时自动过期。手机浏览器在本机记住昵称，方便下次加入。重连凭据仅在当前标签页暂存，收到解散或移除通知时清除。',
           '手机和大屏通过网络连接。Cloudflare 托管网站并转发加密消息，可能留存 IP 和连接时间。请勿公开邀请链接。',
-          '手机将搜索词加密发送给大屏。大屏直接或经本站接口查询音乐平台。搜索服务会收到关键词，本站会临时缓存部分搜索结果。开启同步歌词后，大屏会向 LRCLIB 查询歌名和歌手。歌词仅在手机显示。提交反馈时，反馈与选填的姓名、邮箱会保留在开发者邮箱中。封面和视频平台可见内容编号和网络地址。',
+          '手机将搜索词加密发送给大屏。大屏直接或经本站接口查询音乐平台。搜索服务会收到关键词，本站会临时缓存部分搜索结果。开启同步歌词后，大屏会向 LRCLIB 查询歌名和歌手。手机可查看同步歌词，播放 Apple Music 时大屏也会显示。提交反馈时，反馈与选填的姓名、邮箱会保留在开发者邮箱中。封面和视频平台可见内容编号和网络地址。',
         ],
       },
     ],
@@ -99,7 +101,7 @@ export const homeCopy = {
   },
   en: {
     htmlLang: 'en',
-    path: '/en',
+    path: routes.english,
     title: 'KTV Tower · Queue on phone, sing on the big screen',
     description:
       'Create a KTV room in your desktop browser, queue songs from phones via QR code, and sing along on your TV with synced lyrics. Open source, no install, no sign-up.',
@@ -109,7 +111,7 @@ export const homeCopy = {
     navGuide: 'How it works',
     navFaq: 'FAQ',
     langLabel: '中文',
-    langHref: '/',
+    langHref: routes.home,
     langTarget: 'zh-CN',
     eyebrow: ['Open Source', 'No Install', 'No Sign-up'],
     heroBefore: 'Turn your ',
@@ -189,7 +191,7 @@ export const homeCopy = {
           'No self-hosted server is required. This site does not create user profiles or store nicknames, playlists, or song history in a cloud database. Room members can see nicknames and the room playlist.',
           'By default, the host browser saves the room key, playlist, and playback position locally. Ending the room clears the saved record. It expires after 72 hours of inactivity. Your phone browser remembers your nickname locally for future visits. The reconnect token stays in the current tab and is cleared when the room ends or you are removed.',
           'Phones and the big screen connect over the internet. Cloudflare hosts the site and relays encrypted messages, and may log IP addresses and connection timestamps. Do not share invitation links publicly.',
-          "Phones send search terms to the big screen over the encrypted channel. The big screen queries music catalogs directly or through this site's API. Search providers receive the query terms, and this site temporarily caches some search results. When synced lyrics are enabled, the big screen queries LRCLIB with the song title and artist. Synced lyrics appear on phones. Feedback and optional contact details are kept in the developer’s inbox. Cover art and video platforms can see content IDs and network addresses.",
+          "Phones send search terms to the big screen over the encrypted channel. The big screen queries music catalogs directly or through this site's API. Search providers receive the query terms, and this site temporarily caches some search results. When synced lyrics are enabled, the big screen queries LRCLIB with the song title and artist. Synced lyrics appear on phones and, for Apple Music, on the big screen. Feedback and optional contact details are kept in the developer’s inbox. Cover art and video platforms can see content IDs and network addresses.",
         ],
       },
     ],
