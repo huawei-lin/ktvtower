@@ -15,11 +15,17 @@ test('queue, permissions, duplicate requests and history', () => {
   assert.ok(add('a'))
   assert.ok(add('b'))
   assert.ok(room.apply('two', { op: 'remove', id: room.queue[0].seq }))
-  assert.ok(room.apply('one', { op: 'next', admin: true }))
+  assert.equal(room.canControl('one'), true)
+  room.apply('host', { op: 'share', value: false })
+  assert.equal(room.canControl('one'), false)
+  assert.ok(room.apply('one', { op: 'share', value: true }))
+  assert.ok(room.apply('one', { op: 'next', id: room.current.seq, admin: true }))
   assert.equal(room.current.id, 'a')
-  room.apply('owner', { op: 'top', id: room.queue[1].seq })
+  room.apply('owner', { op: 'top', id: room.queue[1].seq, order: room.order })
   room.apply('one', { op: 'remove', id: room.queue[1].seq })
-  room.apply('owner', { op: 'next' })
+  const seq = room.current.seq
+  room.apply('owner', { op: 'next', id: seq, control: room.control })
+  assert.ok(room.apply('owner', { op: 'next', id: seq, control: room.control }))
   assert.equal(room.current.id, 'c')
   assert.equal(room.queue.length, 0)
   room.guests.delete('one')
@@ -45,4 +51,45 @@ test('pairing information round-trips and rejects non-local candidates', () => {
   assert.deepEqual(unpack('https://example.org/#join=' + pack(id, sdp)), { id, sdp })
   assert.throws(() => unpack(pack(id, sdp.replace('typ host', 'typ relay'))))
   assert.throws(() => unpack('bad'))
+})
+
+import { box, random } from '../shared/sealed.js'
+test(' Web Crypto pairing envelope only opens with the invitation key and matching message role', async () => {
+  const secret = random(32)
+  const a = await box(secret)
+  const b = await box(secret)
+  const msg = await a.seal('offer/session', 'example connection data')
+  assert.equal(await b.open('offer/session', msg), 'example connection data')
+  await assert.rejects(b.open('answer/session', msg))
+  const other = await box(random(32))
+  await assert.rejects(other.open('offer/session', msg))
+})
+
+test('concurrent requests never double-skip, replace a winning top request or mutate another room', () => {
+  const room = new Room()
+  const other = new Room()
+  room.tracks = ['1', '2', '3', '4'].map((id) => ({ id }))
+  for (let i = 0; i < 50; i++) {
+    room.connect(i, false)
+    room.apply(i, { op: 'add', id: String((i % 4) + 1) })
+  }
+  assert.equal(room.queue.length, 3)
+  const [a, b, c] = room.queue
+  const order = room.order
+  assert.equal(room.apply(1, { op: 'top', id: c.seq, order }), undefined)
+  assert.ok(room.apply(2, { op: 'top', id: b.seq, order }))
+  assert.deepEqual(room.queue, [c, a, b])
+  const pending = { id: room.current.seq, control: room.control }
+  assert.equal(room.claimControl(3, pending), undefined)
+  assert.ok(room.claimControl(4, pending))
+  assert.ok(room.apply(5, { ...pending, op: 'next' }))
+  const next = { id: room.current.seq, control: room.control, op: 'next' }
+  for (let i = 0; i < 50; i++) room.apply(i, next)
+  room.apply('host', next)
+  assert.equal(room.current, c)
+  assert.ok(room.apply(3, { op: 'next', id: c.seq, control: room.control }))
+  assert.equal(room.current, c)
+  assert.equal(room.history.length, 1)
+  assert.equal(other.current, null)
+  assert.equal(other.queue.length, 0)
 })

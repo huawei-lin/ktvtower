@@ -1,5 +1,27 @@
 {
   "name": "ktvtower",
   "compatibility_date": "2025-09-01",
-  "assets": { "directory": "./dist" }
+  "assets": {
+    "directory": "./dist"
+  },
+  "main": "backend/signaling.js",
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PAIRING",
+        "class_name": "Pairing"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Pairing"
+      ]
+    }
+  ]
 }

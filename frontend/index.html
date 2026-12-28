@@ -6,32 +6,32 @@
 <meta name="theme-color" content="#0e0c21">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2316142c'/%3E%3Cpath d='M7 18v7m7-12v16m7-22v26m7-20v14m6-8v4' stroke='%23d6b9ff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; worker-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>KTVtower · 客厅点歌台</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src 'self' blob:; worker-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' wss://ktvtower.huaweilin.dev wss://ktvtower.huaweilin-cs.workers.dev; base-uri 'none'; form-action 'none'">
+<title>KTV Tower · 客厅点歌台</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <canvas id="land" aria-hidden="true"></canvas>
 <header>
-  <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTVtower</div>
+  <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>
   <button id="online" title="房间设置"><span class="dot"></span><span id="presence">房间已开启</span></button>
   <nav id="hostNav">
-    <button id="library"><i data-lucide="library"></i>曲库</button>
-    <button id="queue"><i data-lucide="list-music"></i>已点<span class="badge" id="amount">0</span></button>
+    <button id="settings" title="房间设置" aria-label="房间设置"><i data-lucide="sliders-horizontal"></i></button>
+    <button id="fullscreen" title="全屏" aria-label="全屏"><i data-lucide="maximize"></i></button>
     <button class="primary" id="invite"><i data-lucide="qr-code"></i>邀请朋友</button>
   </nav>
   <button hidden id="nickname"><i data-lucide="pencil"></i><span></span></button>
 </header>
+<button hidden id="pin" title="放大点歌码"><canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span></button>
 <main id="stage">
   <section class="lyrics" id="lyricBox">
     <div id="before"></div><h1 id="line"></h1><div id="after"></div>
   </section>
-  <div id="hint" hidden></div>
+  <button id="hint" hidden></button>
   <div id="first">
     <button id="try"><i data-lucide="play"></i>试唱一首</button>
-    <button id="upload"><i data-lucide="plus"></i>导入歌曲</button>
+    <button id="enlarge"><i data-lucide="qr-code"></i>扫码点歌</button>
   </div>
-  <button id="nextUp" hidden></button>
 </main>
 <footer>
   <div id="timeline">
@@ -44,17 +44,7 @@
       <canvas class="cover" id="cover" width="144" height="144"></canvas>
       <span class="meta"><strong id="title"></strong><small id="artist"></small></span>
     </button>
-    <div class="transport">
-      <button id="restart" title="重唱" aria-label="重唱"><i data-lucide="rotate-ccw"></i></button>
-      <button id="play" title="播放" aria-label="播放"><i data-lucide="play"></i></button>
-      <button id="next" title="切歌" aria-label="切歌"><i data-lucide="skip-forward"></i></button>
-    </div>
-    <div class="tools">
-      <button id="mute" aria-label="静音"><i data-lucide="volume-2"></i></button>
-      <input type="range" min="0" max="1" step=".01" value=".8" id="volume" aria-label="音量">
-      <button id="settings" title="播放设置" aria-label="播放设置"><i data-lucide="sliders-horizontal"></i></button>
-      <button id="fullscreen" title="全屏" aria-label="全屏"><i data-lucide="maximize"></i></button>
-    </div>
+    <div class="meta" id="upcoming"><small id="ahead">等待点歌</small><strong id="upNext">扫码选一首喜欢的歌</strong></div>
   </div>
 </footer>
 <section id="mobile" hidden>
@@ -63,18 +53,21 @@
     <strong id="mobileSong">等待配对</strong>
     <p id="mobileLine"></p>
     <div hidden id="remote">
-      <button data-cmd="restart">重唱</button><button data-cmd="play">播放</button><button data-cmd="next">切歌</button>
+      <button data-cmd="restart"><i data-lucide="rotate-ccw"></i>重唱</button>
+      <button data-cmd="play"><span id="playIcon"></span><span id="playLabel">暂停</span></button>
+      <button data-cmd="next"><i data-lucide="skip-forward"></i>切歌</button>
     </div>
+    <div id="phoneNext" hidden></div>
   </div>
-  <div class="tabs"><button id="pick">点歌</button><button id="pending">已点</button><button id="sung">已唱</button></div>
+  <button id="retry" hidden class="primary">重新连接</button><div class="tabs"><button id="pick">点歌</button><button id="pending">已点</button><button id="sung">已唱</button></div>
   <div id="phoneList"></div>
 </section>
 <dialog id="panel" aria-labelledby="heading">
-  <div class="dialogTitle"><h2 id="heading"></h2><button id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
+  <div class="dialogTitle"><h2 id="heading"></h2><button hidden id="dialogQR" title="邀请朋友" aria-label="邀请朋友"><i data-lucide="qr-code"></i></button><button id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
   <div id="body"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<input hidden type="file" multiple accept="audio/*,.lrc" id="files">
-<audio id="audio" preload="auto" src="data:audio/mpeg;base64,DEMO_AUDIO"></audio>
+
+<audio id="audio" preload="none"></audio>
 <script>/*APP*/</script>
 </body></html>

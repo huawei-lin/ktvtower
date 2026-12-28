@@ -14,13 +14,16 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks } }) => {
       room.tracks = tracks
       break
     case 'command': {
-      if (['play', 'restart', 'volume'].includes(cmd.op)) {
-        if ((peer === 'host' || room.guests.get(peer)?.admin) && room.current)
-          postMessage({ type: 'control', cmd })
-        return
+      if (['resume', 'pause', 'restart'].includes(cmd.op)) {
+        const message = room.claimControl(peer, cmd)
+        if (message) return postMessage({ type: 'notice', peer, message })
+        postMessage({ type: 'control', cmd })
+        break
       }
       const error = room.apply(peer, cmd)
       if (error) return postMessage({ type: 'notice', peer, message: error })
+      if (cmd.op === 'top') postMessage({ type: 'notice', peer, message: '已顶到下一首' })
+      if (cmd.op === 'remove') postMessage({ type: 'notice', peer, message: '已从待播列表移除' })
       if (cmd.op === 'add')
         postMessage({
           type: 'notice',

@@ -1,7 +1,10 @@
 import { $, modal, close, icon, toast } from './ui.js'
+import { invitations } from './invitation.js'
+import { quickJoin } from './quick.js'
 import { landscape } from './landscape.js'
 import { invite, connect } from './pair.js'
-import { parseLrc, lines, demoLrc } from './lyrics.js'
+import { catalog } from './catalog.js'
+import { lines } from './lyrics.js'
 
 function paint() {
   const land = $('land')
@@ -18,23 +21,13 @@ window.onresize = () => {
 }
 
 const audio = $('audio')
-const library = new Map([
-  [
-    'demo',
-    {
-      id: 'demo',
-      title: '晚风来信',
-      artist: 'KTVtower · 试唱伴奏',
-      src: audio.src,
-      rows: parseLrc(demoLrc),
-      duration: 50,
-    },
-  ],
-])
+let library = new Map()
+let previewTrack
 const peers = new Map(),
   offsets = new Map()
 const joinCode = location.hash.startsWith('#join=') ? location.hash.slice(6) : ''
-const guest = !!joinCode
+const sharedCode = location.hash.startsWith('#r=') ? location.hash.slice(3) : ''
+const guest = !!(joinCode || sharedCode)
 let state = { tracks: [], queue: [], history: [], count: 0 }
 let worker,
   channel,
@@ -42,12 +35,18 @@ let worker,
   admin = !guest,
   view = 'library',
   nickname = '歌友'
-let track = library.get('demo'),
+let track,
   playback = {},
   scrubbing = false
 const song = (id) => state.tracks.find((t) => t.id === id)
 const send = (op, id, value) => {
-  const cmd = { op, id, value }
+  const cmd = {
+    op,
+    id: op === 'next' && id == null ? state.current?.seq : id,
+    value,
+    control: state.control,
+    order: state.order,
+  }
   if (guest) {
     if (!channel?.send(cmd)) toast('请重新配对')
   } else worker.postMessage({ type: 'command', peer: 'host', cmd })
@@ -92,27 +91,49 @@ function host() {
       if (msg.peer === 'host') toast(msg.message)
       else peers.get(msg.peer)?.send(msg)
     } else if (msg.type === 'control') {
-      if (msg.cmd.op === 'volume') setVolume(Number(msg.cmd.value))
-      else run(msg.cmd.op)
+      if (msg.cmd.id === state.current?.seq) run(msg.cmd.op)
     } else {
       const changed = state.current?.seq !== msg.state.current?.seq
       state = msg.state
       $('presence').textContent = state.count ? state.count + ' 人在线' : '房间已开启'
       $('first').hidden = !!state.current
-      $('amount').textContent = state.queue.length
-      $('nextUp').hidden = !state.queue.length
-      if (state.queue.length)
-        $('nextUp').textContent =
-          '下一首  ·  ' + song(state.queue[0].id).title + '   来自 ' + state.queue[0].name
+      const next = state.queue[0]
+      $('ahead').textContent = next
+        ? '下一首 · 来自 ' + next.name
+        : state.current
+          ? '下一首'
+          : '等待点歌'
+      $('upNext').textContent = next
+        ? song(next.id).title
+        : state.current
+          ? '等你来点'
+          : '用手机扫码选歌'
+      document.body.classList.toggle('performing', !!state.current)
       broadcast(msg)
       if (changed) switchTrack()
       tick(true)
-      renderList()
     }
   }
-  publishLibrary()
+  loadCatalog()
+  invitations(register)
   setVolume(0.8)
   tick()
+}
+async function loadCatalog() {
+  $('try').disabled = true
+  $('line').textContent = '正在连接在线曲库…'
+  $('hint').hidden = true
+  try {
+    library = await catalog()
+    previewTrack = track = library.values().next().value
+    publishLibrary()
+    tick()
+    $('try').disabled = false
+  } catch {
+    $('line').textContent = '暂时连不上曲库'
+    $('hint').textContent = '检查网络后，点这里重试'
+    $('hint').hidden = false
+  }
 }
 function phone() {
   document.body.classList.add('guest', 'offline')
@@ -133,11 +154,14 @@ function phone() {
     $(key).onclick = () => show(page)
   }
   $('remote').onclick = (e) => {
-    if (e.target.dataset.cmd) send(e.target.dataset.cmd)
+    const op = e.target.closest('button')?.dataset.cmd
+    if (!op || !state.current) return
+    send(op === 'play' ? (playback.paused ? 'resume' : 'pause') : op, state.current.seq)
   }
   show('library')
-  connect(joinCode, {
+  const client = {
     open(peer) {
+      $('retry').hidden = true
       channel = peer
       document.body.classList.remove('offline')
       $('presence').textContent = '已直连'
@@ -147,21 +171,31 @@ function phone() {
       if (msg.type === 'welcome') {
         myId = msg.id
         admin = msg.admin
-        $('remote').hidden = !admin
-        nickname = '歌友' + myId.slice(-3)
+        nickname =
+          ['小海豚', '小鹿', '海星', '小橘子', '小浣熊', '小月亮', '萤火虫', '小鲸鱼'][
+            parseInt(myId.slice(-1), 16) % 8
+          ] +
+          ((parseInt(myId.slice(-3), 16) % 90) + 10)
         $('nickname').querySelector('span').textContent = nickname
         channel.send({ op: 'name', value: nickname })
       }
       if (msg.type === 'notice') toast(msg.message)
       if (msg.type === 'state') {
         state = msg.state
+        $('remote').hidden = !state.current || !(admin || state.sharedControls)
+        const next = state.queue[0]
+        $('phoneNext').hidden = !next
+        if (next)
+          $('phoneNext').textContent = '下一首　' + song(next.id).title + ' · 来自 ' + next.name
         renderList()
       }
       if (msg.type === 'tick') {
         $('nowLabel').textContent = msg.idle ? '等你开唱' : msg.paused ? '已暂停' : '正在唱'
         $('mobileSong').textContent = msg.title
         $('mobileLine').textContent = msg.lyric
-        $('remote').querySelector('[data-cmd=play]').textContent = msg.paused ? '继续' : '暂停'
+        playback = msg
+        $('playLabel').textContent = msg.paused ? '继续' : '暂停'
+        icon($('playIcon'), msg.paused ? 'Play' : 'Pause', $('playLabel').textContent)
       }
     },
     leave() {
@@ -169,10 +203,34 @@ function phone() {
       $('presence').textContent = '已断开'
       document.body.classList.add('offline')
       $('mobileSong').textContent = '连接已断开'
-      $('mobileLine').textContent = '请房主重新邀请你，已点歌曲仍保留在电脑上'
+      $('mobileLine').textContent = sharedCode
+        ? '试试重新连接，或扫描电脑上的最新二维码。'
+        : '请房主重新邀请你，已点歌曲仍保留在电脑上'
+      $('retry').hidden = !sharedCode
       $('remote').hidden = true
     },
-  })
+  }
+  if (!sharedCode) return connect(joinCode, client)
+  function join() {
+    $('retry').hidden = true
+    $('presence').textContent = '连接中'
+    $('mobileSong').textContent = '正在加入房间…'
+    $('mobileLine').textContent = '请和电脑连接同一 Wi-Fi，无需输入房间号。'
+    quickJoin(sharedCode, client, (answered) => {
+      $('retry').hidden = false
+      $('presence').textContent = '未连接'
+      $('mobileSong').textContent = answered ? '没能连上电脑' : '暂时进不了房间'
+      $('mobileLine').textContent = answered
+        ? '请确认两台设备使用同一个 Wi-Fi，避开访客网络后重试。'
+        : '请检查网络或重新扫大屏上的码。房主也可以在邀请页选择「双向扫码」。'
+    })
+  }
+  $('retry').onclick = join
+  $('online').onclick = () => {
+    if (!channel && !$('retry').hidden) join()
+    else if (channel) toast('已和电脑直连，声音从电脑播放')
+  }
+  join()
 }
 function editName() {
   modal(
@@ -202,25 +260,10 @@ function joinDialog() {
 
 function show(page) {
   view = page
-  if (!guest) {
-    modal(
-      page === 'library' ? '本地曲库' : '点歌队列',
-      page === 'library'
-        ? '<div class="actions"><button class="primary" id="import">选择音频和歌词文件</button></div><p class="help">请一起选中同名文件，比如「晚风.mp3」和「晚风.lrc」。文件留在电脑上，刷新后需重新选择。</p><div id="list"></div>'
-        : '<div class="tabs"><button id="waiting">待播</button><button id="history">已唱</button></div><div id="list"></div>'
-    )
-    if (page === 'library') $('import').onclick = () => $('files').click()
-    else {
-      $('waiting').onclick = () => show('queue')
-      $('history').onclick = () => show('history')
-      $(page === 'queue' ? 'waiting' : 'history').classList.add('active')
-    }
-  } else {
-    for (const [i, b] of [...$('mobile').querySelectorAll('.tabs button')].entries()) {
-      b.classList.toggle('active', i === ['library', 'queue', 'history'].indexOf(page))
-    }
+  for (const [i, b] of [...$('mobile').querySelectorAll('.tabs button')].entries()) {
+    b.classList.toggle('active', i === ['library', 'queue', 'history'].indexOf(page))
   }
-  const area = guest ? $('phoneList') : $('list')
+  const area = $('phoneList')
   area.innerHTML =
     (view === 'library'
       ? '<input id="search" type="search" placeholder="搜索歌名或歌手" aria-label="搜索歌名或歌手">'
@@ -245,7 +288,7 @@ function renderList() {
         library: query
           ? '没有找到这首歌，试试歌手名'
           : channel || !guest
-            ? '房主还没导入歌曲'
+            ? '曲库加载中，请稍候'
             : '连接后，曲库会显示在这里',
         queue: '还没有待播歌曲',
         history: '唱完的歌会出现在这里',
@@ -271,7 +314,7 @@ function renderList() {
     art.width = art.height = 88
     art.className = 'thumb'
     art.getContext('2d').drawImage($('cover'), 0, 0, 88, 88)
-    art.style.filter = 'hue-rotate(' + Number(t.id === 'demo' ? 0 : t.id) * 57 + 'deg)'
+    art.style.filter = 'hue-rotate(' + state.tracks.indexOf(t) * 57 + 'deg)'
     row.prepend(art)
     row.classList.toggle('singing', current && view === 'library')
     row.querySelector('strong').textContent = t.title
@@ -289,7 +332,16 @@ function renderList() {
       return b
     }
     if (view === 'queue') {
-      if (admin) action('ArrowUpToLine', '设为下一首', 'top', item.seq)
+      if (item === state.queue[0]) {
+        const next = document.createElement('small')
+        next.textContent = '下一首'
+        next.className = 'nextTag'
+        row.append(next)
+      } else if (admin || state.sharedControls) {
+        const top = action('ArrowUpToLine', '顶歌', 'top', item.seq)
+        top.append('顶歌')
+        top.className = 'topSong'
+      }
       if (admin || item.peer === myId) action('X', '撤回', 'remove', item.seq)
     } else {
       const b = action(current || queued ? 'Check' : 'Plus', '点歌 ' + t.title, 'add', t.id)
@@ -299,44 +351,6 @@ function renderList() {
     root.append(row)
   }
 }
-$('files').onchange = async (e) => {
-  const files = Array.from(e.target.files)
-  e.target.value = ''
-  const stem = (f) => f.name.replace(/\.[^.]+$/, '')
-  const lrc = new Map(files.filter((f) => /\.lrc$/i.test(f.name)).map((f) => [stem(f), f]))
-  let added = 0,
-    synced = 0
-  const read = async (file) => (file && file.size < 1000000 ? parseLrc(await file.text()) : [])
-  for (const t of library.values()) {
-    if (t.file && lrc.has(t.file)) {
-      t.rows = await read(lrc.get(t.file))
-      synced++
-    }
-  }
-  for (const f of files) {
-    if (!f.type.startsWith('audio/') && !/\.(mp3|wav|ogg|aac|m4a|flac|opus)$/i.test(f.name))
-      continue
-    if (library.size >= 100) break
-    const file = stem(f)
-    const parts = file.split(' - ')
-    const title = parts.pop().slice(0, 50)
-    const artist = parts.join(' - ').slice(0, 40) || '本地歌曲'
-    const rows = await read(lrc.get(file))
-    const id = String(library.size)
-    library.set(id, { id, file, artist, title, rows, src: URL.createObjectURL(f) })
-    added++
-    if (rows.length) synced++
-  }
-  publishLibrary()
-  toast(
-    '导入 ' +
-      added +
-      ' 首 · 匹配 ' +
-      synced +
-      ' 份歌词' +
-      (library.size >= 100 ? ' · 曲库已满' : '')
-  )
-}
 const fmt = (sec) =>
   [Math.floor(sec / 60), Math.floor(sec % 60)].map((n) => String(n).padStart(2, '0')).join(':')
 function range(el, value) {
@@ -344,10 +358,11 @@ function range(el, value) {
   el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
 }
 function tick(force = false) {
+  if (!track) return
   const { current } = state
   const pos = audio.currentTime || 0
   const duration = Number.isFinite(audio.duration) ? audio.duration : track.duration || 0
-  const preview = !current && track.id === 'demo'
+  const preview = !current
   const line = lines(track.rows, preview ? 5 : pos + (offsets.get(track.id) || 0), track.title)
   for (const [i, id] of ['before', 'line', 'after'].entries()) {
     if ($(id).textContent !== line[i]) $(id).textContent = line[i]
@@ -359,8 +374,12 @@ function tick(force = false) {
   $('duration').textContent = fmt(duration)
   $('seek').max = duration || 1
   if (!scrubbing) range($('seek'), pos)
-  icon($('play'), audio.paused ? 'Play' : 'Pause', audio.paused ? '播放' : '暂停')
-  $('next').disabled = !current
+  if ($('localPlay')) $('localPlay').textContent = audio.paused ? '继续' : '暂停'
+  if (!audio.paused || !current) $('hint').hidden = true
+  else if ($('hint').hidden) {
+    $('hint').textContent = '已暂停 · 点击继续'
+    $('hint').hidden = false
+  }
   const msg = {
     type: 'tick',
     title: current ? track.title + ' · 来自 ' + current.name : '想唱哪首歌？',
@@ -374,34 +393,114 @@ function tick(force = false) {
 function setVolume(value) {
   if (!Number.isFinite(value)) return
   audio.volume = Math.max(0, Math.min(1, value))
-  range($('volume'), audio.volume)
-  icon($('mute'), audio.volume ? 'Volume2' : 'VolumeX', audio.volume ? '静音' : '恢复声音')
+  if ($('volume')) range($('volume'), audio.volume)
 }
-let pendingSeek = 0
+let pendingSeek = 0,
+  bufferUrl,
+  loading,
+  download
+let releasePlayer,
+  claiming,
+  playAttempt = 0
+// A second tab on the same origin must not start another room's audio
+// through the same browser. Keep ownership while the song is paused.
+function claimPlayer() {
+  if (!navigator.locks || releasePlayer) return Promise.resolve(true)
+  if (claiming) return claiming
+  claiming = new Promise((resolve) => {
+    navigator.locks
+      .request('ktvtower-player', { ifAvailable: true }, (lock) => {
+        if (!lock) {
+          resolve(false)
+          return
+        }
+        return new Promise((release) => {
+          releasePlayer = release
+          resolve(true)
+        })
+      })
+      .catch(() => resolve(false))
+  }).finally(() => (claiming = null))
+  return claiming
+}
 function switchTrack() {
+  playAttempt++
   audio.pause()
   $('hint').hidden = true
-  const selected = library.get(state.current?.id || 'demo')
-  if (selected !== track) audio.src = selected.src
-  track = selected
-  audio.currentTime = pendingSeek
-  pendingSeek = 0
+  download?.abort()
+  loading = null
+  if (bufferUrl) URL.revokeObjectURL(bufferUrl)
+  bufferUrl = null
+  audio.removeAttribute('src')
+  audio.load()
+  track = state.current ? library.get(state.current.id) : previewTrack
+  wake()
   if (state.current) start()
+  else {
+    releasePlayer?.()
+    releasePlayer = null
+  }
 }
 async function start() {
+  const attempt = ++playAttempt
+  const acquired = await claimPlayer()
+  if (attempt !== playAttempt) {
+    if (!state.current) {
+      releasePlayer?.()
+      releasePlayer = null
+    }
+    return
+  }
+  if (!acquired) {
+    $('hint').textContent = '另一个标签页正在播放。请先结束那边的房间，再点这里继续。'
+    $('hint').hidden = false
+    return
+  }
   try {
+    // The host's CDN may ignore Range headers. Buffer this short track
+    // once in memory to make seeking reliable without writing files.
+    if (!bufferUrl) {
+      $('hint').textContent = '正在加载歌曲…'
+      $('hint').hidden = false
+      if (!loading) {
+        download = new AbortController()
+        const signal = AbortSignal.any([download.signal, AbortSignal.timeout(20000)])
+        loading = fetch(track.src, { signal, cache: 'no-store' }).then((response) => {
+          if (!response.ok) throw Error('Song unavailable')
+          return response.blob()
+        })
+      }
+      const blob = await loading
+      if (attempt !== playAttempt) return
+      bufferUrl = URL.createObjectURL(blob)
+      audio.src = bufferUrl
+      audio.currentTime = pendingSeek
+      pendingSeek = 0
+    }
     await audio.play()
-    $('hint').hidden = true
+    if (attempt === playAttempt) $('hint').hidden = true
   } catch (e) {
-    if (e.name === 'NotAllowedError') {
-      $('hint').textContent = '请在电脑上点击播放，开启声音'
+    if (attempt === playAttempt && e.name === 'NotAllowedError') {
+      $('hint').textContent = '点击这里开启声音'
+      $('hint').hidden = false
+    } else if (attempt === playAttempt && !bufferUrl) {
+      loading = null
+      $('hint').textContent = '歌曲加载失败，检查网络后点这里重试'
       $('hint').hidden = false
     }
   }
 }
 function run(op) {
+  if (!track) return
   if (!state.current) return send('add', track.id)
-  if (op === 'restart') audio.currentTime = 0
+  if (op === 'pause') {
+    playAttempt++
+    return audio.pause()
+  }
+  if (op === 'restart') {
+    audio.currentTime = 0
+    pendingSeek = 0
+  }
   if (audio.paused) start()
   else if (op === 'play') audio.pause()
 }
@@ -412,11 +511,13 @@ audio.ontimeupdate =
     () => {
       if (!guest) tick()
     }
-audio.onended = () => send('next')
+audio.onended = () => {
+  if (audio.ended && state.current) send('finished', state.current.seq)
+}
 audio.onerror = () => {
-  if (state.current) {
-    toast('音频无法播放，已跳过')
-    send('next')
+  if (state.current && audio.error && audio.currentSrc === bufferUrl) {
+    toast('这首歌暂时无法在线播放，已跳过')
+    send('finished', state.current.seq)
   }
 }
 $('seek').oninput = (e) => {
@@ -425,21 +526,15 @@ $('seek').oninput = (e) => {
 }
 $('seek').onchange = (e) => {
   scrubbing = false
+  if (!track) return
   if (!state.current) {
     pendingSeek = Number(e.target.value)
     send('add', track.id)
   } else audio.currentTime = e.target.value
 }
-$('volume').oninput = (e) => setVolume(Number(e.target.value))
-$('mute').onclick = () => setVolume(audio.volume ? 0 : 0.8)
-$('play').onclick = () => run('play')
+$('hint').onclick = () => (track ? run('resume') : loadCatalog())
 $('try').onclick = () => run('play')
-$('upload').onclick = () => show('library')
-$('restart').onclick = () => run('restart')
-$('next').onclick = () => send('next')
-$('library').onclick = () => show('library')
-$('queue').onclick = $('nextUp').onclick = () => show('queue')
-$('invite').onclick = () => invite(register)
+$('enlarge').onclick = () => $('invite').click()
 $('fullscreen').onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
@@ -460,7 +555,7 @@ let quietTimer
 function wake() {
   document.body.classList.remove('quiet')
   clearTimeout(quietTimer)
-  if (document.fullscreenElement)
+  if (!guest && state.current)
     quietTimer = setTimeout(() => {
       if (!$('panel').open && !audio.paused) document.body.classList.add('quiet')
     }, 3500)
@@ -479,15 +574,44 @@ $('settings').onclick =
     () => {
       modal(
         '房间设置',
-        '<div class="bar"><span>歌词时间</span><span id="offset"></span></div>' +
+        '<div class="bar"><span>音量</span><input type="range" id="volume" min="0" max="1" step=".01" aria-label="音量"></div>' +
+          (state.current
+            ? '<div class="actions"><button id="localRestart">重唱</button><button id="localPlay">暂停</button><button id="localSkip">切歌</button></div>'
+            : '') +
+          '<div class="bar"><span>歌词时间</span><span id="offset"></span></div>' +
           '<div class="actions"><button id="early">提前 0.5 秒</button><button id="reset">重置</button><button id="late">延后 0.5 秒</button></div>' +
-          '<h3>WebRTC 直连 · ' +
+          '<label class="bar"><span>允许大家控歌</span><input type="checkbox" id="shared"></label>' +
+          '<p id="permissionHint" class="help"></p>' +
+          '<h3>手机直连 · ' +
           peers.size +
-          ' 人在线</h3><p class="help">请在同一 Wi-Fi 下配对。刷新会断开当前连接并清空曲库。房主码只给自己的手机，请勿投屏展示。</p>' +
+          ' 人在线</h3><p class="help">房主码可以管理队列，请在投屏前用自己的手机配对。</p>' +
           '<div class="actions"><button id="admin">配对房主手机</button><button id="join">加入其他房间</button></div>' +
           '<div class="actions"><button id="end">结束房间</button></div>'
       )
+      $('volume').oninput = (e) => setVolume(Number(e.target.value))
+      setVolume(audio.volume)
+      if ($('localPlay')) {
+        $('localPlay').onclick = () => run('play')
+        $('localRestart').onclick = () => run('restart')
+        $('localSkip').onclick = () => {
+          send('next')
+          close()
+        }
+      }
+      const shared = $('shared')
+      shared.checked = state.sharedControls
+      const explain = () => {
+        $('permissionHint').textContent = shared.checked
+          ? '每个人都能顶歌、暂停、切歌和重唱。'
+          : '只有房主可以控歌，其他人仍能点歌和撤回自己的歌。'
+      }
+      explain()
+      shared.onchange = () => {
+        explain()
+        send('share', null, shared.checked)
+      }
       function offset(d) {
+        if (!track) return
         const n = d === null ? 0 : (offsets.get(track.id) || 0) + d
         offsets.set(track.id, n)
         $('offset').textContent =

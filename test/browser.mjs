@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
-import { readFile, mkdir } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import jsQR from 'jsqr'
 const errors = []
 const srv = server().listen(0, '127.0.0.1')
@@ -13,9 +13,10 @@ const pages = []
 async function page(phone = false) {
   const browser = await chromium.launch()
   browsers.push(browser)
-  const p = await browser.newPage({
+  const context = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   })
+  const p = await context.newPage()
   pages.push(p)
   p.setDefaultTimeout(10000)
   p.on('pageerror', (err) => {
@@ -27,10 +28,10 @@ async function page(phone = false) {
   })
   return p
 }
-async function decode(p) {
-  await p.waitForSelector('#code:visible')
+async function decode(p, selector = '#code') {
+  await p.waitForSelector(selector + ':visible')
   const { data, w } = await p
-    .locator('#code')
+    .locator(selector)
     .evaluate((c) => ({ data: c.toDataURL().split(',')[1], w: c.width }))
   const { PNG } = await import('pngjs')
   const f = PNG.sync.read(Buffer.from(data, 'base64'))
@@ -42,28 +43,22 @@ await mkdir('test-results', { recursive: true })
 try {
   const host = await page()
   await host.goto(url)
+  assert.equal(await host.locator('.brand').innerText(), 'KTV Tower')
+  assert.match(await host.title(), /^KTV Tower/)
   await host.waitForTimeout(550)
+  if (process.env.TEST_SITE) await host.waitForSelector('#pin:visible')
   await host.screenshot({ path: 'test-results/stage.png' })
-  await host.click('#library')
-  await host.setInputFiles('#files', [
-    {
-      name: '本地 - 蓝色海面.mp3',
-      mimeType: 'audio/mpeg',
-      buffer: await readFile('public/night.mp3'),
-    },
-    {
-      name: '本地 - 蓝色海面.lrc',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('[00:00.00]潮汐\n[00:02.00]浪花'),
-    },
-  ])
-  await host.getByText('蓝色海面', { exact: true }).waitFor()
-  await host.click('#close')
+  assert.equal(await host.locator('#library,#queue').count(), 0)
+  assert.equal(await host.locator('input[type=file]').count(), 0)
+  await host.locator('#title').filter({ hasText: '晚风来信' }).waitFor()
   async function pair(admin = false) {
     if (admin) {
       await host.click('#settings')
       await host.click('#admin')
-    } else await host.click('#invite')
+    } else {
+      await host.click('#invite')
+      if (process.env.TEST_SITE) await host.click('#other')
+    }
     const offer = await decode(host)
     console.log('offer QR chars:', offer.length)
     if (!admin) await host.screenshot({ path: 'test-results/invite.png' })
@@ -101,33 +96,111 @@ try {
     await phone.getByText('已直连', { exact: true }).waitFor({ timeout: 16000 })
     return phone
   }
-  const phone = await pair()
+  async function singleScan() {
+    const shared = await decode(host, '#pinCode')
+    assert.ok(shared.startsWith(url + '#r='))
+    const group = await Promise.all([page(true), page(true)])
+    const packets = []
+    for (const p of group)
+      p.on('websocket', (s) => {
+        s.on('framesent', (f) => packets.push(f.payload))
+        s.on('framereceived', (f) => packets.push(f.payload))
+      })
+    await Promise.all(
+      group.map(async (p) => {
+        await p.goto(shared)
+        await p.getByText('已直连', { exact: true }).waitFor({ timeout: 22000 })
+      })
+    )
+    await host.getByText('2 人在线').waitFor()
+    assert.equal(await decode(host, '#pinCode'), shared)
+    await host.click('#settings')
+    assert.equal(await decode(host, '#pinCode'), shared)
+    await host.click('#close')
+    await host.click('#invite')
+    await host.click('#panel summary')
+    await host.click('#rotate')
+    await host.waitForSelector('#roomLink:visible')
+    assert.notEqual(await decode(host, '#roomLink'), shared)
+    await host.click('#close')
+    assert.equal(packets.length, 4)
+    assert.ok(packets.every((p) => /^[a-z0-9+/=]+$/i.test(p)))
+    await group[1].goto('about:blank')
+    await group[1].goto(shared)
+    await group[1].waitForSelector('#retry:visible', { timeout: 22000 })
+    await host.getByText('1 人在线').waitFor({ timeout: 20000 })
+    console.log(
+      'Shared QR: concurrent guests, no busy-room rotation, old invitation rejected, no plaintext SDP'
+    )
+    return group[0]
+  }
+  const phone = process.env.TEST_SITE ? await singleScan() : await pair()
   const admin = await pair(true)
   await host.getByText('2 人在线').waitFor()
-  srv.close()
-  for (const p of pages) await p.route('**/*', (r) => r.abort())
-  console.log('Stopped HTTP server, blocking new requests')
-  await phone.getByRole('button', { name: '点歌 晚风来信' }).click()
+  // Block further HTTP on the phones; only the host may request audio.
+  for (const p of [phone, admin]) await p.route('**/*', (r) => r.abort())
+  const media = []
+  host.on('request', (r) => {
+    if (r.url().endsWith('.mp3')) media.push(r.url())
+  })
+  await Promise.all(
+    [phone, admin].map((p) =>
+      p.getByRole('button', { name: '点歌 晚风来信' }).evaluate((b) => b.click())
+    )
+  )
   await host.waitForFunction(() => document.querySelector('#audio').currentTime > 0)
+  const extra = await host.context().newPage()
+  await extra.goto(url + '#offline')
+  await extra.click('#try')
+  await extra.getByText('另一个标签页正在播放', { exact: false }).waitFor({ timeout: 5000 })
+  assert.equal(await extra.locator('audio').evaluate((a) => a.paused), true)
   await admin.getByText('晚风来信 · 来自', { exact: false }).waitFor()
   await admin.getByRole('button', { name: '点歌 蓝色海面' }).click()
-  await host.waitForFunction(() => document.querySelector('#amount').textContent === '1')
+  await host.getByText('蓝色海面', { exact: true }).waitFor()
+  await admin.getByRole('button', { name: '点歌 星光' }).click()
+  await phone.getByText('已点 2').waitFor()
   await phone.waitForTimeout(2800)
   await phone.screenshot({ path: 'test-results/phone.png' })
   await phone.click('#pending')
   assert.equal(await phone.locator('button[title="撤回"]').count(), 0)
-  await admin.locator('[data-cmd=next]').click()
-  await host.getByText('潮汐', { exact: true }).waitFor()
-  await host.getByText('浪花', { exact: true }).first().waitFor()
-  await host.waitForFunction(() => document.querySelector('#line').textContent === '浪花')
-  await admin.locator('[data-cmd=play]').click()
+  await phone.getByRole('button', { name: '顶歌' }).click()
+  await host.getByText('星光', { exact: true }).waitFor()
+  await phone.getByRole('button', { name: '顶歌' }).click()
+  await host.getByText('蓝色海面', { exact: true }).waitFor()
+  await phone.locator('[data-cmd=restart]').click()
+  await host.waitForFunction(() => document.querySelector('#audio').currentTime < 1)
+  await phone.waitForTimeout(300)
+  await Promise.all(
+    [phone, admin].map((p) => p.locator('[data-cmd=next]').evaluate((b) => b.click()))
+  )
+  await host.locator('#line').filter({ hasText: '潮汐' }).waitFor()
+
+  await host.waitForFunction(() => document.querySelector('#line').textContent.startsWith('浪花'))
+  await phone.locator('[data-cmd=play]').click()
   await host.waitForFunction(() => document.querySelector('#audio').paused)
-  await host.click('#play')
+  await host.mouse.move(200, 80)
+  await host.click('#settings')
+  await host.uncheck('#shared')
+  await phone.locator('#remote').waitFor({ state: 'hidden' })
+  await host.click('#close')
+  await admin.getByText('继续', { exact: true }).waitFor()
+  await admin.locator('[data-cmd=play]').click()
+  await host.waitForFunction(() => !document.querySelector('#audio').paused)
   await host.locator('#audio').evaluate((a) => (a.currentTime = a.duration - 0.2))
-  await host.waitForFunction(() => document.querySelector('#next').disabled)
+  await host.waitForFunction(() => document.querySelector('#title').textContent === '星光')
+  await admin.locator('#mobileSong').filter({ hasText: '星光 · 来自' }).waitFor()
+  await admin.waitForTimeout(1000)
+  await admin.locator('[data-cmd=next]').click()
+  await host.waitForSelector('#first:visible')
+  await extra.click('#hint')
+  await extra.waitForFunction(() => document.querySelector('#audio').currentTime > 0)
+  await extra.close()
+  assert.equal(new Set(media.map((u) => new URL(u).pathname)).size, 3)
+  assert.equal(media.length, 3)
+  assert.ok(media.every((u) => /^https?.+\.mp3$/.test(u)))
   assert.deepEqual(errors, [])
   console.log(
-    'Passed: two guests, QR pairing, offline queue, playback, LRC, remote control and end'
+    'Passed: two guests, QR pairing, online audio and simultaneous requests, playback, LRC, remote control and end'
   )
 } catch (err) {
   for (const p of pages) console.error((await p.locator('body').innerText()).slice(0, 440))

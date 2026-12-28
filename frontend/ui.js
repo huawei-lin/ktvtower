@@ -63,6 +63,7 @@ export function toast(message) {
 export function close() {
   cleanup?.()
   cleanup = null
+  if ($('pin').parentElement === $('panel')) document.body.append($('pin'))
   $('panel').close()
   document.body.append($('toast'))
 }
@@ -71,6 +72,9 @@ export function modal(title, html, dispose) {
   cleanup = dispose
   $('heading').textContent = title
   $('body').innerHTML = html
+  const allowQR = !document.body.classList.contains('guest') && !$('code') && !$('roomLink')
+  $('dialogQR').hidden = !allowQR
+  if (allowQR) $('panel').append($('pin'))
   $('panel').showModal()
   $('panel').scrollTop = 0
 }
@@ -80,6 +84,9 @@ $('panel').oncancel = (e) => {
 }
 $('close').onclick = close
 $('panel').onclick = (e) => {
+  // A click can resize a dialog (e.g. when replacing the invitation).
+  // Only a click on the backdrop itself may dismiss it.
+  if (e.target !== e.currentTarget) return
   const r = e.currentTarget.getBoundingClientRect()
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
     close()

@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
 const bundle = async (entry, define = {}) =>
   (
     await build({
@@ -18,14 +18,11 @@ const worker = await bundle('backend/worker.js')
 const app = await bundle('frontend/app.js', { ROOM_WORKER: JSON.stringify(worker) })
 const html = await readFile('frontend/index.html', 'utf8')
 const css = await readFile('frontend/style.css', 'utf8')
-const mp3 = await readFile('public/night.mp3', 'base64')
+
 await mkdir('dist', { recursive: true })
 await writeFile(
   'dist/index.html',
-  html
-    .replace('/*STYLE*/', () => css)
-    .replace('/*APP*/', () => app)
-    .replace('DEMO_AUDIO', () => mp3)
+  html.replace('/*STYLE*/', () => css).replace('/*APP*/', () => app)
 )
 const licenses = [
   '../LICENSE',
@@ -44,3 +41,5 @@ await writeFile(
   { flag: 'a' }
 )
 await writeFile('dist/_headers', await readFile('public/_headers'))
+
+await cp('public/music', 'dist/music', { recursive: true })

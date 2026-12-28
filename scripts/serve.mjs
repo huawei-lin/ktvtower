@@ -1,11 +1,29 @@
-// Development only. Serves the same static page as production.
+// Development only. The audio and catalog use the same HTTP paths as production.
 import http from 'node:http'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 export function server() {
-  const html = readFileSync('dist/index.html')
+  const music = new Set(readdirSync('dist/music').map((f) => '/music/' + f))
   return http.createServer((req, res) => {
-    if (!['/', '/index.html'].includes(req.url)) return res.writeHead(404).end()
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
+    const path = req.url === '/' ? '/index.html' : req.url
+    if (path !== '/index.html' && !music.has(path)) return res.writeHead(404).end()
+    const bytes = readFileSync('dist' + path)
+    const type = path.endsWith('.mp3')
+      ? 'audio/mpeg'
+      : path.endsWith('.json')
+        ? 'application/json'
+        : 'text/html; charset=utf-8'
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
+    const start = range ? Number(range[1]) : 0
+    const end = range?.[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1
+    if (start > end) return res.writeHead(416).end()
+    if (range) res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + bytes.length)
+    res
+      .writeHead(range ? 206 : 200, {
+        'Content-Length': end - start + 1,
+        'Content-Type': type,
+        'Accept-Ranges': 'bytes',
+      })
+      .end(bytes.subarray(start, end + 1))
   })
 }
 if (import.meta.main) {

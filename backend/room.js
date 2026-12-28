@@ -6,14 +6,36 @@ export class Room {
   queue = []
   history = []
   serial = 0
+  sharedControls = true
+  // The worker serializes commands. Reject conflicting edits based on the
+  // same snapshot without losing unrelated additions from other guests.
+  control = 0
+  order = 0
+  skipAfter = 0
+
+  claimControl(peer, cmd) {
+    if (!this.canControl(peer)) return '仅房主可控歌'
+    if (!this.current || cmd.id !== this.current.seq) return '已经换歌了'
+    if (cmd.control !== this.control) return '有人刚刚操作了播放器，请重试'
+    this.control++
+  }
+
+  canControl(peer) {
+    const guest = this.guests.get(peer)
+    return peer === 'host' || Boolean(guest && (guest.admin || this.sharedControls))
+  }
 
   connect(id, admin) {
     this.guests.set(id, { admin, name: '歌友' + ++this.serial })
   }
 
   playNext() {
+    this.order++
     if (this.current) this.history = [this.current, ...this.history].slice(0, 30)
     this.current = this.queue.shift() ?? null
+    // A second phone may already have received the new song ID by the
+    // time its tap arrives. Debounce manual skips across that handoff.
+    this.skipAfter = this.current ? performance.now() + 900 : 0
   }
 
   apply(peer, cmd) {
@@ -21,7 +43,9 @@ export class Room {
     if (peer !== 'host' && !guest) return '请重新配对'
     const owner = !guest || guest.admin
     const { op, id } = cmd
-    if (op === 'name' && guest) {
+    if (op === 'share' && peer === 'host') {
+      this.sharedControls = !!cmd.value
+    } else if (op === 'name' && guest) {
       guest.name = String(cmd.value).trim().slice(0, 16) || guest.name
     } else if (op === 'add') {
       if (!this.tracks.some((t) => t.id === id)) return '未找到歌曲'
@@ -32,11 +56,23 @@ export class Room {
     } else if (op === 'remove' || op === 'top') {
       const i = this.queue.findIndex((item) => item.seq === id)
       if (i < 0) return '歌曲已不在队列'
-      if (!owner && (op === 'top' || this.queue[i].peer !== peer)) return '仅房主可操作'
+      if (op === 'top' ? !this.canControl(peer) : !owner && this.queue[i].peer !== peer)
+        return '仅房主可操作'
+      if (op === 'top' && cmd.order !== this.order) return '队列已变动，请重新选择要顶的歌'
       const [item] = this.queue.splice(i, 1)
-      if (op === 'top') this.queue.unshift(item)
-    } else if (owner && op === 'next') this.playNext()
-    else return '不支持此操作'
+      if (op === 'top') {
+        this.order++
+        this.queue.unshift(item)
+      }
+    } else if ((op === 'next' && this.canControl(peer)) || (op === 'finished' && peer === 'host')) {
+      if (!this.current || id !== this.current.seq) return '已经换歌了'
+      if (op === 'next' && performance.now() < this.skipAfter) return '刚刚切过歌，请稍等一下'
+      if (peer !== 'host') {
+        const error = this.claimControl(peer, cmd)
+        if (error) return error
+      }
+      this.playNext()
+    } else return '不支持此操作'
   }
 
   snapshot() {
@@ -46,6 +82,9 @@ export class Room {
       queue: this.queue,
       history: this.history,
       count: this.guests.size,
+      sharedControls: this.sharedControls,
+      order: this.order,
+      control: this.control,
     }
   }
 }

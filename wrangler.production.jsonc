@@ -2,6 +2,33 @@
   "name": "ktvtower",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
-  "assets": { "directory": "./dist" },
-  "routes": [{ "pattern": "ktvtower.huaweilin.dev", "custom_domain": true }]
+  "assets": {
+    "directory": "./dist"
+  },
+  "routes": [
+    {
+      "pattern": "ktvtower.huaweilin.dev",
+      "custom_domain": true
+    }
+  ],
+  "main": "backend/signaling.js",
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PAIRING",
+        "class_name": "Pairing"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Pairing"
+      ]
+    }
+  ]
 }
