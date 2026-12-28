@@ -6,6 +6,8 @@ Everyone, including administrators, contributes to `main` through pull requests.
 
 ## Before opening a PR
 
+Write PR titles, descriptions and all commit messages in English. Follow the [PR template](.github/pull_request_template.md) in order. Explain the context, reproduction and expected behavior, root cause or rationale, impact, changes, test evidence, risks and rollback. Put localized strings in backticks. For a feature, compare current and proposed flows. Give commands, environment, expected and actual results in addition to the checklist. Automated checks flag missing sections, common placeholders and obvious script mismatches. Reviewers verify the language and substance.
+
 1. Branch from current `main`. Fork first if needed. Use Node.js 22.18 or newer, a GitHub `@users.noreply.github.com` commit email and `git config --local core.hooksPath .githooks`.
 2. Describe the user flows and regression risks. Reproduce defects first and keep a regression case. If reproduction fails, state the environment, observed behavior and verification limits.
 3. **Share mockups before implementing UI changes.** Show affected pages and key states in an issue or draft PR, collect feedback and compare the result with real screenshots. Use fictional data and redact QR codes, invitations and personal information.

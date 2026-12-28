@@ -9,7 +9,8 @@ test('pre-commit inspects staged bytes, filenames and both emails without printi
   const cwd = mkdtempSync(join(tmpdir(), 'ktv-git-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const env = { ...process.env }
-  for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key]
+  for (const key of Object.keys(env))
+    if (key.startsWith('GIT_') || key.startsWith('GITHUB_')) delete env[key]
   const git = (...args) => execFileSync('git', args, { cwd, env })
   const check = (overrides = {}, ...args) =>
     spawnSync(process.execPath, [resolve('scripts/check-commit.mjs'), ...args], {
@@ -75,6 +76,13 @@ test('pre-commit inspects staged bytes, filenames and both emails without printi
   assert.equal(history.status, 1)
   assert.match(history.stderr, /possible credential/)
   assert.ok(!history.stderr.includes(sample))
+  const before = git('rev-parse', 'HEAD').toString().trim()
+  stage('a file.txt', 'another change')
+  git('commit', '-qm', '修复推荐')
+  assert.match(
+    check({}, '--range', before, git('rev-parse', 'HEAD').toString().trim()).stderr,
+    /use English/
+  )
   git('config', 'user.email', 'personal@example.org')
   stage('a file.txt', 'safe again')
   const identity = check({}, '--range', git('rev-parse', 'HEAD').toString().trim(), commit())

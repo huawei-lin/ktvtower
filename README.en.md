@@ -153,6 +153,8 @@ For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`
 
 ### Deployment and commits
 
+Write PR titles, descriptions and all commit messages in English. Follow the [PR template](.github/pull_request_template.md) in order. Explain the context, reproduction and expected behavior, root cause or rationale, impact, changes, test evidence, risks and rollback.
+
 Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For automatic deployment, set `KTV_DEPLOY_CONFIG` in each site's build environment. A test site might use the following value.
 
 ```json

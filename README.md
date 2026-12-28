@@ -153,6 +153,8 @@ npm start
 
 ### 部署与提交
 
+PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.github/pull_request_template.md)依次填写背景、复现与预期、根因或动机、影响、改动、测试证据、风险与回退。
+
 本地开发直接使用 [wrangler.example.jsonc](wrangler.example.jsonc)。如需自动部署，在各站点的构建环境中分别设置 `KTV_DEPLOY_CONFIG`。以下是测试站的示例值。
 
 ```json

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { checkPullRequest, englishProse } from './contribution-text.mjs'
 import { execFileSync } from 'node:child_process'
 
 const git = (...args) =>
@@ -49,10 +51,18 @@ if (!args.length) {
     ![base, head].every((s) => /^[a-f0-9]{40}$/.test(s))
   )
     throw Error('Expected --range and two full commit IDs')
+  if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+    const { pull_request } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
+    const template = readFileSync('.github/pull_request_template.md', 'utf8')
+    for (const issue of checkPullRequest(pull_request, template)) reject(issue)
+  }
   // Check every PR commit. A later deletion does not remove a secret from history.
   for (const sha of git('rev-list', base + '..' + head)
     .split('\n')
     .filter(Boolean)) {
+    const message = git('show', '-s', '--format=%B', sha).trim()
+    if (!englishProse(message.split('\n')[0]) || !englishProse(message))
+      reject('use English for commit ' + sha.slice(0, 8))
     const [author, committer] = git('show', '-s', '--format=%ae%x00%ce', sha).trim().split('\0')
     if (!noreply.test(author) || (!noreply.test(committer) && committer !== 'noreply@github.com'))
       reject('use GitHub noreply emails in commit ' + sha.slice(0, 8))

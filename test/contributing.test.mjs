@@ -1,3 +1,4 @@
+import { checkPullRequest, englishProse } from '../scripts/contribution-text.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
@@ -38,4 +39,27 @@ test('contribution guides cover the same behaviors, tests and required checks', 
     if (file === 'regression') assert.match(workflow, /npm run test:all/)
     else assert.doesNotMatch(workflow, /actions\/checkout/)
   }
+})
+
+test('English PR evidence is mandatory in each section even with all boxes checked', () => {
+  const template = read('.github/pull_request_template.md')
+  assert.doesNotMatch(template, /\p{Script=Han}/u)
+  const sample = {
+    title: 'Improve recommendations',
+    body: template.replace(/^(## .+)$/gm, '$1\n\nVerified on a test device.'),
+  }
+  assert.deepEqual(checkPullRequest(sample, template), [])
+  for (const body of [
+    null,
+    '',
+    template,
+    template.replaceAll('[ ]', '[x]'),
+    sample.body.replace('## Changes', '## Other'),
+    sample.body.replace('Verified on a test device.', 'TBD'),
+    sample.body.replace('Verified on a test device.', '修复了问题'),
+  ])
+    assert.ok(checkPullRequest({ ...sample, body }, template).length)
+  assert.ok(checkPullRequest({ ...sample, title: '改进推荐' }, template).length)
+  assert.ok(englishProse('Fix the `推荐` tab'))
+  assert.ok(!englishProse('Fix the 推荐 tab'))
 })
