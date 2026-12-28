@@ -1,3 +1,4 @@
+import { tr } from './language.js'
 import { $, icon } from '../ui.js'
 import { artwork, validArtwork } from '../../shared/media.js'
 import { presentation } from './live.js'
@@ -55,12 +56,12 @@ function showEmpty(root, view, connected, ready, openSearch) {
   }
   const empty = document.createElement('div')
   empty.className = 'empty'
-  empty.textContent = labels[view]
+  empty.textContent = tr(labels[view])
   if (view === 'queue') {
     const more = document.createElement('button')
     more.dataset.action = 'library'
     more.className = 'secondary'
-    more.textContent = '搜索歌曲'
+    more.textContent = tr('搜索歌曲')
     more.onclick = () => openSearch('')
     empty.append(document.createElement('br'), more)
   }
@@ -116,32 +117,33 @@ export function renderSongs(
       details.href = 'https://www.jamendo.com/track/' + t.id.slice(3)
       details.rel = 'noopener noreferrer'
       details.target = '_blank'
-      details.textContent = '查看许可 ↗'
+      details.textContent = tr('查看许可 ↗')
       meta.append(details)
     }
-    const source =
+    const source = tr(
       { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
-      (t.lyrics ? '同步歌词' : '无歌词')
+        (t.lyrics ? '同步歌词' : '无歌词')
+    )
     const line = [
-      t.edition,
+      tr(t.edition),
       source.startsWith(t.artist) ? null : t.artist,
       source,
       t.source,
-      t.definition === 'hd' ? '高清' : null,
-      current ? '正在播放' : queued ? '已点' : null,
+      t.definition === 'hd' ? tr('高清') : null,
+      current ? tr('正在播放') : queued ? tr('已点') : null,
     ]
     meta.querySelector('small').textContent = browsing
       ? line.filter(Boolean).join(' · ')
-      : '来自 ' + item.name
+      : tr('来自 {0}', item.name)
     if (view === 'queue') {
       const actions = queueButtons(item, item === state.queue[0], control, myId, send)
       if (actions.childElementCount) row.append(actions)
     } else {
-      const b = action(current || queued ? 'Check' : 'Plus', '点歌 ' + t.title, 'add', () =>
+      const b = action(current || queued ? 'Check' : 'Plus', tr('点歌 {0}', t.title), 'add', () =>
         addSong(t)
       )
       if (t.provider)
-        b.setAttribute('aria-label', '点歌 ' + t.title + ' · ' + t.artist + ' · ' + source)
+        b.setAttribute('aria-label', tr('点歌 {0}', t.title) + ' · ' + t.artist + ' · ' + source)
       row.append(b)
       b.className = 'add'
       b.disabled = current || queued || !!(t.provider && !enabled.includes(t.provider))

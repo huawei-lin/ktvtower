@@ -1,3 +1,4 @@
+import { label, tr } from './language.js'
 import QRCode from 'qrcode'
 import { listen } from './quick.js'
 import { $, modal, close, toast } from '../ui.js'
@@ -38,23 +39,25 @@ export function invitations(register, session, changed) {
     }
     pin.hidden = !url
     if (url) render($('pinCode'), url)
-    $('invite').lastChild.textContent = session.data.locked
-      ? '已暂停加入'
-      : url
-        ? '放大二维码'
-        : '邀请成员'
+    label(
+      $('invite').lastChild,
+      session.data.locked ? '已暂停加入' : url ? '放大二维码' : '邀请成员'
+    )
     if (!$('roomLink')) return
     $('roomLink').hidden = !url
     $('copyLink').disabled = !url
     $('retryInvite').hidden = !problem || problem === 'offline'
     if (url) render($('roomLink'), url)
-    $('summary').textContent = url
-      ? '多人可共用此码或邀请链接，请勿公开分享。'
-      : problem === 'offline'
-        ? '大屏已离线，联网后将自动恢复邀请。'
-        : problem
-          ? '正在恢复邀请连接，房间和歌单已保留。'
-          : '正在准备共享二维码…'
+    label(
+      $('summary'),
+      url
+        ? '多人可共用此码或邀请链接，请勿公开分享。'
+        : problem === 'offline'
+          ? '大屏已离线，联网后将自动恢复邀请。'
+          : problem
+            ? '正在恢复邀请连接，房间和歌单已保留。'
+            : '正在准备共享二维码…'
+    )
   }
   function start() {
     problem = null
@@ -92,7 +95,7 @@ export function invitations(register, session, changed) {
       return
     }
     modal(
-      '扫码点歌 · 房间 ' + session.data.number,
+      tr('扫码点歌 · 房间 {0}', session.data.number),
       '<p id="summary" role="status" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
         '<div class="actions"><button hidden id="retryInvite">立即重试</button><button class="primary" id="copyLink">复制邀请链接</button></div>' +
         '<details><summary>邀请设置与隐私</summary><p class="help">点歌指令、歌单和歌词经网络加密转发。音视频由大屏直接播放。服务商可见 IP 和连接时间。</p>' +

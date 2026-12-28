@@ -1,3 +1,4 @@
+import { label, attribute } from './language.js'
 import { validReply, containsInvite } from '../../shared/feedback.js'
 import { $, modal, close, toast } from '../ui.js'
 
@@ -40,8 +41,11 @@ export function bindFeedback() {
       type = next
       feature.setAttribute('aria-pressed', type === 'feature')
       bug.setAttribute('aria-pressed', type === 'bug')
-      input.placeholder =
+      attribute(
+        input,
+        'placeholder',
         type === 'feature' ? '你希望增加什么功能？' : '你做了什么操作？遇到了什么问题？'
+      )
       update()
     }
     select('feature')
@@ -52,7 +56,7 @@ export function bindFeedback() {
       const message = input.value.trim()
       if (!message || submit.disabled) return
       function warn(text) {
-        error.textContent = text
+        label(error, text)
         error.hidden = false
       }
       const name = nameField.value.trim(),
@@ -73,7 +77,7 @@ export function bindFeedback() {
         nameField.readOnly =
         emailField.readOnly =
           true
-      submit.textContent = '正在提交…'
+      label(submit, '正在提交…')
       let status
       try {
         const response = await fetch('/api/feedback', {
@@ -111,7 +115,7 @@ export function bindFeedback() {
         nameField.readOnly =
         emailField.readOnly =
           false
-      submit.textContent = '重新提交'
+      label(submit, '重新提交')
     }
   }
 }

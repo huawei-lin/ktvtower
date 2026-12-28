@@ -2621,3 +2621,53 @@ html:has(#panel[open] #playbackCard) {
     transform: none;
   }
 }
+
+.roomLanguage [role='group'] {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: #0c0a2080;
+}
+.roomLanguage button {
+  border-radius: 999px;
+  color: #dfd8ef;
+  background: transparent;
+  padding: 0 16px;
+  min-height: 44px;
+}
+.roomLanguage button[aria-pressed='true'] {
+  background: linear-gradient(120deg, #f1d8ff, #b6a1ff);
+  color: #24182f;
+  font-weight: 600;
+}
+.languageHelp {
+  border-bottom: 1px solid var(--rim);
+  padding-bottom: 16px;
+}
+.theater:lang(en) #presence:empty::after {
+  content: '0 online';
+}
+@media (max-width: 480px) {
+  .guest:lang(en) .pickGroups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .guest:lang(en) .pickGroups button {
+    padding-inline: 2px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .guest:lang(en) #filters button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+}
+@media (max-width: 374px) {
+  .roomLanguage {
+    flex-wrap: wrap;
+  }
+  .roomLanguage button {
+    padding-inline: 10px;
+  }
+}

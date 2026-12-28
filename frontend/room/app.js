@@ -1,3 +1,4 @@
+import { tr, label, setLanguage, bindTemplate, attribute } from './language.js'
 import {
   progressSubscription,
   publishPlayback,
@@ -48,10 +49,32 @@ function paint() {
   landscape(land)
 }
 const homePage = $('home')
+let stageReady = false
+function applyLanguage(language) {
+  if (language !== 'zh' && language !== 'en') return
+  const changed = setLanguage(language)
+  const copy = homeCopy[language]
+  $('update').querySelector('span').textContent = copy.updateReady
+  $('upgrade').textContent = copy.reload
+  $('upgrade').title = copy.reloadTitle
+  document.title =
+    'KTV Tower · ' + (roomNumber ? tr('房间 {0}', roomNumber) : tr(guest ? '点歌台' : '房间大屏'))
+  if (!changed) return
+  if (guest) {
+    renderList()
+    renderPhoneLyrics()
+    if (playback.type === 'tick')
+      renderPhonePlayback(playback, state.current, admin || state.sharedControls)
+  } else updateFullscreen()
+}
 function enterStage() {
   history.replaceState(null, '', guest ? routes.remote + location.hash : routes.screen)
-  document.title = guest ? 'KTV Tower · 点歌台' : 'KTV Tower · 房间大屏'
   homePage.remove()
+  if (!stageReady) {
+    bindTemplate(document.body)
+    stageReady = true
+  }
+  applyLanguage(guest ? 'zh' : session.data.language)
   if (guest) $('hostNav').before($('update'))
   else $('hostNav').prepend($('update'))
   document.body.classList.remove('landing')
@@ -84,6 +107,7 @@ function browseHome() {
   clearTimeout(quietTimer)
   document.body.classList.remove('hosting', 'quiet')
   document.body.classList.add('landing')
+  document.body.removeAttribute('lang')
   document.body.prepend(homePage)
   homePage.after($('update'))
   homePage.hidden = false
@@ -213,6 +237,7 @@ function register(id, peer) {
   const welcome = () =>
     peer.send({
       type: 'welcome',
+      language: session.data.language,
       progressSubscriptions: 2,
       ticket: member.ticket,
       id,
@@ -368,6 +393,11 @@ function stepLyricSize(direction) {
 }
 function host(saved) {
   session = hostSession(saved)
+  if (!['en', 'zh'].includes(session.data.language)) {
+    session.data.language = pageLang()
+    session.save()
+  }
+  roomNumber = session.data.number
   if (!lyricSizes.includes(session.data.lyricSize)) session.data.lyricSize = 100
   applyLyricSize()
   lookup('sources')
@@ -427,10 +457,8 @@ function host(saved) {
 
   enterStage()
   document.body.classList.add('hosting')
-  roomNumber = session.data.number
   $('roomNumber').hidden = false
-  $('roomNumber').textContent = $('pinRoom').textContent = '房间 ' + roomNumber
-  document.title = 'KTV Tower · 房间 ' + roomNumber
+  for (const id of ['roomNumber', 'pinRoom']) label($(id), '房间 {0}', roomNumber)
   worker = new Worker(URL.createObjectURL(new Blob([ROOM_WORKER], { type: 'text/javascript' })))
   const publishQueue = queuePublisher()
   worker.onmessage = ({ data: msg }) => {
@@ -457,22 +485,20 @@ function host(saved) {
       if (changed) manualOffset = 0
       if (changed && state.current) pendingSeek = 0
       state = msg.state
-      $('presence').textContent = state.count ? state.count + ' 人在线' : ''
+      label($('presence'), state.count ? '{0} 人在线' : '', state.count)
       const next = state.queue[0]
       const shortTitle = (entry) => song(entry.id).title.split(' · ')[0]
       $('mvTitle').textContent = state.current ? shortTitle(state.current) : ''
       $('mvSinger').textContent = state.current?.name || ''
-      $('mvNext').textContent = next ? shortTitle(next) : '暂无待播'
-      $('ahead').textContent = next
-        ? '下一首 · 来自 ' + next.name
-        : state.current
-          ? '下一首'
-          : '等待点歌'
-      $('upNext').textContent = next
-        ? song(next.id).title
-        : state.current
-          ? '暂无待播歌曲'
-          : '用手机扫码选歌'
+      if (next) $('mvNext').textContent = shortTitle(next)
+      else label($('mvNext'), '暂无待播')
+      label(
+        $('ahead'),
+        next ? '下一首 · 来自 {0}' : state.current ? '下一首' : '等待点歌',
+        next?.name
+      )
+      if (next) $('upNext').textContent = song(next.id).title
+      else label($('upNext'), state.current ? '暂无待播歌曲' : '用手机扫码选歌')
       document.body.classList.toggle('performing', !!state.current)
       publishQueue(peers, state, changed ? null : playback)
       if (changed) {
@@ -542,7 +568,7 @@ function phone(resumingUpdate) {
     joining = false,
     kicked = false
   document.body.classList.add('guest', 'offline')
-  $('presence').textContent = '未连接'
+  label($('presence'), '未连接')
   $('mobile').hidden = false
   $('nickname').hidden = false
   $('nickname').querySelector('span').textContent = nickname
@@ -615,54 +641,54 @@ function phone(resumingUpdate) {
     clearTimeout(retryTimer)
     checking = true
     controls(false)
-    $('presence').textContent = '未连接'
-    $('mobileSong').textContent = '正在检查房间…'
+    label($('presence'), '未连接')
+    label($('mobileSong'), '正在检查房间…')
     $('mobileLine').textContent = ''
-    $('nowLabel').textContent = '手机点歌台'
+    label($('nowLabel'), '手机点歌台')
     result ||= await checkRoom(sharedCode).catch(() => 'unknown')
     checking = false
     if (ended || channel) return
     $('phoneHome').hidden = false
-    $('retry').textContent = '重新连接'
+    label($('retry'), '重新连接')
     if (result === 'full' || result === 'limited') {
       const full = result === 'full'
-      $('mobileSong').textContent = full
-        ? '房间已满 · ' + phoneLimit + ' / ' + phoneLimit
-        : '加入过于频繁'
-      $('mobileLine').textContent = full ? '有人离开后，可用原邀请重试。' : '请稍后重试。'
-      $('retry').textContent = '重新加入'
+      label($('mobileSong'), full ? tr('房间已满 · {0} / {0}', phoneLimit) : '加入过于频繁')
+      label($('mobileLine'), full ? '有人离开后，可用原邀请重试。' : '请稍后重试。')
+      label($('retry'), '重新加入')
       $('retry').hidden = false
     } else if (result === 'available') {
       if (retrying && joined && !document.hidden) return join()
-      $('mobileSong').textContent = joined ? '连接已断开' : '无法连接大屏'
-      $('mobileLine').textContent = '房间仍开放，请重新连接。'
+      label($('mobileSong'), joined ? '连接已断开' : '无法连接大屏')
+      label($('mobileLine'), '房间仍开放，请重新连接。')
       $('retry').hidden = false
-      if (joined && retries < retryLimit) $('mobileLine').textContent = '正在重新连接…'
+      if (joined && retries < retryLimit) label($('mobileLine'), '正在重新连接…')
       retry(join)
     } else if (result === 'unknown') {
-      $('mobileSong').textContent = '暂时无法确认房间状态'
-      $('mobileLine').textContent = '请检查网络后重试。'
+      label($('mobileSong'), '暂时无法确认房间状态')
+      label($('mobileLine'), '请检查网络后重试。')
       $('checkRoom').hidden = false
       retry(() => check(undefined, true))
     } else {
-      $('mobileSong').textContent =
+      label(
+        $('mobileSong'),
         result === 'invalid'
           ? '邀请链接已失效'
           : joined
             ? '大屏已离线或邀请已失效'
             : '房间不存在或邀请已失效'
-      $('mobileLine').textContent = '请扫描大屏上的最新二维码。'
+      )
+      label($('mobileLine'), '请扫描大屏上的最新二维码。')
       if (joined && result === 'missing') {
         if (retries < retryLimit && navigator.onLine) {
-          $('mobileSong').textContent = '正在等待大屏恢复连接…'
-          $('mobileLine').textContent = '大屏恢复后将自动重连。'
+          label($('mobileSong'), '正在等待大屏恢复连接…')
+          label($('mobileLine'), '大屏恢复后将自动重连。')
         }
         $('checkRoom').hidden = false
         retry(() => check(undefined, true))
       } else memory.clear()
     }
   }
-  $('online').title = '连接状态'
+  attribute($('online'), 'title', '连接状态')
   $('nickname').onclick = () => editName()
   for (const [key, page] of Object.entries(phoneTabs)) {
     $(key).onclick = () => show(page)
@@ -733,14 +759,12 @@ function phone(resumingUpdate) {
     if (myId === msg.id) return
     progress.connect(channel, msg.progressSubscriptions)
     syncProgress()
-    const label = /^[1-9]\d{5}$/.test(msg.roomNumber) ? '房间 ' + msg.roomNumber : ''
-    $('phoneRoom').textContent = label
-    if (label) document.title = 'KTV Tower · ' + label
+    if (roomNumber) label($('phoneRoom'), '房间 {0}', roomNumber)
     retries = 0
     ticket = msg.ticket
     myId = msg.id
     admin = msg.admin
-    $('nickname').querySelector('span').textContent = '填写昵称'
+    label($('nickname').querySelector('span'), '填写昵称')
     const saved = memory.previous
     const preferred = memory.preferredName
     if (saved && ticket)
@@ -767,7 +791,7 @@ function phone(resumingUpdate) {
     renderControls(state.current, playback.browsing, admin || state.sharedControls)
     const next = state.queue[0]
     $('phoneNext').hidden = !next
-    if (next) $('phoneNext').textContent = '下一首　' + song(next.id).title + ' · 来自 ' + next.name
+    if (next) label($('phoneNext'), '下一首　{0} · 来自 {1}', song(next.id).title, next.name)
     renderList()
   }
   const client = {
@@ -779,7 +803,7 @@ function phone(resumingUpdate) {
       channel = peer
       if (!myId || myId === 'host') channel.send({ op: 'hello' })
       document.body.classList.remove('offline')
-      $('presence').textContent = '已连接'
+      label($('presence'), '已连接')
     },
     message(msg) {
       if (ended) return
@@ -808,7 +832,11 @@ function phone(resumingUpdate) {
           if (findSongs?.reset) findSongs.reset()
           else renderList()
           return
+        case 'language':
+          return applyLanguage(msg.language)
         case 'welcome':
+          roomNumber = /^[1-9]\d{5}$/.test(msg.roomNumber) ? msg.roomNumber : ''
+          applyLanguage(msg.language === 'en' ? 'en' : 'zh')
           updateInvitation(msg)
           enabled = Array.isArray(msg.enabled) ? msg.enabled : providers
           return welcome(msg)
@@ -836,12 +864,12 @@ function phone(resumingUpdate) {
       findSongs?.dispose?.()
       shareUrl = null
       channel = null
-      $('presence').textContent = ended ? '已结束' : '已断开'
+      label($('presence'), ended ? '已结束' : '已断开')
       document.body.classList.add('offline')
       $('reactions').hidden = true
       $('remote').hidden = true
       $('phoneNext').hidden = true
-      $('nowLabel').textContent = '手机点歌台'
+      label($('nowLabel'), '手机点歌台')
       state = { tracks: [], queue: [], history: [], count: 0 }
       renderPhoneTime({})
       playback = {}
@@ -849,7 +877,8 @@ function phone(resumingUpdate) {
       renderPhoneLyrics()
       admin = false
       myId = nickname = ''
-      document.title = 'KTV Tower · 手机点歌'
+      roomNumber = ''
+      document.title = 'KTV Tower · ' + tr('手机点歌')
       $('phoneNext').textContent =
         $('phoneRoom').textContent =
         $('nickname').querySelector('span').textContent =
@@ -861,14 +890,11 @@ function phone(resumingUpdate) {
         $('phoneHome').hidden = false
         findSongs = null
         $('toast').hidden = true
-        $('mobileSong').textContent = replaced
-          ? '已在另一个页面连接'
-          : kicked
-            ? '已被房主移出房间'
-            : '房间已结束'
-        $('mobileLine').textContent = kicked
-          ? '如需重新加入，请联系房主。'
-          : '扫描新码可加入其他房间。'
+        label(
+          $('mobileSong'),
+          replaced ? '已在另一个页面连接' : kicked ? '已被房主移出房间' : '房间已结束'
+        )
+        label($('mobileLine'), kicked ? '如需重新加入，请联系房主。' : '扫描新码可加入其他房间。')
         $('nickname').hidden = true
         $('online').disabled = true
         lyricView?.dispose()
@@ -886,8 +912,8 @@ function phone(resumingUpdate) {
     controls(false)
     if (!validInvitation(sharedCode)) return check('invalid')
     joining = true
-    $('presence').textContent = '连接中'
-    $('mobileSong').textContent = '正在加入房间…'
+    label($('presence'), '连接中')
+    label($('mobileSong'), '正在加入房间…')
     $('mobileLine').textContent = ''
     quickJoin(sharedCode, client, (reason) => {
       joining = false
@@ -918,7 +944,7 @@ function editName(added) {
   const input = $('name')
   input.value = nickname || memory.preferredName
   input.focus({ preventScroll: true })
-  $('save').textContent = added ? '确认并点歌' : nickname ? '保存' : '开始点歌'
+  label($('save'), added ? '确认并点歌' : nickname ? '保存' : '开始点歌')
   input.onkeydown = (e) => {
     if (!e.isComposing && e.key === 'Enter') $('save').click()
   }
@@ -954,7 +980,7 @@ function endRoom() {
   captions.clear()
   session?.end()
   history.replaceState({ ended: true }, '', homeCopy[pageLang()].path)
-  if ($('returnHome')) $('returnHome').textContent = '正在解散…'
+  if ($('returnHome')) label($('returnHome'), '正在解散…')
   stopSearches()
   admission?.stop()
   worker?.terminate()
@@ -974,7 +1000,7 @@ function renderPhoneLyrics() {
   const text = inbox.read((id) => channel?.send({ op: 'lyricSheet', id }))
   const lines = playback.lines || [
     '',
-    playback.idle || !state.current ? '暂无播放' : '暂无同步歌词',
+    tr(playback.idle || !state.current ? '暂无播放' : '暂无同步歌词'),
     '',
   ]
   lyricView.render(text, playback, lines, inbox.times, admin || state.sharedControls)
@@ -1014,6 +1040,7 @@ function show(page, query = '') {
         (admin ? '<button id="phoneManage">管理成员</button>' : '') +
         '</div>'
     )
+    bindTemplate(area)
     $(page === 'history' ? 'sung' : 'waiting').setAttribute('aria-pressed', 'true')
     $('waiting').onclick = () => show('queue')
     $('sung').onclick = () => show('history')
@@ -1046,7 +1073,7 @@ function addSong(t) {
 }
 
 function renderList() {
-  $('queueCount').textContent = '已点 ' + state.queue.length
+  $('queueCount').textContent = tr('已点 {0}', state.queue.length)
   $('queueCount').hidden = !state.queue.length
   const root = $('songs')
   if (!root || (!guest && !$('panel').open)) return
@@ -1094,6 +1121,11 @@ function tick(force = false) {
     ? presentation.lines(rows, lyricTime, track.title)
     : ['', '等待点歌', '请用手机扫码或打开邀请链接']
   const lineIndex = sheet ? rows.findLastIndex((row) => row.at <= lyricTime) : undefined
+  // Localize only generated interlude markers. A real lyric may have the same text.
+  if (sheet && !rows[lineIndex]?.text) {
+    const [marker, countdown] = line[1].split(' · ')
+    line[1] = countdown ? tr(marker) + ' · ' + countdown : tr(marker)
+  }
   const isPaused = paused()
   const browsing = homePage.isConnected
   renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex })
@@ -1118,6 +1150,7 @@ function tick(force = false) {
     lineIndex,
     lines: sheet ? line : null,
     browsing,
+    status: !rows.length && (video?.notice || applePlayer?.notice) ? true : undefined,
     lyric: browsing
       ? '播放已暂停，仍可点歌'
       : rows.length && current
@@ -1203,7 +1236,7 @@ async function start() {
     return
   }
   if (!acquired) {
-    $('hint').textContent = '其他标签页正在播放。请先关闭播放页，再点击继续。'
+    label($('hint'), '其他标签页正在播放。请先关闭播放页，再点击继续。')
     $('hint').hidden = false
     return
   }
@@ -1229,12 +1262,12 @@ async function start() {
       if (!apple.authorized && hasApple && apple.remembered) await apple.restore()
       if (attempt !== playAttempt) return
       if (!apple.authorized) {
-        $('hint').textContent = '请先在房间设置中登录 Apple Music'
+        label($('hint'), '请先在房间设置中登录 Apple Music')
         $('hint').hidden = false
         return
       }
       const seq = state.current.seq
-      $('hint').textContent = '正在加载 Apple Music…'
+      label($('hint'), '正在加载 Apple Music…')
       $('hint').hidden = false
       const player = await apple.playTrack(
         track,
@@ -1247,7 +1280,7 @@ async function start() {
         (message) => {
           if (state.current?.seq !== seq) return
           toast(message)
-          $('hint').textContent = message
+          label($('hint'), message)
           $('hint').hidden = false
           tick(true)
         }
@@ -1265,7 +1298,7 @@ async function start() {
     // The host's CDN may ignore Range headers. Buffer this short track
     // once in memory to make seeking reliable without writing files.
     if (!bufferUrl) {
-      $('hint').textContent = '正在加载歌曲…'
+      label($('hint'), '正在加载歌曲…')
       $('hint').hidden = false
       if (!loading) {
         download = new AbortController()
@@ -1295,7 +1328,7 @@ async function start() {
     if (attempt === playAttempt) $('hint').hidden = true
   } catch (e) {
     if (attempt === playAttempt && e.name === 'NotAllowedError') {
-      $('hint').textContent = '点击开启声音'
+      label($('hint'), '点击开启声音')
       $('hint').hidden = false
     } else if (attempt === playAttempt && track.provider === 'jm') {
       toast('Jamendo 曲目不可用，已跳过')
@@ -1303,12 +1336,12 @@ async function start() {
     } else if (attempt === playAttempt && track.provider === 'am') {
       const message = e?.message || 'Apple Music 播放失败，请检查订阅状态或重试'
       toast(message)
-      $('hint').textContent = message
+      label($('hint'), message)
       $('hint').hidden = false
       tick(true)
     } else if (attempt === playAttempt && !bufferUrl) {
       loading = null
-      $('hint').textContent = '歌曲加载失败，检查网络后点击重试'
+      label($('hint'), '歌曲加载失败，检查网络后点击重试')
       $('hint').hidden = false
     }
   }
@@ -1421,8 +1454,11 @@ $('settings').onclick =
   $('online').onclick =
     () => {
       modal(
-        '房间设置 · ' + roomNumber,
-        '<div class="homeReturn"><button id="backHome" class="secondary">返回首页</button><span>暂停播放，保留歌单和手机连接</span></div>' +
+        '房间设置',
+        '<div class="bar roomLanguage"><span>房间语言</span><div role="group" aria-label="房间语言">' +
+          '<button id="roomZh" lang="zh-CN">中文</button><button id="roomEn" lang="en">English</button></div></div>' +
+          '<p class="help languageHelp">大屏和房间内的所有手机一起切换。</p>' +
+          '<div class="homeReturn"><button id="backHome" class="secondary">返回首页</button><span>暂停播放，保留歌单和手机连接</span></div>' +
           '<div class="bar"><span>音量</span><input type="range" id="volume" min="0" max="1" step=".01" aria-label="音量"></div>' +
           (state.current
             ? '<div class="actions"><button id="localRestart">重唱</button><button id="localPlay">暂停</button><button id="localSkip">切歌</button></div>'
@@ -1453,9 +1489,7 @@ $('settings').onclick =
           '<p id="permissionHint" class="help"></p>' +
           '<label class="bar"><span>允许新成员加入</span><input type="checkbox" id="allowNew"></label>' +
           '<p class="help" id="networkHint"></p>' +
-          '<h3>房间成员 · ' +
-          peers.size +
-          ' 人在线</h3><p class="help">管理员可控歌、删除待播歌曲和移除普通成员。断线后权限失效。</p>' +
+          '<h3 id="memberCount"></h3><p class="help">管理员可控歌、删除待播歌曲和移除普通成员。断线后权限失效。</p>' +
           '<div class="actions"><button id="manage">管理成员</button></div>' +
           '<h3>管理房间</h3>' +
           '<div class="actions"><button id="end">解散房间</button></div>',
@@ -1464,6 +1498,25 @@ $('settings').onclick =
             document.querySelector('footer').prepend($('timeline'))
         }
       )
+      label($('heading'), '房间设置 · {0}', roomNumber)
+      label($('memberCount'), '房间成员 · {0} 人在线', peers.size)
+      const languages = { zh: $('roomZh'), en: $('roomEn') }
+      function syncLanguage() {
+        for (const [lang, button] of Object.entries(languages))
+          button.setAttribute('aria-pressed', String(lang === session.data.language))
+      }
+      syncLanguage()
+      for (const [language, button] of Object.entries(languages))
+        button.onclick = () => {
+          if (session.data.language === language || !checkExpiry()) return
+          session.data.language = language
+          session.touch()
+          applyLanguage(language)
+          syncLanguage()
+          syncAppleUI()
+          broadcast({ type: 'language', language })
+          tick()
+        }
       if (track?.provider === 'am') $('volume').parentElement.after($('timeline'))
       $('smallerLyrics').onclick = () => stepLyricSize(-1)
       $('largerLyrics').onclick = () => stepLyricSize(1)
@@ -1510,15 +1563,18 @@ $('settings').onclick =
         appleLogin.disabled = apple.busy
         appleLogout.hidden = !authed
         appleLogout.disabled = apple.busy
-        appleStatus.textContent =
+        label(
+          appleStatus,
           appleError ||
-          (apple.busy
-            ? '正在连接 Apple Music…'
-            : authed
-              ? '已登录 Apple Music（' +
-                apple.storefront.toUpperCase() +
-                '），手机可搜歌点播，歌词自动同步。'
-              : '需房主登录已订阅的 Apple Music 账号，仅在本机播放完整歌曲，手机无需登录。')
+            (apple.busy
+              ? '正在连接 Apple Music…'
+              : authed
+                ? tr(
+                    '已登录 Apple Music（{0}），手机可搜歌点播，歌词自动同步。',
+                    apple.storefront.toUpperCase()
+                  )
+                : '需房主登录已订阅的 Apple Music 账号，仅在本机播放完整歌曲，手机无需登录。')
+        )
       }
       function updateSources() {
         stopSearches()
@@ -1533,7 +1589,7 @@ $('settings').onclick =
       appleLogin.onclick = async () => {
         appleError = ''
         appleLogin.disabled = true
-        appleStatus.textContent = '正在连接 Apple Music…'
+        label(appleStatus, '正在连接 Apple Music…')
         try {
           await apple.connect()
           delete session.data.appleOff
@@ -1557,7 +1613,7 @@ $('settings').onclick =
         if (applePlayer) {
           applePlayer.destroy()
           applePlayer = null
-          $('hint').textContent = '已退出 Apple Music，请切歌或重新登录'
+          label($('hint'), '已退出 Apple Music，请切歌或重新登录')
           $('hint').hidden = false
           tick(true)
         }
@@ -1592,9 +1648,10 @@ $('settings').onclick =
       const allowNew = $('allowNew')
       function showNetwork() {
         allowNew.checked = !session.data.locked
-        $('networkHint').textContent = session.data.locked
-          ? '重新开放后，原邀请仍然有效。'
-          : '关闭后已连接的成员仍可点歌。'
+        label(
+          $('networkHint'),
+          session.data.locked ? '重新开放后，原邀请仍然有效。' : '关闭后已连接的成员仍可点歌。'
+        )
       }
       showNetwork()
       allowNew.onchange = () => {
@@ -1614,9 +1671,12 @@ $('settings').onclick =
       const shared = $('shared')
       shared.checked = state.sharedControls
       const explain = () => {
-        $('permissionHint').textContent = shared.checked
-          ? '所有成员可调整顺序、删除任意待播歌曲及控制播放。'
-          : '仅房主和管理员可控歌。成员仍可点歌和删除自己的待播歌曲。'
+        label(
+          $('permissionHint'),
+          shared.checked
+            ? '所有成员可调整顺序、删除任意待播歌曲及控制播放。'
+            : '仅房主和管理员可控歌。成员仍可点歌和删除自己的待播歌曲。'
+        )
       }
       explain()
       shared.onchange = () => {
@@ -1627,7 +1687,7 @@ $('settings').onclick =
       $('manage').onclick = () => openMembers((id) => kick(id), setManager)
       $('end').onclick = () => {
         modal(
-          '解散房间 ' + roomNumber + '？',
+          tr('解散房间 {0}？', roomNumber),
           '<p class="help">将停止播放、断开所有手机并删除本机房间记录和歌单。</p>' +
             '<div class="actions"><button id="cancelEnd">取消</button><button class="primary" id="returnHome">解散并返回首页</button></div>'
         )

@@ -1,3 +1,4 @@
+import { bindTemplate, label as setLabel, notice, tr } from './room/language.js'
 import {
   createElement,
   createIcons,
@@ -68,6 +69,7 @@ const icons = {
 createIcons({ icons })
 export const $ = (id) => document.getElementById(id)
 export function icon(button, key, label) {
+  label = tr(label)
   if (button.title === label && button.dataset.key === key) return
   button.title = label
   button.setAttribute('aria-label', label)
@@ -80,7 +82,7 @@ export function toast(message) {
   clearTimeout(timer)
   const t = $('toast')
   ;($('panel').open ? $('panel') : document.body).append(t)
-  t.textContent = message
+  t.textContent = notice(message)
   t.hidden = false
   timer = setTimeout(() => (t.hidden = true), 2600)
 }
@@ -94,8 +96,9 @@ export function close() {
 export function modal(title, html, dispose) {
   close()
   cleanup = dispose
-  $('heading').textContent = title
+  setLabel($('heading'), title)
   $('body').innerHTML = html
+  bindTemplate($('body'))
   const allowQR = document.body.classList.contains('hosting') && !$('roomLink')
   $('dialogQR').hidden = !allowQR
   if (allowQR) $('panel').append($('pin'))
