@@ -1,0 +1,56 @@
+name: KTV review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: KTV review policy
+    if: github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      # Evaluate GitHub identities and reviews only. Never check out or run PR code here.
+      - name: Require an administrator author or approval of the current revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          is_admin() {
+            if [[ "$1" == "$GITHUB_REPOSITORY_OWNER" ]]; then return 0; fi
+            local role
+            role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$1/permission" --jq .permission) || exit 1
+            [[ "$role" == admin ]]
+          }
+          if is_admin "$AUTHOR"; then
+            echo "Administrator-authored PR. Full regression remains required."
+            exit 0
+          fi
+          reviewers=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" |
+            jq -r --arg sha "$HEAD" --arg author "$AUTHOR" '
+              add | map(select(.user.login != $author and
+                (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")))
+              | group_by(.user.id)[] | max_by(.id)
+              | select(.state == "APPROVED" and .commit_id == $sha) | .user.login')
+          while read -r reviewer; do
+            if [[ -n "$reviewer" ]] && is_admin "$reviewer"; then
+              echo "Current revision approved by an administrator."
+              exit 0
+            fi
+          done <<< "$reviewers"
+          echo "::error::An administrator must approve the latest revision of this PR."
+          exit 1

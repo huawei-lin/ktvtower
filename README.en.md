@@ -4,7 +4,7 @@
 
 **No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 12 phones in addition to the host screen.
 
-[Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#local-development) · [MIT License](LICENSE)
+[Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#local-development) · [Contributing](CONTRIBUTING.en.md) · [MIT License](LICENSE)
 
 ![KTV Tower homepage and interactive preview](docs/home-en.png)
 
@@ -22,7 +22,7 @@
 | Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
 | Picks | Tap **+** beside a featured MV to queue it, or browse songs and artists by category |
 
-The initial song list and Featured MVs group videos with the same title and artist across platforms. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. Tap a name to fill in Search and see local matches. Tap **Search** or press Enter for online results. Picks remembers your category when you return.
+The initial song list and Featured MVs group videos with the same title and artist across platforms. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. Browse 1,200 distinct song titles in 16 categories, up to 12 per page. Tap a featured title, album cover or artist portrait to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
 
 Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Check the cover, progress, and next song. With playback permission, you can pause, resume, restart, or skip. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
 
@@ -78,7 +78,7 @@ Your phone browser remembers your last accepted nickname locally. It tries that 
 
 **Zero room data retention** means our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. Members can see the queue and nicknames. The host browser saves the room key, queue and playback position locally.
 
-Typing filters songs on your phone. Tapping Search or pressing Enter sends keywords to search providers through the host, either directly or through this site’s API. Our shared cache uses normalized keywords without linking them to a person or room. YouTube API results have a 24-hour cache lifetime and Apple Music results have a 6-hour lifetime. Empty results expire after one hour and 30 minutes respectively. With synced lyrics enabled, the host may send song titles and artists to LRCLIB.
+Typing filters songs on your phone. Choosing a recommendation or artist, tapping Search or pressing Enter sends keywords to search providers through the host, either directly or through this site’s API. The host reuses up to 64 complete, nonempty preset results in memory for one hour. Closing the room, reloading or changing sources clears them. Search terms stay out of phone history and preferences. Browsers cache recommendation images according to QQ Music response headers. Our shared cache uses normalized keywords without linking them to a person or room. YouTube API results have a 24-hour cache lifetime and Apple Music results have a 6-hour lifetime. Empty results expire after one hour and 30 minutes respectively. With synced lyrics enabled, the host may send song titles and artists to LRCLIB.
 
 We count connections, search requests, rate limits and errors. These counters exclude room numbers, nicknames, queries and invitations. Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses and connection times. Artwork and playback providers can receive content IDs and IP addresses. We briefly count requests by IP address to limit abuse. Feedback and optional contact details stay in the developer’s inbox. The form does not attach your nickname or invitation.
 
@@ -137,7 +137,7 @@ Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepa
 | --- | --- |
 | `frontend/main.js`, `frontend/home/` | Entry point, bilingual homepage (`/` and `/en`), and silent preview; room modules load lazily on create, restore, or join |
 | `frontend/room/` | Big screen, phone remote, QR pairing, search results, and players |
-| `frontend/room/recommendations.json` | Search suggestions by category. Each song has a title and artist. Artist categories list names only |
+| `frontend/room/recommendations.json` | Public metadata by category. Give each song a title, artist and QQ Music album mid. Artist lists use names only, with portrait IDs in recommendation-art.json. Run node test/recommendations.test.mjs to check distinct titles and IDs |
 | `backend/room/` | Web Worker in the host browser that serializes queue, permission, and control state |
 | `backend/services/` | Public track metadata providers, ID validation, and source filtering |
 | `backend/signaling.js`, `backend/pairing.js` | Pairing and encrypted message relay |
@@ -153,6 +153,8 @@ For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`
 
 ### Deployment and commits
 
+Write PR titles, descriptions and all commit messages in English. Follow the [PR template](.github/pull_request_template.md) in order. Explain the context, reproduction and expected behavior, root cause or rationale, impact, changes, test evidence, risks and rollback.
+
 Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For automatic deployment, set `KTV_DEPLOY_CONFIG` in each site's build environment. A test site might use the following value.
 
 ```json
@@ -161,7 +163,7 @@ Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For 
 
 `npm run build` generates `wrangler.test.jsonc` at the project root. Deploy with `npx wrangler deploy --config wrangler.test.jsonc`. For production, set `target` to `production`, use a separate service name, hostname and rate limit namespace, and deploy with `wrangler.production.jsonc`. Automated builds reserve `main` for testing and `stable` for production. Store the recipient and API credentials in runtime secrets only.
 
-To check staged files and commit emails locally, configure a GitHub noreply email and run `git config --local core.hooksPath .githooks` in your clone.
+Everyone opens a PR to `main` from a working branch. Read the [contribution guide](CONTRIBUTING.en.md), configure a GitHub noreply email and run `git config --local core.hooksPath .githooks`. GitHub Actions scans each proposed commit and runs `npm run test:all` on an isolated HTTPS Worker. Resolve all conversations and pass `KTV full regression` and `KTV review policy`. An administrator must approve the latest commit unless an administrator opened the PR. The suite runs again on `main`. Only administrators may fast-forward `stable` to a commit verified on the test site.
 
 The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. IP limits are approximate and counted at each edge location. See [Adjusting limits](#adjusting-limits) for defaults. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
 

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+node --input-type=module -e "import { checkMessage } from './scripts/contribution-text.mjs'; checkMessage(process.argv[1])" "$1"
+if pattern=$(git config --local --get ktv.blockCommitPattern); then
+  if grep -Eiq -- "$pattern" "$1"; then
+    echo 'Commit blocked by local message policy.' >&2
+    exit 1
+  else
+    [ "$?" -eq 1 ] || exit 1
+  fi
+fi

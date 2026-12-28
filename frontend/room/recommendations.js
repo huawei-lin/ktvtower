@@ -1,3 +1,4 @@
+import portraits from './recommendation-art.json' with { type: 'json' }
 import groups from './recommendations.json' with { type: 'json' }
 import { videoProviders } from '../../shared/media.js'
 
@@ -26,16 +27,48 @@ function button(action, label, click) {
   return b
 }
 
+function thumbnail(name, album) {
+  const frame = document.createElement('span')
+  frame.className = 'pickArt'
+  frame.setAttribute('aria-hidden', 'true')
+  frame.dataset.initial = Array.from(name)[0]
+  const mid = album || portraits[name]
+  if (mid) {
+    const image = new Image(150, 150)
+    image.alt = ''
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.referrerPolicy = 'no-referrer'
+    image.onerror = () => image.remove()
+    image.src =
+      'https://y.gtimg.cn/music/photo_new/' +
+      (album ? 'T002' : 'T001') +
+      'R150x150M000' +
+      mid +
+      '.jpg'
+    frame.append(image)
+  }
+  return frame
+}
+
 export function recommendations(root, memory, search, render) {
   const section = document.createElement('section')
   section.className = 'picks'
   section.innerHTML = `
     <div class="pickTabs" role="group" aria-label="推荐类型"></div>
     <div class="pickGroups" role="group" aria-label="推荐分类"></div>
-    <p class="muted"></p>
+    <div class="pickToolbar"><p class="muted"></p>
+    <div class="pickPager" hidden>
+      <button id="previousPicks">上一页</button>
+      <span role="status"></span>
+      <button id="nextPicks">下一页</button>
+    </div></div>
     <div class="pickNames"></div>`
   root.before(section)
-  const [tabs, categories, hint, names] = section.children
+  const [tabs, categories, toolbar, names] = section.children
+  const [hint, pager] = toolbar.children
+  const [previous, counter, next] = pager.children
+  const pageSize = 12
   const featured = '精选 MV'
   const types = [featured, ...Object.keys(groups)]
   const active = Object.keys(groups).find((type) => Object.hasOwn(groups[type], memory.collection))
@@ -47,17 +80,33 @@ export function recommendations(root, memory, search, render) {
     memory.collection = category
     for (const b of categories.children)
       b.setAttribute('aria-pressed', String(b.textContent === category))
-    names.replaceChildren()
-    for (const item of groups[type][category]) {
-      const [name, artist] = Array.isArray(item) ? item : [item]
-      const b = button(artist ? 'pickSong' : 'pickArtist', name, () => search(name))
-      if (artist) {
-        const detail = document.createElement('small')
-        detail.textContent = artist
-        b.append(detail)
+    const items = groups[type][category]
+    const total = Math.ceil(items.length / pageSize)
+    pager.hidden = total <= 1
+    hint.textContent = type === '歌曲' ? '共 ' + items.length + ' 首' : '点歌手搜索相关歌曲'
+    function page(index) {
+      memory.collectionPage = index
+      previous.disabled = index === 0
+      next.disabled = index === total - 1
+      counter.textContent = index + 1 + ' / ' + total
+      names.replaceChildren()
+      for (const item of items.slice(index * pageSize, (index + 1) * pageSize)) {
+        const [name, artist, album] = Array.isArray(item) ? item : [item]
+        const b = button(artist ? 'pickSong' : 'pickArtist', '', () => search(name))
+        const label = document.createElement('span')
+        label.textContent = name
+        b.append(thumbnail(name, album), label)
+        if (artist) {
+          const detail = document.createElement('small')
+          detail.textContent = artist
+          label.append(detail)
+        }
+        names.append(b)
       }
-      names.append(b)
     }
+    previous.onclick = () => page(memory.collectionPage - 1)
+    next.onclick = () => page(memory.collectionPage + 1)
+    page(Math.min(memory.collectionPage, total - 1))
   }
   function select(type) {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.textContent === type))
@@ -66,11 +115,11 @@ export function recommendations(root, memory, search, render) {
     categories.replaceChildren()
     names.replaceChildren()
     if (type === featured) {
+      pager.hidden = true
       memory.collection = ''
       hint.textContent = '点歌名查看其他版本，点「＋」直接点歌'
       return
     }
-    hint.textContent = type === '歌曲' ? '点歌名填入搜索框' : '点歌手名填入搜索框'
     for (const group of Object.keys(groups[type])) {
       categories.append(button('pickGroup', group, () => choose(type, group)))
     }
@@ -86,8 +135,11 @@ export function recommendations(root, memory, search, render) {
   }
   // On short screens the fixed navigation can hide the entire first row.
   // Only reveal it on an explicit choice, never on refresh or reconnect.
-  tabs.onclick = categories.onclick = () => {
-    names.firstElementChild?.scrollIntoView({ block: 'nearest' })
-  }
+  tabs.onclick =
+    categories.onclick =
+    pager.onclick =
+      () => {
+        names.firstElementChild?.scrollIntoView({ block: 'nearest' })
+      }
   select(active || featured)
 }

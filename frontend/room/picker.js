@@ -104,7 +104,8 @@ export function picker(root, render, send, enabled, memory, openSearch) {
       b.textContent = artist
       b.onclick = () => {
         input.value = artist
-        select('all')
+        select('all', true)
+        reset(true)
       }
       artists.append(b)
     }

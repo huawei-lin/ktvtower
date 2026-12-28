@@ -10,7 +10,7 @@ export async function identify(page, name) {
   )
 }
 export async function mockArt(page) {
-  await page.route(/^https:\/\/(i\.ytimg\.com|puui\.qpic\.cn)\//, (r) =>
+  await page.route(/^https:\/\/(i\.ytimg\.com|puui\.qpic\.cn|y\.gtimg\.cn)\//, (r) =>
     r.fulfill({
       contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"></svg>',
