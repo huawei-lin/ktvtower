@@ -16,7 +16,7 @@ export async function copyInvite(current) {
     if (url !== current()) return
     modal(
       '复制邀请链接',
-      '<p class="help">复制失败，请长按或选中下方链接复制。请勿公开分享。</p><textarea id="shareText" aria-label="邀请链接" rows="5" readonly></textarea>',
+      '<p class="help">复制失败，请手动复制下方链接。请勿公开分享。</p><textarea id="shareText" aria-label="邀请链接" rows="5" readonly></textarea>',
       () => {
         $('shareText').value = ''
       }
@@ -40,18 +40,16 @@ export function invitations(register, session, changed) {
     $('invite').lastChild.textContent = session.data.locked
       ? '已暂停加入'
       : url
-        ? '放大扫码'
+        ? '放大二维码'
         : '邀请成员'
     if (!$('roomLink')) return
     $('roomLink').hidden = !url
     $('copyLink').disabled = !url
     if (url) render($('roomLink'), url)
     $('summary').textContent = url
-      ? session.data.localOnly
-        ? '仅限局域网直连。请连接大屏所在的 Wi-Fi 后扫码。'
-        : '扫码或打开邀请链接即可加入，支持移动网络。请勿公开分享。'
+      ? '多人可共用此码或邀请链接，请勿公开分享。'
       : stalled
-        ? '暂时连不上配对服务，正在重试。已连接的成员可以继续点歌。'
+        ? '邀请服务暂不可用，正在重试…'
         : '正在准备共享二维码…'
   }
   function start() {
@@ -59,7 +57,7 @@ export function invitations(register, session, changed) {
     update(null)
     if (session.data.locked) return
     try {
-      stop = listen(register, session.data.token, !session.data.localOnly, (address) => {
+      stop = listen(register, session.data.token, (address) => {
         stalled = !address
         update(address)
       })
@@ -68,15 +66,12 @@ export function invitations(register, session, changed) {
       update(null)
     }
   }
-  function configure(locked, localOnly) {
+  function configure(locked) {
     stop?.()
     session.data.locked = locked
-    session.data.localOnly = localOnly
     session.rotate()
     start()
-    toast(
-      locked ? '已暂停新成员加入，已连接的成员可以继续点歌' : '旧邀请已失效，已连接的成员不受影响'
-    )
+    toast(locked ? '已暂停加入' : '二维码已更换，旧邀请失效')
   }
   function open() {
     if (session.data.locked) {
@@ -88,12 +83,12 @@ export function invitations(register, session, changed) {
       '扫码点歌 · 房间 ' + session.data.number,
       '<p id="summary" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
         '<div class="actions"><button class="primary" id="copyLink">复制邀请链接</button></div>' +
-        '<details><summary>隐私与入场设置</summary><p class="help">优先直连。跨网直连失败时，Cloudflare 会中转加密的点歌指令、歌单和歌词，不转发音频。服务商可见 IP 和连接时间。可在房间设置里限制跨网加入。</p>' +
+        '<details><summary>邀请设置与隐私</summary><p class="help">点歌指令、歌单和歌词经网络加密转发。音视频由大屏直接播放。服务商可见 IP 和连接时间。</p>' +
         '<div class="actions"><button id="rotate">更换共享码</button></div></details>'
     )
     update(url)
     $('copyLink').onclick = () => copyInvite(() => url)
-    $('rotate').onclick = () => configure(false, session.data.localOnly)
+    $('rotate').onclick = () => configure(false)
   }
   pin.onclick = $('invite').onclick = open
   $('dialogQR').onclick = open

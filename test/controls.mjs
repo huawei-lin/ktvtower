@@ -38,6 +38,7 @@ export function verify() {
     'artist',
     'add',
     'top',
+    'up',
     'remove',
     'library',
     'faq',

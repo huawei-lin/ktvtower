@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "chinese-conv": "4.1.1",
-    "fflate": "0.8.2",
     "lucide": "0.468.0",
     "qrcode": "1.5.4"
   },

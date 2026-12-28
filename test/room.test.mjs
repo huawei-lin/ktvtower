@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Room } from '../backend/room/room.js'
 import { parseLrc, lines } from '../frontend/room/lyrics.js'
-import { pack, unpack } from '../shared/rtc.js'
 test('queue, permissions, duplicate requests and history', () => {
   const room = new Room()
   room.tracks = ['a', 'b', 'c'].map((id) => ({ id }))
@@ -48,15 +47,6 @@ test('timing, repeated LRC tags, offset and interlude', () => {
   assert.deepEqual(lines(l, 8), ['你好', '间奏 · 4', '你好'])
   assert.equal(lines(l, 1)[1], '前奏 · 2')
 })
-test('pairing information round-trips and rejects non-local candidates', () => {
-  const sdp =
-    'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1 1 udp 1 device.local 9 typ host\r\n'
-  const id = 'ab12cd34ef56'
-  assert.deepEqual(unpack('https://example.org/#join=' + pack(id, sdp)), { id, sdp })
-  assert.throws(() => unpack(pack(id, sdp.replace('typ host', 'typ relay'))))
-  assert.throws(() => unpack('bad'))
-})
-
 import { box, random } from '../shared/sealed.js'
 test(' Web Crypto pairing envelope only opens with the invitation key and matching message role', async () => {
   const secret = random(32)
@@ -148,4 +138,40 @@ test('nicknames are unique within a room across edits, case, spacing and width',
   assert.equal(name('a', 'Lily'), undefined)
   room.guests.delete('a')
   assert.equal(name('b', 'lily'), undefined)
+})
+
+test('one-step move, role changes, stale taps, concurrent deletion and playback handoff', () => {
+  const r = new Room()
+  r.tracks = ['now', 'a', 'b', 'c', 'd'].map((id) => ({ id }))
+  for (const id of ['singer', 'other', 'manager']) {
+    r.connect(id, id === 'manager')
+    r.apply(id, { op: 'name', value: id })
+  }
+  for (const { id } of r.tracks) r.apply('singer', { op: 'add', id })
+  const [a, b, c, d] = r.queue
+  const move = (item, order = r.order, peer = 'other') =>
+    r.apply(peer, { op: 'up', id: item.seq, order })
+  assert.ok(move(a))
+  assert.ok(move(r.current))
+  const old = r.order
+  assert.equal(move(d), undefined)
+  assert.deepEqual(r.queue, [a, b, d, c])
+  assert.ok(move(d, old))
+  assert.ok(r.apply('manager', { op: 'top', id: c.seq, order: old }))
+  const stale = r.order
+  assert.ok(r.apply('other', { op: 'remove', id: b.seq }))
+  assert.equal(r.apply('singer', { op: 'remove', id: b.seq }), undefined)
+  assert.ok(move(d, stale))
+  assert.ok(move(b))
+  r.apply('host', { op: 'share', value: false })
+  assert.ok(move(d, r.order, 'singer'))
+  assert.equal(move(d, r.order, 'manager'), undefined)
+  assert.deepEqual(r.queue, [d, a, c])
+  assert.equal(r.current.id, 'now')
+  const previous = r.order
+  r.playNext()
+  assert.ok(move(c, previous, 'manager'))
+  assert.ok(r.apply('manager', { op: 'remove', id: d.seq }))
+  assert.equal(r.apply('manager', { op: 'remove', id: c.seq }), undefined)
+  assert.deepEqual(r.queue, [a])
 })

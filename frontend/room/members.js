@@ -9,10 +9,7 @@ let remove, changeRole
 export function openMembers(onRemove, onRole) {
   changeRole = onRole
   remove = onRemove
-  modal(
-    '房间成员',
-    '<p class="help">按加入时间排列。移除成员会更换共享码。</p><div id="memberList"></div>'
-  )
+  modal('房间成员', '<p class="help">移除成员后将自动换码。</p><div id="memberList"></div>')
   renderMembers()
 }
 function renderMembers() {
@@ -41,7 +38,7 @@ function renderMembers() {
       button.onclick = () => {
         modal(
           '移除成员？',
-          '<p id="targetMember"></p><p class="help">对方将断开连接，已点歌曲会保留。旧邀请会失效，拿到新码仍可加入。</p><div class="actions"><button id="cancelKick">取消</button><button class="primary" id="confirmKick">确认移除</button></div>'
+          '<p id="targetMember"></p><p class="help">已点歌曲保留，旧邀请失效。对方可凭新邀请重新加入。</p><div class="actions"><button id="cancelKick">取消</button><button class="primary" id="confirmKick">确认移除</button></div>'
         )
         $('targetMember').textContent = name
         $('cancelKick').onclick = () => openMembers(remove, changeRole)
@@ -56,5 +53,5 @@ function renderMembers() {
     }
     root.append(row)
   }
-  if (!list.length) root.textContent = '还没有手机加入'
+  if (!list.length) root.textContent = '暂无在线成员'
 }

@@ -58,7 +58,7 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   room.tracks = [{ id: 'original' }]
   const add = (peer, id) => room.apply(peer, { op: 'add', id, value: '示例' })
   assert.equal(add('a', yt), undefined)
-  assert.equal(add('b', yt), '这首歌已点过')
+  assert.equal(add('b', yt), '歌曲已在歌单中')
   assert.match(add('b', bv), /自动接歌/)
   assert.equal(add('b', 'qq:TestVideo01'), undefined)
   assert.equal(add('b', 'yt:notvalid'), '未找到歌曲')

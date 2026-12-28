@@ -61,5 +61,5 @@ export function relay(ws, key, host, callbacks) {
   }
   ws.onclose = ws.onerror = stop
   if (!host) send('ready')
-  return { send, stop, relayed: true }
+  return { send, stop }
 }

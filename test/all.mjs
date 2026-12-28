@@ -11,6 +11,7 @@ try {
   throw Error('Start the local HTTPS Worker before running the full suite. See README.')
 }
 process.env.KTV_CONTROL_AUDIT = '1'
+await import('./capacity.mjs')
 delete process.env.TEST_SITE
 await import('./browser.mjs')
 process.env.TEST_SITE = site

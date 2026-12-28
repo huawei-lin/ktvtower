@@ -13,7 +13,7 @@ const mobile =
 if (mobile) {
   $('createRoom').hidden = true
   $('createRoom').disabled = true
-  $('homeHint').textContent = '请用电脑创建房间，手机扫描大屏二维码或打开邀请链接加入。'
+  $('homeHint').textContent = '请在电脑上创建房间。手机扫码或打开邀请链接加入。'
   $('homeHint').classList.add('phoneHint')
 }
 let room,
@@ -48,4 +48,9 @@ if (invitation() || (!mobile && navigator.locks && remembered())) {
 window.addEventListener('hashchange', () => {
   if (invitation()) location.reload()
 })
-if (!invitation()) updates(() => (room ? room.upgrade() : location.reload()))
+updates((next) => {
+  if (loading) return false
+  if (room) room.upgrade(next)
+  else location.reload()
+  return true
+})

@@ -32,15 +32,18 @@ async function device(mode) {
     addresses.push(ws.url())
     ws.on('framesent', (f) => packets.push(f.payload))
   })
-  if (mode === 'no-rtc')
-    await p.addInitScript(() => {
-      window.RTCPeerConnection = undefined
-    })
-  if (mode === 'timeout')
-    await p.addInitScript(() => {
-      // Simulate a network where ICE negotiation never succeeds.
-      RTCPeerConnection.prototype.setRemoteDescription = () => new Promise(() => {})
-    })
+  await p.addInitScript((mode) => {
+    window.rtcAttempts = 0
+    window.RTCPeerConnection =
+      mode === 'no-rtc'
+        ? undefined
+        : class {
+            constructor() {
+              window.rtcAttempts++
+              throw Error('Unexpected direct connection')
+            }
+          }
+  }, mode)
   return p
 }
 const host = await device()
@@ -133,7 +136,7 @@ try {
   })
   await restored()
   await lost.click('#online')
-  await lost.getByText('已连接到房间，声音从大屏播放').waitFor()
+  await lost.getByText('音频由大屏播放').waitFor()
   assert.equal(await lost.getByText('加密中转', { exact: true }).count(), 0)
   await lost.evaluate(() => window.lastSocket.close())
   await lost.waitForSelector('#retry:visible')
@@ -147,7 +150,8 @@ try {
   await host.waitForFunction(() => !document.querySelector('#presence').textContent)
   assert.equal(await host.textContent('#presence'), '')
   console.log('Passed: no lookup by room number, invalid invitation rejected')
-  const guests = await Promise.all([device('no-rtc'), device('timeout')])
+  const start = addresses.length
+  const guests = await Promise.all([device('no-rtc'), device('mobile')])
   await Promise.all(
     guests.map(async (p) => {
       await p.goto(shared)
@@ -157,7 +161,9 @@ try {
   )
   await host.getByText('2 人在线').waitFor()
   assert.ok(addresses.some((url) => url.includes('/up-')))
-  console.log('Passed: encrypted fallback for unavailable RTC and stalled direct connection')
+  assert.equal(addresses.slice(start).filter((url) => url.includes('/up-')).length, 2)
+  for (const p of [host, ...guests]) assert.equal(await p.evaluate(() => window.rtcAttempts), 0)
+  console.log('Passed: encrypted network connections only, no direct attempts')
   const [a, b] = guests
   await Promise.all(
     guests.map(async (p) => {
@@ -165,7 +171,7 @@ try {
       await p.click('#save')
     })
   )
-  await Promise.race(guests.map((p) => p.getByText('昵称已被使用，请换一个').waitFor()))
+  await Promise.race(guests.map((p) => p.getByText('昵称已被使用，请更换昵称').waitFor()))
   const loser = (await a.isVisible('#name')) ? a : b
   const winner = loser === a ? b : a
   await winner.locator('#name').waitFor({ state: 'hidden' })
@@ -175,7 +181,7 @@ try {
   await loser.click('#nickname')
   await loser.fill('#name', '阿 明')
   await loser.click('#save')
-  await loser.getByText('昵称已被使用，请换一个').waitFor()
+  await loser.getByText('昵称已被使用，请更换昵称').waitFor()
   await loser.click('#close')
   assert.equal(await loser.textContent('#nickname span'), '乙')
   await host.route('**/api/search', (r) =>
@@ -216,12 +222,16 @@ try {
   await host.locator('#upNext').filter({ hasText: '测试乙' }).waitFor()
   await host.mouse.move(200, 80)
   await host.click('#settings')
-  await host.uncheck('#allowInternet')
+  assert.equal(await host.locator('#allowInternet').count(), 0)
   await host.click('#close')
-  const lan = await invite()
-  assert.ok(!lan.endsWith('.x') && lan !== shared.slice(0, -2))
+  await host.click('#invite')
+  await host.click('#body summary')
+  await host.click('#rotate')
+  await host.click('#close')
+  const rotated = await invite()
+  assert.ok(rotated.endsWith('.x') && rotated !== shared)
   await invalid.goto('about:blank')
-  await invalid.goto(lan + '.x')
+  await invalid.goto(rotated.slice(0, -2))
   await invalid.waitForSelector('#phoneHome:visible')
   assert.ok(!(await invalid.isVisible('#retry')))
   await invalid.goto('about:blank')
@@ -244,10 +254,9 @@ try {
   await host.mouse.move(250, 80)
   await host.click('#settings')
   await host.check('#allowNew')
-  await host.check('#allowInternet')
   await host.click('#close')
   const fresh = await invite()
-  assert.ok(fresh !== shared && fresh.endsWith('.x'))
+  assert.ok(fresh !== rotated && fresh !== shared && fresh.endsWith('.x'))
   await a.waitForFunction((url) => location.href === url, fresh)
   await a.click('#phoneCopy')
   assert.ok(await a.evaluate((url) => window.copied === url, fresh))
@@ -280,7 +289,9 @@ try {
   const key = shared.split('#r=')[1].slice(32, 96)
   assert.ok([...packets, ...addresses].every((s) => !s.includes(key)))
   assert.deepEqual(errors, [])
-  console.log('Passed: controls across relays, local-only mode, invite rotation, lock and reopen')
+  console.log(
+    'Passed: controls across relays, obsolete link rejection, invite rotation, lock and reopen'
+  )
   await host.mouse.move(110, 90)
   await host.click('#settings')
   await host.click('#end')

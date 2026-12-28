@@ -25,7 +25,7 @@ export function forward(ctx, socket, message) {
   const [role] = ctx.getTags(socket)
   const find = (tag) => ctx.getWebSockets(tag)[0]
   if (typeof message !== 'string' || !message.length) return close(socket, 1008)
-  // Each encrypted fallback has its own two sockets. They outlive invite rotation.
+  // Each encrypted connection has its own two sockets. They outlive invite rotation.
   if (active(socket)) {
     const up = role.startsWith('up-')
     if (message.length > (up ? 65536 : 4096)) return close(socket, 1009)

@@ -4,7 +4,10 @@ import { $ } from '../ui.js'
 // Keep the third-party player in its own origin, away from host storage and room secrets.
 export function createVideo(track, position, volume, changed, ended) {
   const tencent = track.provider === 'qq'
-  const manual = track.provider !== 'yt'
+  let sequence = 0,
+    durationRequest,
+    stateRequest,
+    confirmation
   const url = frameURL(track.id, location.origin, position)
   const frame = document.createElement('iframe')
   frame.title = track.artist + ' · ' + track.title
@@ -18,27 +21,33 @@ export function createVideo(track, position, volume, changed, ended) {
     timeout
   const player = {
     position,
+    duration: 0,
+    timed: false,
     paused: false,
-    manual,
     notice: '正在加载视频…',
     play() {
       desired = true
-      command('playVideo')
+      if (tencent) requestPlayback(true)
+      else command('playVideo')
     },
     pause() {
       desired = false
-      command('pauseVideo')
+      if (tencent) requestPlayback(false)
+      else command('pauseVideo')
     },
     restart() {
-      command('seekTo', [0, true])
+      if (tencent) sendTencent('seekTo', [0])
+      else command('seekTo', [0, true])
       player.play()
     },
     volume(value) {
       volume = value
-      command('setVolume', [Math.round(value * 100)])
+      if (tencent) sendTencent('setVolume', [Math.round(value * 100)])
+      else command('setVolume', [Math.round(value * 100)])
     },
     destroy() {
       closed = true
+      clearTimeout(confirmation)
       clearInterval(timer)
       clearTimeout(endTimer)
       clearTimeout(timeout)
@@ -49,7 +58,7 @@ export function createVideo(track, position, volume, changed, ended) {
     },
   }
   function post(payload) {
-    if (!manual && !closed)
+    if (!closed)
       frame.contentWindow?.postMessage(
         JSON.stringify({ id: 1, channel: 'widget', ...payload }),
         url.origin
@@ -70,7 +79,58 @@ export function createVideo(track, position, volume, changed, ended) {
   // advance the queue. Some failures send VIDEO_END immediately before error.
   let playing = false,
     endTimer
+  function progress(info) {
+    if (!info) return
+    const previous = Math.floor(player.position)
+    const total = player.duration
+    const timed = player.timed
+    if (Number.isFinite(info.duration) && info.duration > 0) player.duration = info.duration
+    if (Number.isFinite(info.currentTime) && info.currentTime >= 0) {
+      player.position = info.currentTime
+      player.timed = true
+    }
+    if (
+      previous !== Math.floor(player.position) ||
+      timed !== player.timed ||
+      total !== player.duration
+    )
+      changed()
+  }
+  function sendTencent(action, value = []) {
+    if (!ready || closed) return
+    const seq = ++sequence
+    frame.contentWindow.postMessage({ type: 'send', action, seq, value }, url.origin)
+    return seq
+  }
+  function requestPlayback(play) {
+    if (!ready) return
+    clearTimeout(confirmation)
+    stateRequest = undefined
+    sendTencent(play ? 'play' : 'pause')
+    // Some player versions acknowledge commands without emitting a state event.
+    confirmation = setTimeout(() => {
+      stateRequest = sendTencent('getPlayerState')
+    }, 1000)
+  }
+  function playbackChanged(state) {
+    if (state !== 2 && (state !== 1 || !playing)) return
+    clearTimeout(confirmation)
+    clearTimeout(timeout)
+    stateRequest = undefined
+    desired = null
+    status(state === 2 ? '已暂停，可在手机上继续播放' : '歌词见大屏', state === 2)
+  }
   function receiveTencent(data) {
+    // Replies to queries carry an echoed sequence, not a playerSpecifyId.
+    // receive() already checks the frame window and exact origin.
+    if (ready && data?.type === 'send' && Number.isInteger(data.seq)) {
+      if (data.action === 'getDuration' && data.seq === durationRequest) {
+        durationRequest = undefined
+        progress({ duration: data.value })
+      }
+      if (data.action === 'getPlayerState' && data.seq === stateRequest) playbackChanged(data.value)
+      return
+    }
     if (data?.playerSpecifyId !== url.searchParams.get('playerSpecifyId')) return
     if (data.type === 'ready') {
       clearTimeout(endTimer)
@@ -82,26 +142,36 @@ export function createVideo(track, position, volume, changed, ended) {
         'VIDEO_AUTOPLAY_BLOCKED',
         'error',
         'timeupdate',
+        'playStateChange',
       ])
         frame.contentWindow.postMessage({ type: 'listen', action }, url.origin)
+      player.volume(volume)
+      if (desired !== null) requestPlayback(desired)
       return
     }
     if (!ready || data.type !== 'listen') return
-    if (data.action === 'timeupdate') {
-      const time = data.args?.[0]?.currentTime
-      if (Number.isFinite(time) && time >= 0) player.position = time
+    if (data.action === 'playStateChange') {
+      playbackChanged(data.args?.[0]?.state)
+    } else if (data.action === 'timeupdate') {
+      if (playing && !player.paused) progress(data.args?.[0])
     } else if (data.action === 'VIDEO_PLAYING') {
       clearTimeout(timeout)
       clearTimeout(endTimer)
       playing = true
-      status('MV 歌词请查看大屏', false)
+      if (!player.duration) durationRequest = sendTencent('getDuration')
+      if (desired === false) requestPlayback(false)
+      else playbackChanged(1)
     } else if (data.action === 'VIDEO_END' && playing) {
       playing = false
+      clearTimeout(confirmation)
+      stateRequest = undefined
       endTimer = setTimeout(() => {
         if (!closed) ended()
       }, 500)
     } else if (data.action === 'error' || data.action === 'VIDEO_AUTOPLAY_BLOCKED') {
       playing = false
+      clearTimeout(confirmation)
+      stateRequest = undefined
       clearTimeout(endTimer)
       clearTimeout(timeout)
       status(
@@ -142,7 +212,7 @@ export function createVideo(track, position, volume, changed, ended) {
     }
     const info = data.info
     if (data.event === 'infoDelivery' || data.event === 'initialDelivery') {
-      if (Number.isFinite(info?.currentTime)) player.position = info.currentTime
+      progress(info)
     } else if (data.event !== 'onStateChange') return
     const state = data.event === 'onStateChange' ? info : info?.playerState
     if (state === 0 && playing) {
@@ -152,13 +222,13 @@ export function createVideo(track, position, volume, changed, ended) {
     } else if (state === 1 || state === 2) {
       if (state === 1) playing = true
       clearTimeout(timeout)
-      status(state === 1 ? 'MV 歌词请查看大屏' : '已暂停 · 可用手机继续播放', state === 2)
+      status(state === 1 ? '歌词见大屏' : '已暂停，可在手机上继续播放', state === 2)
     }
   }
   if (tencent) {
     window.addEventListener('message', receive)
-    timeout = setTimeout(() => status('如未自动接歌，请在手机切歌', false), 10000)
-  } else if (!manual) {
+    timeout = setTimeout(() => status('未检测到播放，请检查大屏', false), 10000)
+  } else {
     window.addEventListener('message', receive)
     const listen = () => post({ event: 'listening' })
     frame.onload = () => {
@@ -168,7 +238,7 @@ export function createVideo(track, position, volume, changed, ended) {
     timeout = setTimeout(() => {
       clearInterval(timer)
       status(
-        ready ? '请在大屏视频中点击播放，或切歌' : '请用视频自带控件播放，无法加载时可切歌',
+        ready ? '请在大屏视频中点击播放，或切歌' : '请点击视频播放，或在手机上切歌',
         true,
         true
       )

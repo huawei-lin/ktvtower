@@ -1,14 +1,14 @@
 <canvas id="land" aria-hidden="true"></canvas>
 <header>
-  <div class="brand" aria-label="KTV Tower"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>
+  <div class="brand" aria-label="KTV Tower"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span><span class="brandName">KTV Tower</span></div>
     <aside id="videoInfo" aria-label="播放信息" aria-live="polite">
       <span id="videoNote" role="alert" hidden></span>
-      <div><small>当前歌曲</small><strong id="mvTitle"></strong></div>
-      <div><small>点歌人</small><strong id="mvSinger"></strong></div>
+      <div><small>当前歌曲</small><span class="nowTrack"><strong id="mvTitle"></strong><span aria-hidden="true">·</span><span id="mvSinger" aria-label="点歌人"></span></span></div>
       <div><small>下一首</small><strong id="mvNext"></strong></div>
     </aside>
   <button id="online" title="房间设置"><span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span></button>
   <nav id="hostNav">
+    <button id="screenMode" title="全屏" aria-label="全屏"></button>
     <button id="settings" title="房间设置" aria-label="房间设置"><i data-lucide="sliders-horizontal"></i></button>
     <button class="primary" id="invite"><i data-lucide="qr-code"></i>邀请成员</button>
   </nav>
@@ -43,9 +43,14 @@
 </footer>
 <section id="mobile" hidden>
   <div class="mini">
-    <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">客厅点歌台</span><span id="phoneRoom"></span></div>
-    <strong id="mobileSong">等待配对</strong>
+    <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">手机点歌台</span><span id="phoneRoom"></span></div>
+    <strong id="mobileSong">等待连接</strong>
     <p id="mobileLine"></p>
+    <div id="phoneTime" hidden>
+      <span id="phoneElapsed"></span>
+      <progress id="phoneProgress" value="0" max="1" aria-label="播放进度"></progress>
+      <span id="phoneDuration"></span>
+    </div>
     <div hidden id="remote">
       <button data-cmd="restart"><i data-lucide="rotate-ccw"></i>重唱</button>
       <button data-cmd="play"><span id="playIcon"></span><span id="playLabel">暂停</span></button>

@@ -1,3 +1,4 @@
+import { stageRelease, applyRelease } from './release.mjs'
 import { mockCatalog, silence } from './silence.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
@@ -59,7 +60,7 @@ try {
     function emit(event,info){parent.postMessage(JSON.stringify({event,info}),new URL(location.href).searchParams.get('origin'))}
     onmessage=message=>{
       const {event,func}=JSON.parse(message.data)
-      if(event==='listening')emit('initialDelivery',{playerState:1,currentTime:18})
+      if(event==='listening')emit('initialDelivery',{playerState:1,currentTime:18,duration:240})
       if(func==='pauseVideo')emit('onStateChange',2)
       if(func==='playVideo')emit('onStateChange',1)
     }
@@ -67,8 +68,17 @@ try {
   const tencent = `<!doctype html><script>
     const params = new URL(location.href).searchParams
     window.actions=[]
-    onmessage=e=>{if(e.data.type==='listen') actions.push(e.data.action)}
-    function emit(action,id='ktvtower'){parent.postMessage({type:'listen',action,playerSpecifyId:id},params.get('origin'))}
+    window.commands=[]
+    onmessage=e=>{
+      const {type,action,seq}=e.data
+      if(type==='listen') actions.push(action)
+      if(type!=='send') return
+      commands.push(action)
+      if(action==='getDuration') window.durationSeq=seq
+      if(actions.includes('playStateChange') && ['pause','play'].includes(action))
+        emit('playStateChange','ktvtower',[{state:action==='pause'?2:1}])
+    }
+    function emit(action,id='ktvtower',args){parent.postMessage({type:'listen',action,playerSpecifyId:id,args},params.get('origin'))}
     parent.postMessage({type:'ready',playerSpecifyId:params.get('playerSpecifyId')},params.get('origin'))
   </script>`
   const queries = []
@@ -234,6 +244,7 @@ try {
   await phone.getByText('合唱测试', { exact: true }).waitFor()
   await phone.click('[data-cmd=next]')
   await host.locator('#first:visible').waitFor()
+  await phone.waitForSelector('#phoneTime', { state: 'hidden' })
   assert.deepEqual(queries, [])
   await host.click('#settings')
   await host.click('#platforms summary')
@@ -273,7 +284,7 @@ try {
   )
   await host.click('#close')
   await phone.click('#pending')
-  await phone.getByRole('button', { name: '去点歌' }).click()
+  await phone.getByRole('button', { name: '搜索歌曲', exact: true }).click()
   await phone.click('[data-mode=mv]')
   await phone.click('#more')
   assert.ok((await phone.locator('#songs .row').count()) > 18)
@@ -331,12 +342,28 @@ try {
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.locator('[data-cmd=play]').click()
-  await phone.getByText('MV 歌词请查看大屏').waitFor()
+  await phone.getByText('歌词见大屏').waitFor()
+  await phone.waitForSelector('#phoneProgress:visible')
+  assert.equal(await phone.textContent('#phoneElapsed'), '00:18')
+  assert.equal(await phone.textContent('#phoneDuration'), '04:00')
+  assert.ok(
+    await phone.evaluate(() => document.querySelector('#phoneProgress').position === 18 / 240)
+  )
   await phone.fill('#search', '林俊傑 修煉愛情')
   await phone.getByRole('button', { name: /点歌 修炼爱情 .*QQ 音乐/ }).click()
   await host.locator('#upNext').filter({ hasText: '修炼爱情' }).waitFor({ state: 'attached' })
   assert.equal(await host.textContent('#mvTitle'), '晴天')
   assert.equal(await host.textContent('#mvSinger'), '合唱测试')
+  assert.equal(await host.textContent('.nowTrack'), '晴天·合唱测试')
+  assert.ok(await host.isVisible('#presence'))
+  assert.equal(await host.textContent('#presence'), '1 人在线')
+  assert.ok(
+    await host.evaluate(
+      () =>
+        parseFloat(getComputedStyle(document.querySelector('#mvSinger')).fontSize) <
+        parseFloat(getComputedStyle(document.querySelector('#mvTitle')).fontSize)
+    )
+  )
   assert.equal(await host.textContent('#mvNext'), '修炼爱情')
   await phone.fill('#search', '')
   await phone.click('[data-mode=lyrics]')
@@ -344,12 +371,38 @@ try {
   await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('已点 2').waitFor()
   await phone.click('#pending')
-  await phone.getByRole('button', { name: '撤回' }).last().click()
+  await phone.setViewportSize({ width: 320, height: 640 })
+  await stageRelease(phone)
+  const rows = phone.locator('#songs .row')
+  assert.deepEqual(
+    await rows.evaluateAll((rows) =>
+      rows.map((row) => [...row.querySelectorAll('button')].map((b) => b.title))
+    ),
+    [['删除'], ['置顶', '上移', '删除']]
+  )
+  assert.ok(
+    await phone.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll('.queueActions button')].every(
+          (b) =>
+            b.textContent === '' &&
+            b.querySelector('svg') &&
+            b.offsetWidth >= 44 &&
+            b.offsetHeight >= 44
+        )
+    )
+  )
+  await phone.screenshot({ path: 'test-results/queue.png', fullPage: true })
+  await applyRelease(phone)
+  assert.equal(await phone.textContent('#presence'), '已连接')
+  await phone.setViewportSize({ width: 390, height: 844 })
+  await phone.getByRole('button', { name: '删除' }).last().click()
   await phone.getByText('已点 1').waitFor()
   await phone.click('#sung')
   await phone.locator('#songs strong').filter({ hasText: '测试乙' }).waitFor()
   await phone.click('#waiting')
-  await phone.getByRole('button', { name: '撤回' }).waitFor()
+  await phone.getByRole('button', { name: '删除' }).waitFor()
   await phone.click('#pick')
   await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('已点 2').waitFor()
@@ -380,14 +433,22 @@ try {
     () => !document.querySelector('#songs').textContent.includes('QQ 音乐')
   )
   await phone.getByText('已点 4').waitFor()
-  for (const [width, height] of [
+  const originalFrame = await host.locator('#videoFrame iframe').elementHandle()
+  const inviteBefore = await decode(host, '#pinCode')
+  await host.click('#screenMode')
+  await host.waitForSelector('#screenMode[title="退出全屏"]')
+  await host.click('#screenMode')
+  await host.waitForSelector('#screenMode[title="全屏"]')
+  await stageRelease(host)
+  const sizes = [
     [320, 568],
     [390, 844],
     [667, 375],
     [1280, 720],
     [1920, 1080],
     [1440, 900],
-  ]) {
+  ]
+  for (const [width, height] of sizes) {
     await host.setViewportSize({ width, height })
     if (width === 320 || width === 667)
       await host.screenshot({
@@ -397,16 +458,36 @@ try {
     assert.ok(
       await host.evaluate(() => {
         const frame = document.querySelector('iframe').getBoundingClientRect()
+        const brand = document.querySelector('header .brand')
+        const label = brand.querySelector('.brandName').getBoundingClientRect()
+        const online = document.querySelector('#online').getBoundingClientRect()
+        const banner = document.querySelector('#update').getBoundingClientRect()
+        const button = document.querySelector('#upgrade').getBoundingClientRect()
         const rects = [
-          ...document.querySelectorAll('#pin,header .brand,#settings,#videoInfo div,#invite'),
+          ...document.querySelectorAll(
+            '#pin,header .mark,header .brandName,#settings,#screenMode,#upgrade,#online,#videoInfo div,#invite'
+          ),
         ]
           .filter((el) => el.offsetWidth)
           .map((el) => el.getBoundingClientRect())
         return (
           frame.width === innerWidth &&
-          frame.height >= innerHeight * 0.8 &&
-          frame.top === document.querySelector('header').getBoundingClientRect().bottom &&
+          frame.height + banner.height >= innerHeight * 0.8 &&
+          banner.top === document.querySelector('header').getBoundingClientRect().bottom &&
+          banner.height >= 38 &&
+          banner.height <= 52 &&
+          banner.width === innerWidth &&
+          button.top >= banner.top &&
+          button.bottom <= banner.bottom &&
+          Math.abs(frame.top - banner.bottom) < 0.1 &&
+          Math.abs(frame.bottom - innerHeight) < 0.1 &&
           document.querySelector('header .mark').offsetWidth > 0 &&
+          brand.scrollWidth <= brand.clientWidth + 1 &&
+          parseFloat(getComputedStyle(brand).fontSize) > 0 &&
+          online.top >= label.bottom &&
+          Math.abs(label.left - online.left) < 1 &&
+          brand.querySelector('.mark').offsetHeight > label.height * 1.8 &&
+          document.querySelector('header .brand').textContent.trim() === 'KTV Tower' &&
           rects.every(
             (r, i) =>
               r.left >= 0 &&
@@ -423,6 +504,26 @@ try {
       'MV layout ' + width
     )
   }
+  await applyRelease(host)
+  for (const [width, height] of sizes) {
+    await host.setViewportSize({ width, height })
+    assert.ok(
+      await host.evaluate(() => {
+        const frame = document.querySelector('iframe').getBoundingClientRect()
+        return (
+          frame.width === innerWidth &&
+          frame.height >= innerHeight * 0.8 &&
+          frame.top === document.querySelector('header').getBoundingClientRect().bottom &&
+          Math.abs(frame.bottom - innerHeight) < 0.1
+        )
+      }),
+      'MV restored ' + width
+    )
+  }
+  assert.ok(await host.evaluate((prev) => prev === document.querySelector('iframe'), originalFrame))
+  assert.ok(inviteBefore === (await decode(host, '#pinCode')))
+  assert.equal(await phone.textContent('#presence'), '已连接')
+  assert.equal(await host.textContent('#mvTitle'), '晴天')
   await host.screenshot({ path: 'test-results/video.png', mask: [host.locator('#pinCode')] })
   if (process.env.TEST_SITE)
     assert.ok(
@@ -462,8 +563,34 @@ try {
   await firstQQ.waitForFunction(() => window.actions?.includes('VIDEO_END'))
   await firstQQ.evaluate(() => {
     emit('VIDEO_PLAYING')
-    emit('VIDEO_END')
+    emit('timeupdate', 'ktvtower', [{ currentTime: 7 }])
   })
+  await phone.locator('#phoneElapsed').filter({ hasText: '00:07' }).waitFor()
+  assert.equal(await phone.isVisible('#phoneProgress'), false)
+  await firstQQ.waitForFunction(() => Number.isInteger(window.durationSeq))
+  await firstQQ.evaluate(() => {
+    parent.postMessage(
+      { type: 'send', action: 'getDuration', seq: window.durationSeq, value: 180 },
+      params.get('origin')
+    )
+    emit('timeupdate', 'ktvtower', [{ currentTime: 12 }])
+  })
+  await phone.locator('#phoneDuration').filter({ hasText: '03:00' }).waitFor()
+  assert.equal(await phone.textContent('#phoneElapsed'), '00:12')
+  await phone.click('[data-cmd=play]')
+  await phone.locator('#playLabel').filter({ hasText: '继续' }).waitFor()
+  await firstQQ.evaluate(() => emit('timeupdate', 'ktvtower', [{ currentTime: 19 }]))
+  await host.click('#settings')
+  assert.equal(await host.textContent('#localPlay'), '继续')
+  await host.click('#close')
+  assert.equal(await phone.textContent('#phoneElapsed'), '00:12')
+  await phone.click('[data-cmd=play]')
+  await phone.locator('#playLabel').filter({ hasText: '暂停' }).waitFor()
+  assert.deepEqual(
+    await firstQQ.evaluate(() => commands.filter((x) => ['pause', 'play'].includes(x))),
+    ['pause', 'play']
+  )
+  await firstQQ.evaluate(() => emit('VIDEO_END'))
   await host.locator('#title').filter({ hasText: '测试乙' }).waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
   await host.waitForSelector('#lyricBox:visible')

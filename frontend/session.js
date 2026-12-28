@@ -35,6 +35,9 @@ export function hostSession(saved) {
     token: random(48),
     expires: Date.now() + lifetime,
   }
+  // Never silently broaden access for an invitation previously restricted to LAN.
+  if (data.localOnly) data.token = random(48)
+  delete data.localOnly
   delete data.offline
   let enabled = !!navigator.locks
   function save() {

@@ -1,3 +1,4 @@
+import { stageRelease, applyRelease, checkUpdate } from './release.mjs'
 import { mockCatalog } from './silence.mjs'
 import { identify, mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
@@ -108,11 +109,20 @@ try {
     const shared = await decode(host, '#pinCode')
     assert.ok(shared.startsWith(url + '#r='))
     const group = await Promise.all([page(true), page(true)])
-    const packets = []
+    const packets = [],
+      sockets = []
     for (const p of group)
       p.on('websocket', (s) => {
-        s.on('framesent', (f) => packets.push(f.payload))
-        s.on('framereceived', (f) => packets.push(f.payload))
+        const frames = { sent: 0, received: 0 }
+        sockets.push(frames)
+        s.on('framesent', (f) => {
+          frames.sent++
+          packets.push(f.payload)
+        })
+        s.on('framereceived', (f) => {
+          frames.received++
+          packets.push(f.payload)
+        })
       })
     await Promise.all(
       group.map(async (p) => {
@@ -133,7 +143,10 @@ try {
     assert.equal(await host.textContent('#roomNumber'), room)
     assert.ok((await decode(host, '#roomLink')) !== shared)
     await host.click('#close')
-    assert.equal(packets.length, 4)
+    // Each phone keeps the same socket for the encrypted handshake, ready signal and room state.
+    assert.equal(sockets.length, 2)
+    assert.ok(sockets.every((s) => s.sent >= 2 && s.received >= 3))
+    assert.ok(packets.every((p) => !p.includes(shared.split('#r=')[1].slice(32, 96))))
     assert.ok(packets.every((p) => /^[a-z0-9+/=]+$/i.test(p)))
     await group[1].goto('about:blank')
     await group[1].goto(shared)
@@ -141,7 +154,7 @@ try {
     assert.equal(await group[1].isVisible('#retry'), false)
     await host.getByText('1 人在线').waitFor({ timeout: 20000 })
     console.log(
-      'Shared QR: concurrent guests, no busy-room rotation, old invitation rejected, no plaintext SDP'
+      'Shared QR: concurrent guests, no busy-room rotation, old invitation rejected, persistent encrypted sockets'
     )
     await group[1].context().browser().close()
     return group[0]
@@ -178,7 +191,7 @@ try {
     await spare.goto(old)
     await spare.fill('#name', ' 小林 ')
     await spare.click('#save')
-    await spare.getByText('昵称已被使用，请换一个').waitFor()
+    await spare.getByText('昵称已被使用，请更换昵称').waitFor()
     assert.ok(await spare.isVisible('#name'))
     await spare.fill('#name', '小周')
     await spare.click('#save')
@@ -226,13 +239,14 @@ try {
   await phone.waitForTimeout(2800)
   await phone.screenshot({ path: 'test-results/phone.png' })
   await phone.click('#pending')
-  assert.equal(await phone.locator('button[title="撤回"]').count(), 0)
-  await phone.getByRole('button', { name: '顶歌' }).click()
+  assert.equal(await phone.locator('button[title="删除"]').count(), 0)
+  await phone.getByRole('button', { name: '置顶' }).click()
   await host
     .locator('#upNext')
     .filter({ hasText: /^测试乙$/ })
     .waitFor()
-  await phone.getByRole('button', { name: '顶歌' }).click()
+  await phone.locator('#songs .row').first().getByText('测试乙').waitFor()
+  await phone.getByRole('button', { name: '上移' }).click()
   await host
     .locator('#upNext')
     .filter({ hasText: /^测试丙$/ })
@@ -246,18 +260,20 @@ try {
   await host.locator('#line').filter({ hasText: '标记 1' }).waitFor()
 
   await host.waitForFunction(() => document.querySelector('#line').textContent.startsWith('标记 2'))
+  await phone.waitForFunction(() => document.querySelector('#phoneProgress').value >= 4)
+  assert.equal(await phone.textContent('#phoneDuration'), '00:50')
   const beforeUpdate = await host.locator('audio').evaluate((a) => a.currentTime)
-  await host.route('**/version.json', (r) => r.fulfill({ json: { version: 'a'.repeat(20) } }))
-  const checkUpdate = () => host.evaluate(() => window.dispatchEvent(new Event('online')))
-  await checkUpdate()
-  await host.click('#upgrade')
-  await host.click('#stay')
+  await stageRelease(host, { interrupt: true })
+  await applyRelease(host)
+  await admin.click('#pending')
+  assert.ok(await admin.isVisible('#phoneManage'))
+  await admin.click('#pick')
+  assert.equal(await phone.textContent('#presence'), '已连接')
   assert.equal(await host.textContent('#roomNumber'), room)
   assert.equal(await host.textContent('#title'), '测试丙')
   await host.waitForFunction((t) => document.querySelector('#audio').currentTime > t, beforeUpdate)
   assert.equal(await host.locator('audio').evaluate((a) => a.paused), false)
-  await host.click('#later')
-  await Promise.all([host.waitForResponse('**/version.json'), checkUpdate()])
+  await Promise.all([host.waitForResponse('**/version.json'), checkUpdate(host)])
   assert.equal(await host.isVisible('#update'), false)
   await phone.locator('[data-cmd=play]').click()
   await host.waitForFunction(() => document.querySelector('#audio').paused)
@@ -267,6 +283,9 @@ try {
   await phone.locator('#remote').waitFor({ state: 'hidden' })
   await host.click('#close')
   await admin.getByText('继续', { exact: true }).waitFor()
+  const pausedAt = await admin.textContent('#phoneElapsed')
+  await admin.waitForTimeout(1100)
+  assert.equal(await admin.textContent('#phoneElapsed'), pausedAt)
   await host.click('#settings')
   await host.click('#manage')
   await host.getByRole('button', { name: /撤销管理 房主测试/ }).click()
@@ -351,7 +370,7 @@ try {
   await otherPhone.locator('#nickname span').filter({ hasText: '小林' }).waitFor({ timeout: 22000 })
   assert.ok(!(await otherPhone.isVisible('#name')))
   await otherPhone.click('#pending')
-  await otherPhone.getByRole('button', { name: '撤回' }).waitFor()
+  await otherPhone.getByRole('button', { name: '删除' }).waitFor()
   await otherPhone.click('#pick')
   await other.click('#settings')
   await other.click('#backHome')
@@ -391,9 +410,11 @@ try {
   await updateGuest.getByRole('button', { name: '点歌 测试甲' }).click()
   await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
   await host.locator('audio').evaluate((a) => (a.currentTime = 12))
-  await checkUpdate()
-  await host.click('#upgrade')
-  await Promise.all([host.waitForEvent('load'), host.click('#confirmUpdate')])
+  await checkUpdate(host)
+  await applyRelease(host)
+  assert.ok(await host.locator('audio').evaluate((a) => !a.paused && a.currentTime >= 12))
+  assert.equal(await updateGuest.textContent('#presence'), '已连接')
+  await host.reload()
   await host.waitForSelector('#hint:visible')
   assert.equal(await host.textContent('#roomNumber'), newRoom)
   if (newCode) assert.ok((await decode(host, '#pinCode')) === newCode)
@@ -425,7 +446,7 @@ try {
   console.log(
     'Passed: host lock, resume after update and revisit, paused seek and explicit cleanup'
   )
-  await checkUpdate()
+  await checkUpdate(host)
   await Promise.all([host.waitForEvent('load'), host.click('#upgrade')])
   await host.waitForSelector('#createRoom')
   assert.equal(await host.textContent('#roomNumber'), '')
@@ -435,7 +456,9 @@ try {
   await host.reload()
   await host.waitForSelector('#createRoom')
   assert.ok(await host.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null))
-  console.log('Passed: landing page, silent preview, update prompt, postpone and explicit update')
+  console.log(
+    'Passed: landing page, silent preview, update prompt, verified download and explicit reload'
+  )
   // A sleeping host must discard the room before accepting input on wake.
   await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')

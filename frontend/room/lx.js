@@ -37,7 +37,7 @@ export function desktopPlayer(changed) {
           ? '正在连接…'
           : session
             ? '已连接本机播放器。暂停后恢复网页点歌。'
-            : '在本机 LX Music 桌面版开启开放 API，选择已获授权的歌曲。使用默认端口 23330，连接期间暂停网页点歌。')
+            : '在 LX Music 桌面版开启开放 API（端口 23330）并选歌。连接期间暂停网页点歌。')
     }
   }
   function reset() {
@@ -89,7 +89,7 @@ export function desktopPlayer(changed) {
       if (!['playing', 'paused', 'stoped', 'stopped', 'error'].includes(data.status)) throw Error()
       if (!data.name || typeof data.name !== 'string') {
         reset()
-        error = '请先在 LX Music 中选好歌曲。'
+        error = '请先在 LX Music 选歌。'
         return
       }
       info = { name: data.name.slice(0, 64), singer: String(data.singer || '').slice(0, 48) }

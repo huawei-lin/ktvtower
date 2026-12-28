@@ -5,6 +5,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   Monitor,
+  Maximize,
+  Minimize,
   MicVocal,
   LockKeyhole,
   Wifi,
@@ -25,6 +27,8 @@ import {
   Plus,
   Pencil,
   ArrowUpToLine,
+  ArrowUp,
+  Trash2,
   Check,
 } from 'lucide'
 
@@ -33,6 +37,8 @@ const icons = {
   ArrowRight,
   ArrowUpRight,
   Monitor,
+  Maximize,
+  Minimize,
   MicVocal,
   LockKeyhole,
   Wifi,
@@ -53,6 +59,8 @@ const icons = {
   Plus,
   Pencil,
   ArrowUpToLine,
+  ArrowUp,
+  Trash2,
   Check,
 }
 createIcons({ icons })

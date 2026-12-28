@@ -1,33 +1,92 @@
-import { $ } from './ui.js'
+import { $, toast } from './ui.js'
 
-// A release check never reloads an active tab or touches a WebRTC connection.
+async function download(path, cache = 'reload') {
+  const response = await fetch(path, {
+    cache,
+    redirect: 'error',
+    credentials: 'omit',
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok) throw Error('下载失败')
+  return response
+}
+const manifest = async () => (await download('./version.json', 'no-store')).json()
+
+async function script(name, expected) {
+  if (!/^[\w-]+\.js$/.test(name)) throw Error('文件名无效')
+  const bytes = await (await download('./' + name)).arrayBuffer()
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  const hash = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')
+  if (hash !== expected) throw Error('文件版本不匹配')
+}
+
+async function prepare({ version, files }) {
+  if (!files?.['main.js'] || !files['app.js']) return
+  const [html] = await Promise.all([
+    download('./').then((r) => r.text()),
+    ...Object.entries(files).map(([name, hash]) => script(name, hash)),
+  ])
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1]
+  if (!css || !html.includes('data-version="' + version + '"')) return
+  // The only executable update is a same-origin, versioned presentation module.
+  const url = new URL('./live-' + version + '.js', location.href)
+  const next = await import(url.href)
+  if (
+    next.release !== version ||
+    !Array.isArray(next.singers) ||
+    !['lines', 'queueActions', 'searchSongs'].every((key) => typeof next[key] === 'function')
+  )
+    return
+  if ((await manifest()).version !== version) return
+  return { version, css, next }
+}
+
 export function updates(onAccept) {
-  let dismissed,
+  let current = document.documentElement.dataset.version,
+    ready,
     checking = false
-  const current = document.documentElement.dataset.version
   async function check() {
     if (document.hidden || checking) return
     checking = true
     try {
-      const response = await fetch('./version.json', {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(6000),
-      })
-      if (!response.ok) return
-      const { version } = await response.json()
-      if (!/^[a-f0-9]{20}$/.test(version)) return
-      $('update').hidden = version === current || version === dismissed
-      $('later').onclick = () => {
-        dismissed = version
+      const release = await manifest()
+      const { version } = release
+      if (release.schema !== 1 || !/^[a-f0-9]{20}$/.test(version)) return
+      if (version === current) {
+        ready = undefined
         $('update').hidden = true
+        return
+      }
+      if (version === ready?.version) return
+      const staged = await prepare(release)
+      if (staged) {
+        ready = staged
+        $('update').hidden = false
       }
     } catch {
-      // Keep the current session usable if the network drops during a song.
+      // A partial download never replaces a complete release or interrupts playback.
     } finally {
       checking = false
     }
   }
-  $('upgrade').onclick = onAccept
+  $('upgrade').onclick = () => {
+    if (!ready) return
+    const style = document.querySelector('head style')
+    const previous = style.textContent
+    try {
+      style.textContent = ready.css
+      if (!onAccept(ready.next)) {
+        style.textContent = previous
+        return
+      }
+      current = ready.version
+      $('update').hidden = true
+      ready = undefined
+    } catch {
+      style.textContent = previous
+      toast('暂时无法更新，请稍后重试')
+    }
+  }
   setInterval(check, 180000)
   document.addEventListener('visibilitychange', check)
   window.addEventListener('online', check)

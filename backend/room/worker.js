@@ -50,15 +50,14 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved, previous } }) => {
         if (error) return
       }
       if (error) return postMessage({ type: 'notice', peer, message: error })
-      if (cmd.op === 'top') postMessage({ type: 'notice', peer, message: '已顶到下一首' })
-      if (cmd.op === 'remove') postMessage({ type: 'notice', peer, message: '已从待播列表移除' })
+      if (cmd.op === 'up') postMessage({ type: 'notice', peer, message: '已上移一位' })
+      if (cmd.op === 'top') postMessage({ type: 'notice', peer, message: '已置顶' })
+      if (cmd.op === 'remove') postMessage({ type: 'notice', peer, message: '已删除' })
       if (cmd.op === 'add')
         postMessage({
           type: 'notice',
           peer,
-          message: room.queue.length
-            ? '已加入待播 · 第 ' + room.queue.length + ' 首'
-            : '已点歌 · 即将播放',
+          message: room.queue.length ? '已加入待播 · 第 ' + room.queue.length + ' 首' : '即将播放',
         })
       return broadcast(cmd.op !== 'finished' && !(cmd.op === 'name' && cmd.id === 'restore'))
     }

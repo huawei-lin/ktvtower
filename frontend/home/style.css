@@ -670,9 +670,50 @@ body:not(.landing) #home {
   color: #291b47;
   font-weight: 600;
 }
-.hosting #update {
-  top: clamp(72px, 11vh, 120px);
-  bottom: auto;
+header #update {
+  position: static;
+  transform: none;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  flex: none;
+}
+header #update span {
+  display: none;
+}
+header #update button {
+  min-height: 40px;
+  font-size: 13px;
+  padding: 6px 11px;
+}
+.quiet header:has(#update:not([hidden])) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (max-width: 850px) {
+  body:not(.video) header:has(#update:not([hidden])) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 480px) {
+  .hosting:not(.video) header:has(#update:not([hidden])) #invite {
+    font-size: 0;
+    gap: 0;
+    padding: 9px;
+  }
+  .hosting:not(.video) header:has(#update:not([hidden])) #invite svg {
+    display: block;
+  }
+  body:not(.video) header:has(#update:not([hidden])) {
+    column-gap: 5px;
+  }
+  header #update button {
+    padding: 5px 7px;
+  }
+  .guest header:has(#update:not([hidden])) .brand {
+    display: none;
+  }
 }
 
 #home .privacyLink {
@@ -771,4 +812,26 @@ body:not(.landing) #home {
   border-radius: 14px;
   line-height: 1.65;
   text-wrap: balance;
+}
+
+.video:has(#update:not([hidden])) {
+  --update-height: clamp(38px, 5vh, 52px);
+}
+.video #update {
+  position: fixed;
+  inset: var(--topbar) 0 auto;
+  height: var(--update-height);
+  justify-content: center;
+  gap: 16px;
+  border-radius: 0;
+  border-bottom: 1px solid #dfcdff26;
+  background: linear-gradient(90deg, #251e38, #35294e 50%, #251e38);
+}
+.video #update span {
+  display: inline;
+  color: #e9e1fa;
+}
+.video #update button {
+  min-height: 0;
+  padding: 4px 15px;
 }

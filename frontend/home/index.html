@@ -14,15 +14,13 @@
     <div class="pitch">
       <div class="eyebrow"><i></i>开源<span>·</span>免安装<span>·</span>无需注册</div>
       <h1>把客厅变成 <em>KTV</em></h1>
-      <p>
-        手机搜歌名或歌手，一键加入歌单。<br class="narrow" />把歌词或 MV 投到电视上，和朋友一起唱。
-      </p>
+      <p>手机点歌，电脑播放。<br class="narrow" />投屏到电视，跟着歌词或 MV 唱。</p>
       <div class="homeActions">
         <button id="createRoom">创建房间 <i data-lucide="arrow-right"></i></button>
       </div>
-      <div id="homeHint">仅限电脑创建房间，手机扫码或打开邀请链接加入</div>
+      <div id="homeHint">电脑创建房间，手机扫码或通过邀请链接加入</div>
       <a class="privacyLink" href="#privacy"
-        ><i data-lucide="lock-keyhole"></i>无需自建服务器，本站不在云端保存点歌记录</a
+        ><i data-lucide="lock-keyhole"></i>点歌记录不上传至云端数据库 · 隐私说明</a
       >
     </div>
     <figure class="homePreview" aria-label="交互预览">
@@ -48,7 +46,7 @@
           </div>
           <div class="demoBrand"><i data-lucide="audio-lines"></i>KTV Tower</div>
           <div class="demoNow">
-            <span><i data-lucide="audio-lines"></i> 正在唱</span>
+            <span><i data-lucide="audio-lines"></i> 正在播放</span>
             <b id="demoTitle"></b>
             <small id="demoLine"></small>
           </div>
@@ -56,76 +54,77 @@
           <div id="demoSongs"></div>
         </div>
       </div>
-      <figcaption><i data-lucide="mouse-pointer-click"></i>点击歌名，预览大屏 MV 封面</figcaption>
+      <figcaption><i data-lucide="mouse-pointer-click"></i>点击歌名预览 MV 封面</figcaption>
     </figure>
     <section id="guide">
-      <h2>怎么一起唱？</h2>
+      <h2>使用方法</h2>
       <ol>
         <li>
           <i data-lucide="monitor"></i>
           <h3>电脑创建房间</h3>
-          <p>点击「创建房间」，大屏会显示专属二维码。用屏幕镜像或 HDMI 就能投到电视上。</p>
+          <p>创建后保持网页打开。可通过屏幕镜像或 HDMI 连接电视。</p>
         </li>
         <li>
           <i data-lucide="qr-code"></i>
           <h3>手机扫码加入</h3>
-          <p>扫描同一个二维码或打开邀请链接，填写房间内未使用的昵称即可点歌。房间号仅供核对。</p>
+          <p>所有人共用一张二维码。加入后填写昵称，同一房间内不能重名。</p>
         </li>
         <li>
           <i data-lucide="mic-vocal"></i>
-          <h3>点首歌，开唱</h3>
-          <p>输入歌名、歌手或拼音首字母，点击 ＋ 排歌。在「播放」页可查看待播歌曲或顶歌。</p>
+          <h3>搜索与点歌</h3>
+          <p>输入歌名、歌手或拼音首字母，点「＋」加入歌单。在「播放」页调整顺序。</p>
         </li>
       </ol>
     </section>
     <section id="faq">
       <h2>常见问题</h2>
       <details>
-        <summary>现在能唱哪些歌？</summary>
+        <summary>支持哪些音乐平台？</summary>
         <p>
-          在点歌台搜歌，或按歌手浏览曲库。MV
-          通过平台播放器播放，歌词以视频画面为准，部分视频可能受地区或播放权限限制。只展示支持自动接歌的
-          MV，同等匹配时优先显示高清版本。浏览器限制有声自动播放时，请在大屏视频中点击播放。暂不支持登录
-          QQ 音乐、网易云音乐或 Spotify。
+          支持 QQ 音乐和 YouTube 的
+          MV。点「搜索」在线查找，只显示支持自动接歌的版本，匹配度相同时优先高清。暂不支持登录音乐平台账号。
         </p>
       </details>
       <details>
-        <summary>几组人能同时创建房间吗？</summary>
+        <summary>MV 无法播放怎么办？</summary>
         <p>
-          可以。每组用一台电脑创建房间，各自扫码加入。房间之间的歌单和播放控制相互独立。唱歌时请保持房主网页打开，刷新或关闭网页会断开手机。
+          浏览器拦截自动播放时，在大屏视频中点击播放。若平台限制所在地区或播放权限，请在手机上选择其他版本。
         </p>
       </details>
       <details>
-        <summary>关闭网页后，还能回到原来的房间吗？</summary>
+        <summary>可以同时开多个房间吗？</summary>
         <p>
-          可以。房主用原浏览器打开本站就能回到房间，手机重新扫码加入。房主解散时立即清除本机房间记录。最后一次操作后
-          72 小时自动解散，自动播放和刷新不会续期。浏览器关闭期间到期的记录，下次打开时清除。
+          每台电脑可开一个房间。各房间的邀请、歌单和播放控制相互独立。刷新或关闭大屏网页会中断连接。
         </p>
       </details>
       <details>
-        <summary>扫码后连不上怎么办？</summary>
+        <summary>房间保留多久？</summary>
         <p>
-          请房主确认大屏仍然开启，并允许新成员加入。更换二维码后需要使用新链接。若关闭了跨网络加入，请连接大屏所在的
-          Wi-Fi。回到手机浏览器时会自动尝试恢复连接。若邀请已失效，请扫描最新二维码。
+          最后一次操作后保留 72
+          小时。使用原浏览器可恢复房间，自动播放和刷新不会续期。解散时立即删除本机记录。浏览器关闭期间过期的记录在下次打开时清除。
+        </p>
+      </details>
+      <details>
+        <summary>手机无法加入怎么办？</summary>
+        <p>
+          确认两台设备均已联网，大屏已打开并允许新成员加入。手机可使用 Wi-Fi
+          或移动网络。邀请失效时请扫描新码，房间号仅供核对。
         </p>
       </details>
       <details id="privacy">
-        <summary>需要服务器吗？会保存我的信息吗？</summary>
+        <summary>房间信息保存在哪里？</summary>
         <p>
-          无需安装软件或维护服务器。站点运营者的电脑不参与配对和播放。KTV Tower
-          不要求注册，不建立用户档案，也不把昵称、歌单和点歌记录写入云端数据库。房间成员可以看到本场昵称和歌单。
+          无需自建服务器。本站不建立用户档案，不将昵称、歌单或点歌记录写入云端数据库。房间成员可以看到昵称和歌单。
         </p>
         <p>
-          房间由大屏浏览器管理。房主浏览器默认保存房间密钥、歌单和播放进度，解散房间或关闭房间记忆时删除。手机在当前标签页暂存昵称和重连凭据，收到解散或移除通知时清除。连续
-          72 小时无人操作，房间自动失效。如果浏览器已关闭，下次打开时会清除过期记录。
+          房主浏览器默认保存房间密钥、歌单和播放进度。关闭房间记忆或解散房间时删除。手机在当前标签页暂存昵称和重连凭据，收到解散或移除通知时清除。
         </p>
         <p>
-          Cloudflare 托管网站并转发加密的配对消息。手机优先直连大屏，直连失败时可通过 Cloudflare
-          中转加密消息。服务商可能留存 IP 和连接时间等网络信息，直连双方也可能看到对方的网络地址。
+          手机和大屏通过网络连接。Cloudflare 托管网站并转发加密消息，可能留存 IP
+          和连接时间。请勿公开邀请链接。
         </p>
         <p>
-          搜歌时，手机会将关键词加密发给大屏。大屏直接查询部分平台，其余查询由本站 Cloudflare
-          服务转发，本站不保存搜索词。搜索服务会收到关键词，封面和视频平台可见内容编号及网络地址。请勿公开邀请链接。
+          手机将搜索词加密发送给大屏。大屏直接或经本站接口查询音乐平台。搜索服务会收到关键词，本站会临时缓存部分搜索结果。封面和视频平台可见内容编号和网络地址。
         </p>
       </details>
     </section>

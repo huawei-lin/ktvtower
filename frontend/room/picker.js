@@ -1,5 +1,5 @@
 import { $, toast } from '../ui.js'
-import { searchSongs, singers } from './search.js'
+import { presentation } from './live.js'
 import { resultTrack } from './online.js'
 import { validQuery } from '../../shared/media.js'
 
@@ -17,13 +17,11 @@ export async function lookup(path, signal) {
 let serial = 0
 export function picker(root, render, send, recommend = false, enabled) {
   if (recommend) {
-    root.insertAdjacentHTML(
-      'beforebegin',
-      '<h3>精选 MV</h3><p class="help">按曲目推荐，点 ＋ 加入歌单</p>'
-    )
+    root.insertAdjacentHTML('beforebegin', '<h3>精选 MV</h3>')
     return (tracks, ready) =>
       ready
-        ? searchSongs(tracks, '', 'mv')
+        ? presentation
+            .searchSongs(tracks, '', 'mv')
             .filter((t) => enabled().includes(t.provider))
             .slice(0, 20)
         : []
@@ -90,19 +88,23 @@ export function picker(root, render, send, recommend = false, enabled) {
       return
     }
     if (prev === 'singer' || prev === 'lyrics' || searchedKey !== q) {
-      if (!request) note('按回车或点「搜索」在线查找更多平台')
+      if (!request) note('按回车或点「搜索」在线查询')
     }
     render()
   }
-  for (const artist of singers) {
-    const b = document.createElement('button')
-    b.textContent = artist
-    b.onclick = () => {
-      input.value = artist
-      select('all')
+  function drawArtists() {
+    artists.replaceChildren()
+    for (const artist of presentation.singers) {
+      const b = document.createElement('button')
+      b.textContent = artist
+      b.onclick = () => {
+        input.value = artist
+        select('all')
+      }
+      artists.append(b)
     }
-    artists.append(b)
   }
+  drawArtists()
   filters.onclick = (e) => {
     if (e.target.dataset.mode) select(e.target.dataset.mode)
   }
@@ -140,11 +142,11 @@ export function picker(root, render, send, recommend = false, enabled) {
         }
         deadline = setTimeout(() => {
           cancel()
-          note('在线搜索超时，可重新搜索。')
+          note('搜索超时，请重试。')
           render()
         }, 10000)
       } else {
-        note('按回车或点「搜索」在线查找更多平台')
+        note('按回车或点「搜索」在线查询')
       }
     }
     render()
@@ -177,19 +179,21 @@ export function picker(root, render, send, recommend = false, enabled) {
       return []
     }
     const results = ready
-      ? searchSongs(tracks, input.value, mode, online).filter(
-          (t) => !t.provider || enabled().includes(t.provider)
-        )
+      ? presentation
+          .searchSongs(tracks, input.value, mode, online)
+          .filter((t) => !t.provider || enabled().includes(t.provider))
       : []
     $('matches').textContent = !ready
       ? ''
-      : (input.value.trim() ? '找到 ' + results.length + ' 首' : '共 ' + results.length + ' 首') +
-        ' · 点 ＋ 排歌'
+      : input.value.trim()
+        ? '找到 ' + results.length + ' 首'
+        : '共 ' + results.length + ' 首'
     root.hidden = !results.length && !!status.textContent
     more.hidden = limit >= results.length
     return results.slice(0, limit)
   }
 
+  results.refresh = drawArtists
   results.reset = reset
   results.dispose = cancel
   results.receive = (msg) => {
@@ -200,7 +204,7 @@ export function picker(root, render, send, recommend = false, enabled) {
       request = null
       requestKey = ''
       searchedKey = input.value.trim()
-      note(msg.partial ? '部分平台暂时不可用，可重试或选择已有结果。' : '')
+      note(msg.partial ? '部分平台暂不可用，已显示可用结果。' : '')
     }
     render()
   }
