@@ -27,7 +27,8 @@ const sizes = [
   [1440, 900],
   [1920, 1080],
 ]
-const snap = async (label) => p.screenshot({ path: 'test-results/' + label + '.png' })
+const snap = async (label) =>
+  p.screenshot({ path: 'test-results/' + label + '.png', mask: [p.locator('#pinCode')] })
 async function inspect(area, selectors) {
   const errors = await p.evaluate(
     ([area, selectors]) => {
@@ -144,7 +145,23 @@ try {
     if ([320, 667].includes(width)) await snap('stage-' + width)
     await p.click('#settings')
     await p.click('#platforms summary')
-    await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary, #lxSite')
+    await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary')
+    assert.ok(
+      await p.evaluate(() =>
+        [...document.querySelectorAll('#panel input[type=checkbox]')]
+          .filter((el) => el.offsetWidth)
+          .every((el) => {
+            const r = el.getBoundingClientRect(),
+              label = el.parentElement.getBoundingClientRect()
+            return (
+              r.width >= 18 &&
+              r.width <= 24 &&
+              Math.abs(label.right - r.right) < 2 &&
+              Math.abs(label.top + label.height / 2 - r.top - r.height / 2) < 2
+            )
+          })
+      )
+    )
     await p.click('#platforms summary')
     if (width === 320) {
       await p.waitForTimeout(300)
@@ -177,10 +194,8 @@ try {
   await p.waitForSelector('#screenMode[aria-label="全屏"]')
   assert.ok(await p.evaluate(() => !document.fullscreenElement))
   await p.click('#settings')
-  await p.click('#fullscreen')
-  await p.waitForFunction(() => !!document.fullscreenElement)
-  await p.click('#fullscreen')
-  await p.waitForFunction(() => !document.fullscreenElement)
+  assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(), 0)
+  assert.doesNotMatch(await p.textContent('#panel'), /大屏显示|在本机记住房间|LX Music/)
   await p.click('#close')
   await p.click('#enlarge')
   if (process.env.TEST_SITE) {

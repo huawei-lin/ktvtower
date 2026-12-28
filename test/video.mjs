@@ -83,8 +83,6 @@ try {
   </script>`
   const queries = [],
     lyricQueries = []
-  const localRequests = []
-  let localAvailable = false
   let simulateMissing = false
   for (const p of pages)
     await p.route('**/*', (route) => {
@@ -107,31 +105,24 @@ try {
                   trackName: '晴天',
                   artistName: '周杰倫',
                   duration: 240,
-                  syncedLyrics: '[00:01.00]测试标记 A\n[00:18.50]测试标记 B',
+                  syncedLyrics:
+                    '[00:01.00]测试标记 A\n[00:18.50]测试标记 B\n' +
+                    Array.from(
+                      { length: 80 },
+                      (_, i) =>
+                        '[' +
+                        String(Math.floor((20 + 2 * i) / 60)).padStart(2, '0') +
+                        ':' +
+                        String((20 + 2 * i) % 60).padStart(2, '0') +
+                        '.00]同步测试 · ' +
+                        (i + 1)
+                    ).join('\n'),
                 },
               ]
             : []
         return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json })
       }
-      if (target.origin === 'http://127.0.0.1:23330') {
-        if (p !== host || request.headers().referer || request.headers().cookie)
-          errors.push('LX privacy')
-        localRequests.push(target.pathname)
-        const headers = { 'Access-Control-Allow-Origin': '*' }
-        if (!localAvailable) return route.abort()
-        if (target.pathname === '/status')
-          return route.fulfill({
-            headers,
-            json: { status: 'paused', name: '本机测试', singer: '测试者' },
-          })
-        if (target.pathname === '/subscribe-player-status')
-          return route.fulfill({
-            headers,
-            contentType: 'text/event-stream',
-            body: 'event: lyricLineText\ndata: "本机标记"\n\n',
-          })
-        return route.fulfill({ headers, body: 'OK' })
-      }
+      if (target.port === '23330') errors.push('Unexpected local desktop connection')
       if (target.origin === origin) {
         if (target.pathname === '/api/search') {
           const { q, enabled } = request.postDataJSON()
@@ -293,27 +284,7 @@ try {
   assert.deepEqual(queries, [])
   await host.click('#settings')
   await host.click('#platforms summary')
-  await host.context().route('https://lxmusic.toside.cn/**', (r) => r.fulfill({ body: 'LX Music' }))
-  const [lx] = await Promise.all([host.waitForEvent('popup'), host.click('#lxSite')])
-  assert.equal(lx.url(), 'https://lxmusic.toside.cn/')
-  await lx.close()
-  assert.deepEqual(localRequests, [])
-  await host.click('#lxPlay')
-  await host.locator('#lxStatus').filter({ hasText: '未连接' }).waitFor()
-  localAvailable = true
-  await host.click('#lxPlay')
-  await host.locator('#before').filter({ hasText: '本机测试' }).waitFor()
-  await host.waitForSelector('#lxReturn:visible')
-  assert.ok(!(await phone.textContent('body')).includes('本机测试'))
-  assert.ok(
-    await host.evaluate(() => !localStorage.getItem('ktvtower.host.v1').includes('本机测试'))
-  )
-  await host.click('#lxReturn')
-  await host.click('#lxPlay')
-  await host.waitForSelector('#lxPause:enabled')
-  await host.click('#lxPause')
-  await host.waitForSelector('#lxPlay:visible')
-  assert.ok(localRequests.includes('/play') && localRequests.includes('/pause'))
+  assert.equal(await host.locator('#lxPlay,#lxSite').count(), 0)
   assert.equal(await host.textContent('#line'), '等待点歌')
   for (const selector of ['#sourceJM', '#sourceYT', '#sourceQQ']) {
     await host.uncheck(selector)
@@ -433,6 +404,67 @@ try {
   const playingFrame = host
     .frames()
     .find((f) => f.url().startsWith('https://www.youtube-nocookie.com/'))
+  const list = phone.locator('#phoneLyrics')
+  const live = list.locator('strong')
+  await phone.waitForSelector('#phoneLyrics.full')
+  assert.equal(await list.locator('[data-line]').count(), 82)
+  assert.equal(await list.locator('[data-line]').last().textContent(), '同步测试 · 80')
+  const goTo = async (currentTime) =>
+    playingFrame.evaluate((t) => emit('infoDelivery', { currentTime: t }), currentTime)
+  await goTo(40)
+  await live.filter({ hasText: '同步测试 · 11' }).waitFor()
+  await phone.waitForTimeout(100)
+  const top = await list.evaluate((el) => el.scrollTop)
+  assert.ok(top > 300)
+  await list.evaluate((el) => {
+    window.steps = []
+    el.addEventListener('scroll', () => window.steps.push(el.scrollTop))
+  })
+  await goTo(42)
+  await live.filter({ hasText: '同步测试 · 12' }).waitFor()
+  await phone.waitForTimeout(820)
+  const end = await list.evaluate((el) => el.scrollTop)
+  assert.ok(await phone.evaluate(([a, b]) => window.steps.some((x) => x > a && x < b), [top, end]))
+
+  const centered = () =>
+    phone.waitForFunction(() => {
+      const box = document.querySelector('#phoneLyrics')
+      const a = box.getBoundingClientRect(),
+        b = box.querySelector('[aria-current]').getBoundingClientRect()
+      return Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 3
+    })
+  await centered()
+  await phone.screenshot({ path: 'test-results/phone-lyrics.png' })
+  await list.hover()
+  await phone.mouse.wheel(0, 230)
+  await phone.waitForTimeout(250)
+  const manual = await list.evaluate((el) => el.scrollTop)
+  await goTo(44)
+  await live.filter({ hasText: '同步测试 · 13' }).waitFor()
+  await phone.waitForTimeout(780)
+  assert.equal(await list.evaluate((el) => el.scrollTop), manual)
+  await centered()
+  for (const [width, height] of [
+    [320, 568],
+    [667, 375],
+    [390, 844],
+  ]) {
+    await phone.setViewportSize({ width, height })
+    await centered()
+    assert.ok(
+      await phone.evaluate(() => {
+        const pane = document.querySelector('#phoneLyrics').getBoundingClientRect()
+        return (
+          pane.height > 90 &&
+          pane.top >= document.querySelector('.mini').getBoundingClientRect().bottom &&
+          pane.bottom <= document.querySelector('.tabs').getBoundingClientRect().top &&
+          document.documentElement.scrollWidth <= innerWidth
+        )
+      })
+    )
+  }
+  await goTo(18)
+  await live.filter({ hasText: '测试标记 A' }).waitFor()
   await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18.6 }))
   await phone.locator('#phoneLyrics strong').filter({ hasText: '测试标记 B' }).waitFor()
   await playingFrame.evaluate(() => emit('infoDelivery', { currentTime: 18 }))
@@ -536,10 +568,6 @@ try {
   await phone.getByText('已点 4').waitFor()
   await host.click('#settings')
   await host.click('#platforms summary')
-  const count = localRequests.length
-  await host.click('#lxPlay')
-  await host.locator('#lxStatus').filter({ hasText: '歌单播完' }).waitFor()
-  assert.equal(localRequests.length, count)
   await host.uncheck('#sourceQQ')
   await host.click('#close')
   await phone.waitForFunction(

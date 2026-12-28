@@ -48,7 +48,6 @@ export function verify() {
     'kick',
     'grant',
     'revoke',
-    'lxSite',
     'featureLink',
     'bugLink',
     '#guide',

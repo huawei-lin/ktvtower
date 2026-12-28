@@ -94,6 +94,9 @@ await writeFile(
 )
 const licenses = [
   '../LICENSE',
+  'tesseract.js/LICENSE.md',
+  'tesseract.js-core/LICENSE',
+  'tesseract.js/dist/worker.min.js.LICENSE.txt',
   'lucide/LICENSE',
   'chinese-conv/LICENSE',
   'chinese-conv/LICENSE-tongwen-dict',
@@ -112,6 +115,17 @@ await writeFile(
 for (const route of ['screen', 'remote']) await cp('dist/index.html', 'dist/' + route + '.html')
 await writeFile('dist/_headers', await readFile('public/_headers'))
 
+// Language data and the WASM engine load only after capture consent.
+await mkdir('dist/ocr', { recursive: true })
+for (const lang of ['chi_sim', 'chi_tra']) {
+  const file = lang + '.traineddata.gz'
+  await cp(
+    'node_modules/@tesseract.js-data/' + lang + '/4.0.0_best_int/' + file,
+    'dist/ocr/' + file
+  )
+}
+await cp('node_modules/tesseract.js/dist/worker.min.js', 'dist/ocr/worker.min.js')
+await cp('node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'dist/ocr/core.wasm.js')
 await cp('public/music', 'dist/music', { recursive: true })
 
 await writeFile('dist/version.json', JSON.stringify({ version, schema: 1, files }))

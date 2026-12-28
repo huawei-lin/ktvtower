@@ -66,13 +66,9 @@ export function hostSession(saved) {
       save()
       return true
     },
-    get enabled() {
-      return enabled
-    },
-    remember(value) {
-      enabled = value && !!navigator.locks
-      if (enabled) save()
-      else forget()
+    end() {
+      enabled = false
+      forget()
     },
     rotate() {
       data.token = random(48)

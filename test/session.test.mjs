@@ -44,7 +44,7 @@ test('72h local host lease, code rotation and expiry', (t) => {
   restored.save()
   assert.equal(remembered(), null)
   assert.equal(map.size, 0)
-  session.remember(false)
+  session.end()
   session.save()
   assert.equal(remembered(), null)
 })

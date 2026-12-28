@@ -410,7 +410,7 @@ h3 {
 #body {
   margin-top: 14px;
 }
-input:not([type='range']),
+input:not([type='range']):not([type='checkbox']),
 textarea {
   border: 1px solid var(--rim);
   background: var(--glass);
@@ -1022,8 +1022,7 @@ body:has(#pin:not([hidden])) h1.long {
     font-size: 13px;
   }
   #settings,
-  #screenMode,
-  #fullscreen {
+  #screenMode {
     padding: 8px;
   }
 }
@@ -1300,10 +1299,6 @@ body.video #presence {
 }
 #platforms summary {
   font-size: 16px;
-}
-#lxSite {
-  color: var(--accent);
-  font-size: 14px;
 }
 @media (max-width: 370px) {
   .sources a,
@@ -1772,4 +1767,108 @@ body.video #presence {
   #mvLyrics span {
     display: none;
   }
+}
+
+/* Only the lyric pane scrolls. Leave the transport and navigation in reach. */
+#mobile[data-view='lyrics'] {
+  height: calc(100vh - 62px);
+  height: calc(100dvh - 62px);
+  padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+#mobile[data-view='lyrics'] #phoneList {
+  flex: 1;
+  min-height: 135px;
+  display: flex;
+  flex-direction: column;
+}
+#phoneLyrics {
+  position: relative;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  flex: 1;
+  min-height: 72px;
+  align-content: center;
+}
+#phoneLyrics.full {
+  padding: 0;
+  display: block;
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+#phoneLyrics.full::before,
+#phoneLyrics.full::after {
+  content: '';
+  display: block;
+  height: 50%;
+}
+#phoneLyrics.full div {
+  padding: 0.52em 5%;
+  line-height: 1.45;
+  font-size: clamp(19px, 5.3vw, 28px);
+  color: #aea6c6;
+  font-weight: 500;
+  transition:
+    color 0.28s,
+    transform 0.45s;
+  white-space: pre-line;
+}
+#phoneLyrics.full div[aria-current] {
+  color: #f4eaff;
+  transform: scale(1.075);
+  text-shadow: 0 0 22px #c787ff57;
+}
+#phoneLyrics.full strong {
+  font-size: inherit;
+  font-weight: 750;
+}
+@media (max-height: 520px) {
+  #mobile[data-view='lyrics'] .mini {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    align-items: center;
+    gap: 4px 12px;
+    padding-block: 6px;
+  }
+  #mobile[data-view='lyrics'] .mini .caption {
+    display: none;
+  }
+  #mobile[data-view='lyrics'] #remote {
+    grid-area: 1/2/3/3;
+    margin: 0;
+  }
+  #mobile[data-view='lyrics'] #phoneTime {
+    margin: 0;
+  }
+  #mobile[data-view='lyrics'] .mini strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #phoneLyrics.full div {
+    transition: none;
+  }
+}
+
+#panel label.bar:has(input[type='checkbox']) {
+  min-height: 44px;
+  flex-wrap: nowrap;
+}
+#panel input[type='checkbox'] {
+  flex: 0 0 21px;
+  width: 21px;
+  height: 21px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+#offsetSong {
+  overflow-wrap: anywhere;
+}
+#ocrBar {
+  flex-wrap: nowrap;
 }

@@ -8,6 +8,7 @@ export function server() {
       .filter((f) => f.endsWith('.js'))
       .map((f) => '/' + f)
   )
+  const ocr = new Set(readdirSync('dist/ocr').map((f) => '/ocr/' + f))
   const music = new Set(readdirSync('dist/music').map((f) => '/music/' + f))
   return localPair(
     http.createServer((req, res) => {
@@ -18,17 +19,21 @@ export function server() {
         path !== '/index.html' &&
         path !== '/version.json' &&
         !music.has(path) &&
+        !ocr.has(path) &&
         !modules.has(path)
       )
         return res.writeHead(404).end()
       const bytes = readFileSync('dist' + path)
-      const type = modules.has(path)
-        ? 'text/javascript'
-        : path.endsWith('.mp3')
-          ? 'audio/mpeg'
-          : path.endsWith('.json')
-            ? 'application/json'
-            : 'text/html; charset=utf-8'
+      const type =
+        ocr.has(path) && path.endsWith('.gz')
+          ? 'application/gzip'
+          : modules.has(path) || ocr.has(path)
+            ? 'text/javascript'
+            : path.endsWith('.mp3')
+              ? 'audio/mpeg'
+              : path.endsWith('.json')
+                ? 'application/json'
+                : 'text/html; charset=utf-8'
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
       const start = range ? Number(range[1]) : 0
       const end = range?.[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1
