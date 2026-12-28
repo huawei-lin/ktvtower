@@ -185,7 +185,8 @@ try {
                         ':' +
                         String((20 + 2 * i) % 60).padStart(2, '0') +
                         '.00]同步测试 · ' +
-                        (i + 1)
+                        (i + 1) +
+                        (i === 30 ? ' · ' + 'LongUnbrokenMarker'.repeat(3) : '')
                     ).join('\n'),
                 },
               ]
@@ -793,9 +794,17 @@ try {
   })
   await goTo(42)
   await live.filter({ hasText: '同步测试 · 12' }).waitFor()
-  await phone.waitForTimeout(820)
+  await phone.waitForTimeout(600)
   const end = await list.evaluate((el) => el.scrollTop)
-  assert.ok(await phone.evaluate(([a, b]) => window.steps.some((x) => x > a && x < b), [top, end]))
+  const steps = await phone.evaluate(() => window.steps)
+  assert.ok(steps.filter((y) => y > top && y < end).length >= 3)
+  assert.ok(steps.every((y, i) => i === 0 || y >= steps[i - 1]))
+  assert.ok(
+    await list.evaluate((el) => {
+      const row = el.querySelector('[aria-current]')
+      return Math.abs(row.offsetTop + (row.offsetHeight - el.clientHeight) / 2 - el.scrollTop) < 2
+    })
+  )
 
   const centered = () =>
     phone.waitForFunction(() => {
@@ -811,6 +820,13 @@ try {
   await phone.waitForTimeout(250)
   const align = phone.getByRole('button', { name: '将歌词校准到这句' })
   await align.waitFor()
+  await phone.waitForFunction(() => {
+    const el = document.querySelector('#phoneLyrics'),
+      row = el.querySelector('[data-target]')
+    return (
+      row && Math.abs(row.offsetTop + (row.offsetHeight - el.clientHeight) / 2 - el.scrollTop) < 1
+    )
+  })
   const manual = await list.evaluate((el) => el.scrollTop)
   await goTo(44)
   await live.filter({ hasText: '同步测试 · 13' }).waitFor()
@@ -826,6 +842,12 @@ try {
   ]) {
     await phone.setViewportSize({ width, height })
     await centered()
+    assert.ok(await list.evaluate((el) => el.scrollLeft === 0 && el.scrollWidth === el.clientWidth))
+    await list.hover()
+    await phone.mouse.wheel(100, 0)
+    await phone.waitForTimeout(120)
+    assert.equal(await list.evaluate((el) => el.scrollLeft), 0)
+    assert.ok(await align.isHidden())
     assert.ok(
       await phone.evaluate(() => {
         const pane = document.querySelector('#phoneLyrics').getBoundingClientRect()
@@ -839,6 +861,22 @@ try {
       })
     )
   }
+  await phone.emulateMedia({ reducedMotion: 'reduce' })
+  await goTo(80)
+  await live.filter({ hasText: 'LongUnbrokenMarker' }).waitFor()
+  await centered()
+  const wrapped = list.locator('[aria-current]')
+  const heightBefore = await wrapped.evaluate((el) => el.offsetHeight)
+  assert.ok(heightBefore > 90)
+  assert.ok(await list.evaluate((el) => el.scrollWidth === el.clientWidth))
+  await goTo(82)
+  await live.filter({ hasText: '同步测试 · 32' }).waitFor()
+  assert.equal(
+    await list.locator('[data-line="32"]').evaluate((el) => el.offsetHeight),
+    heightBefore
+  )
+  await centered()
+  await phone.emulateMedia({ reducedMotion: 'no-preference' })
   await goTo(18)
   await live.filter({ hasText: '测试标记 A' }).waitFor()
   await playingFrame.evaluate(() => window.emit('infoDelivery', { currentTime: 18.6 }))

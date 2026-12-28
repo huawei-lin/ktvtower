@@ -20,7 +20,7 @@
 | Phone Tab | Actions |
 | --- | --- |
 | Queue | View the queue and history. Move upcoming songs up or to the top, or remove them |
-| Lyrics | Browse full synced lyrics with the active line highlighted and smoothly scrolled. After manual scrolling, auto-follow resumes in about 4 seconds |
+| Lyrics | Swipe up or down through synced lyrics. The active line glides to the center and lights up. After manual scrolling, auto-follow resumes in about 4 seconds |
 | Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
 | Picks | Tap **+** beside a featured MV to queue it, or browse songs and artists by category |
 

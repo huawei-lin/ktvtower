@@ -2201,6 +2201,7 @@ html:has(#panel[open] #playbackCard) {
 
 /* Only the lyric pane scrolls. Leave the transport and navigation in reach. */
 #mobile[data-view='lyrics'] {
+  touch-action: pan-y;
   height: calc(100vh - 62px);
   height: calc(100dvh - 62px);
   padding-bottom: calc(80px + env(safe-area-inset-bottom));
@@ -2215,9 +2216,11 @@ html:has(#panel[open] #playbackCard) {
 }
 #phoneLyrics {
   position: relative;
-  overflow-y: auto;
+  min-width: 0;
+  overflow: hidden auto;
+  touch-action: pan-y;
   overflow-anchor: none;
-  overscroll-behavior-y: contain;
+  overscroll-behavior: none contain;
   scrollbar-width: none;
   flex: 1;
   min-height: 72px;
@@ -2235,24 +2238,29 @@ html:has(#panel[open] #playbackCard) {
   height: 50%;
 }
 #phoneLyrics.full div {
-  padding: 0.52em 5%;
+  /* Allow the active line to grow inside the pane, clear of both timing controls. */
+  margin-inline: 4%;
+  padding: 0.52em max(0px, calc(48px - 4%));
+  user-select: none;
+  -webkit-user-select: none;
   line-height: 1.45;
   font-size: clamp(19px, 5.3vw, 28px);
   color: #aea6c6;
   font-weight: 500;
   transition:
-    color 0.28s,
-    transform 0.45s;
+    color 0.24s ease-out,
+    transform 0.38s cubic-bezier(0.22, 0.65, 0.3, 1);
   white-space: pre-line;
 }
 #phoneLyrics.full div[aria-current] {
   color: #f4eaff;
-  transform: scale(1.075);
+  transform: scale(1.055);
   text-shadow: 0 0 22px #c787ff57;
 }
 #phoneLyrics.full strong {
-  font-size: inherit;
-  font-weight: 750;
+  /* Changing font weight can rewrap a long line and shift every following row. */
+  font: inherit;
+  -webkit-text-stroke: 0.03em;
 }
 @media (prefers-reduced-motion: reduce) {
   #phoneLyrics.full div {
@@ -2301,11 +2309,6 @@ html:has(#panel[open] #playbackCard) {
   flex: 1;
   position: relative;
   min-height: 72px;
-}
-.lyricPane #phoneLyrics.full div {
-  padding-inline: 48px;
-  user-select: none;
-  -webkit-user-select: none;
 }
 #lineMarker {
   position: absolute;

@@ -374,20 +374,47 @@ try {
     await p.waitForSelector('#phoneLyrics.full [data-line="1"]')
     const pane = await p.locator('#phoneLyrics').boundingBox()
     const session = await p.context().newCDPSession(p)
-    const touch = (type, delta) =>
+    const touch = (type, delta, dx = 0) =>
       session.send('Input.dispatchTouchEvent', {
         type,
         touchPoints:
           type === 'touchEnd'
             ? []
-            : [{ x: pane.x + pane.width / 2, y: pane.y + pane.height / 2 + delta }],
+            : [{ x: pane.x + pane.width / 2 + dx, y: pane.y + pane.height / 2 + delta }],
       })
+    const list = p.locator('#phoneLyrics')
+    const before = await list.evaluate((el) => el.scrollTop)
+    const scale = await p.evaluate(() => visualViewport.scale)
+    const pinch = (type, distance) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: distance
+          ? [-1, 1].map((side, id) => ({
+              id,
+              x: pane.x + pane.width / 2 + side * distance,
+              y: pane.y + pane.height / 2,
+            }))
+          : [],
+      })
+    await pinch('touchStart', 26)
+    for (const distance of [40, 60, 85, 110, 135]) await pinch('touchMove', distance)
+    await pinch('touchEnd')
+    await p.waitForTimeout(200)
+    assert.equal(await p.evaluate(() => visualViewport.scale), scale)
+    assert.ok(await p.isHidden('#alignLine'))
+    await touch('touchStart', 0, 90)
+    for (const dx of [60, 30, 0, -30, -60, -90]) await touch('touchMove', 0, dx)
+    await touch('touchEnd')
+    await p.waitForTimeout(250)
+    assert.deepEqual(await list.evaluate((el) => [el.scrollLeft, el.scrollTop]), [0, before])
+    assert.ok(await p.isHidden('#alignLine'))
     await touch('touchStart', 70)
-    for (const dy of [45, 20, 0, -30]) await touch('touchMove', dy)
+    for (const dy of [45, 20, 0, -30]) await touch('touchMove', dy, (dy - 70) * 0.3)
     await touch('touchEnd')
     await session.detach()
     await p.waitForSelector('#phoneLyrics [data-line="1"][data-target]')
     await p.waitForSelector('#alignLine:visible')
+    assert.ok(await list.evaluate((el) => el.scrollLeft === 0 && el.scrollWidth === el.clientWidth))
   }
   await Promise.all(guests.map(dragLyrics))
   await a.tap('#alignLine')
