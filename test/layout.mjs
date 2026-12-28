@@ -27,7 +27,8 @@ const sizes = [
   [1440, 900],
   [1920, 1080],
 ]
-const snap = async (label) => p.screenshot({ path: 'test-results/' + label + '.png', mask: [p.locator('#pinCode')] })
+const snap = async (label) =>
+  p.screenshot({ path: 'test-results/' + label + '.png', mask: [p.locator('#pinCode')] })
 async function inspect(area, selectors) {
   const errors = await p.evaluate(
     ([area, selectors]) => {
@@ -184,14 +185,63 @@ try {
     await mockArt(mobile)
     await mobile.goto(url)
     await mobile.waitForSelector('#homeHint.phoneHint:visible')
-    await mobile.setViewportSize({ width: 844, height: 390 })
-    assert.ok(!(await mobile.isVisible('#createRoom')))
-    await mobile.evaluate(() => document.querySelector('#createRoom').click())
-    assert.ok(await mobile.evaluate(() => !localStorage.getItem('ktvtower.host.v1')))
-    await Promise.all([mobile.waitForURL('**/en'), mobile.click('#langSwitch')])
-    await mobile.waitForSelector('#homeHint.phoneHint:visible')
-    assert.match(await mobile.textContent('#homeHint'), /create a room on a computer/i)
-    assert.ok(!(await mobile.isVisible('#createRoom')))
+    const connections = []
+    mobile.on('websocket', () => connections.push('socket'))
+    mobile.on('worker', () => connections.push('worker'))
+    for (const lang of ['zh', 'en']) {
+      if (lang === 'en')
+        await Promise.all([mobile.waitForURL('**/en'), mobile.click('#langSwitch')])
+      const create = mobile.locator('#createRoom')
+      await create.waitFor()
+      assert.ok(await create.isEnabled())
+      assert.equal((await create.textContent()).trim(), lang === 'zh' ? '创建房间' : 'Create Room')
+      assert.equal(await mobile.locator('#homeHint strong').count(), 0)
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+        [320, 568],
+      ]) {
+        await mobile.setViewportSize({ width, height })
+        await create.tap()
+        await mobile
+          .locator('#homeHint strong')
+          .filter({ hasText: lang === 'zh' ? '只能在大屏设备上创建房间' : 'large-screen device' })
+          .waitFor()
+        await mobile.waitForFunction(() => {
+          const rect = document.querySelector('#homeHint').getBoundingClientRect()
+          return (
+            rect.top >= -1 &&
+            rect.bottom <= innerHeight + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          )
+        })
+        assert.ok(
+          await mobile.evaluate(() => {
+            const hint = document.getElementById('homeHint')
+            const light = (rgb) =>
+              rgb
+                .match(/\d+/g)
+                .slice(0, 3)
+                .reduce((sum, n, i) => {
+                  const v = n / 255
+                  return (
+                    sum +
+                    [0.2126, 0.7152, 0.0722][i] *
+                      (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+                  )
+                }, 0)
+            const bg = light(getComputedStyle(hint).backgroundColor)
+            return [hint, hint.querySelector('strong')].every(
+              (node) => (bg + 0.05) / (light(getComputedStyle(node).color) + 0.05) >= 4.5
+            )
+          })
+        )
+        assert.equal(await mobile.isVisible('#stage'), false)
+        assert.ok(await mobile.evaluate(() => !localStorage.getItem('ktvtower.host.v1')))
+        if (width === 390) await mobile.screenshot({ path: 'test-results/create-' + lang + '.png' })
+      }
+    }
+    assert.deepEqual(connections, [])
     await Promise.all([mobile.waitForURL(url), mobile.click('#langSwitch')])
     assert.equal(await mobile.getAttribute('html', 'lang'), 'zh-CN')
     await mobile.goto(url + '#r=invalid')
@@ -213,10 +263,22 @@ try {
     await p.click('#settings')
     await p.click('#platforms summary')
     await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary')
-    assert.ok(await p.evaluate(()=>[...document.querySelectorAll('#panel input[type=checkbox]')].filter(el=>el.offsetWidth).every(el=>{
-      const r=el.getBoundingClientRect(), label=el.parentElement.getBoundingClientRect()
-      return r.width>=18 && r.width<=24 && Math.abs(label.right-r.right)<2 && Math.abs(label.top+label.height/2-r.top-r.height/2)<2
-    })))
+    assert.ok(
+      await p.evaluate(() =>
+        [...document.querySelectorAll('#panel input[type=checkbox]')]
+          .filter((el) => el.offsetWidth)
+          .every((el) => {
+            const r = el.getBoundingClientRect(),
+              label = el.parentElement.getBoundingClientRect()
+            return (
+              r.width >= 18 &&
+              r.width <= 24 &&
+              Math.abs(label.right - r.right) < 2 &&
+              Math.abs(label.top + label.height / 2 - r.top - r.height / 2) < 2
+            )
+          })
+      )
+    )
     await p.click('#platforms summary')
     if (width === 320) {
       await p.waitForTimeout(300)
@@ -249,8 +311,8 @@ try {
   await p.waitForSelector('#screenMode[aria-label="全屏"]')
   assert.ok(await p.evaluate(() => !document.fullscreenElement))
   await p.click('#settings')
-  assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(),0)
-  assert.doesNotMatch(await p.textContent('#panel'),/大屏显示|在本机记住房间|LX Music/)
+  assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(), 0)
+  assert.doesNotMatch(await p.textContent('#panel'), /大屏显示|在本机记住房间|LX Music/)
   await p.click('#close')
   await p.click('#enlarge')
   if (process.env.TEST_SITE) {
@@ -296,8 +358,8 @@ try {
   await p.click('#info')
   await p.click('#volume')
   assert.ok(await p.evaluate(() => document.querySelector('audio').volume < 0.7))
-  assert.equal(await p.locator('#early,#reset,#late,#ocrToggle,#mvLyrics').count(),0)
-  assert.doesNotMatch(await p.textContent('#panel'),/校准本曲|本曲歌词时间|自动校准/)
+  assert.equal(await p.locator('#early,#reset,#late,#ocrToggle,#mvLyrics').count(), 0)
+  assert.doesNotMatch(await p.textContent('#panel'), /校准本曲|本曲歌词时间|自动校准/)
   await p.click('#localPlay')
   await p.waitForFunction(() => document.querySelector('audio').paused)
   await p.click('#localRestart')

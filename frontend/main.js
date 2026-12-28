@@ -13,15 +13,23 @@ const mobile =
   /Android|iPhone|iPad|iPod|Mobile|Windows Phone|Tablet/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 if (mobile) {
-  $('createRoom').hidden = true
-  $('createRoom').disabled = true
+  $('createRoom').setAttribute('aria-describedby', 'homeHint')
+  $('homeHint').setAttribute('role', 'status')
   $('homeHint').textContent = t().mobileHint
   $('homeHint').classList.add('phoneHint')
 }
 let room,
   loading = false
 async function enter() {
-  if (loading || room || (mobile && !invitation())) return
+  if (loading || room) return
+  if (mobile && !invitation()) {
+    const hint = $('homeHint')
+    const title = document.createElement('strong')
+    title.textContent = t().mobileCreateHint
+    hint.replaceChildren(title, t().mobileHint)
+    hint.scrollIntoView({ block: 'nearest' })
+    return
+  }
   loading = true
   $('createRoom').disabled = true
   try {
@@ -34,7 +42,7 @@ async function enter() {
     return
   } finally {
     loading = false
-    $('createRoom').disabled = !!mobile
+    $('createRoom').disabled = false
   }
   room.launch()
 }
