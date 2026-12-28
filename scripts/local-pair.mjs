@@ -30,7 +30,7 @@ export function localPair(server) {
       ws.on('message', (msg, binary) => forward(ctx, ws, binary ? null : msg.toString()))
       ws.on('error', () => ws.terminate())
       ws.on('close', () => {
-        peers.delete(role)
+        if (peers.get(role) === ws) peers.delete(role)
         disconnected(ctx, ws)
         if (!peers.size) rooms.delete(room)
       })

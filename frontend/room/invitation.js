@@ -28,7 +28,7 @@ export async function copyInvite(current) {
 
 export function invitations(register, session, changed) {
   const pin = $('pin')
-  let url, stop, stalled
+  let url, listener, problem
   function update(address) {
     if (url !== address) {
       if ($('shareText')?.value) close()
@@ -45,29 +45,28 @@ export function invitations(register, session, changed) {
     if (!$('roomLink')) return
     $('roomLink').hidden = !url
     $('copyLink').disabled = !url
+    $('retryInvite').hidden = !problem || problem === 'offline'
     if (url) render($('roomLink'), url)
     $('summary').textContent = url
       ? '多人可共用此码或邀请链接，请勿公开分享。'
-      : stalled
-        ? '邀请服务暂不可用，正在重试…'
-        : '正在准备共享二维码…'
+      : problem === 'offline'
+        ? '大屏已离线，联网后将自动恢复邀请。'
+        : problem
+          ? '正在恢复邀请连接，房间和歌单已保留。'
+          : '正在准备共享二维码…'
   }
   function start() {
-    stalled = false
+    problem = null
     update(null)
     if (session.data.locked) return
-    try {
-      stop = listen(register, session.data.token, (address) => {
-        stalled = !address
-        update(address)
-      })
-    } catch {
-      stalled = true
-      update(null)
-    }
+    listener = listen(register, session.data.token, (address, reason) => {
+      problem = reason
+      update(address)
+    })
   }
   function configure(locked) {
-    stop?.()
+    listener?.stop()
+    listener = null
     session.data.locked = locked
     session.rotate()
     start()
@@ -81,17 +80,30 @@ export function invitations(register, session, changed) {
     }
     modal(
       '扫码点歌 · 房间 ' + session.data.number,
-      '<p id="summary" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
-        '<div class="actions"><button class="primary" id="copyLink">复制邀请链接</button></div>' +
+      '<p id="summary" role="status" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
+        '<div class="actions"><button hidden id="retryInvite">立即重试</button><button class="primary" id="copyLink">复制邀请链接</button></div>' +
         '<details><summary>邀请设置与隐私</summary><p class="help">点歌指令、歌单和歌词经网络加密转发。音视频由大屏直接播放。服务商可见 IP 和连接时间。</p>' +
         '<div class="actions"><button id="rotate">更换共享码</button></div></details>'
     )
     update(url)
+    $('retryInvite').onclick = () => listener?.retry()
     $('copyLink').onclick = () => copyInvite(() => url)
     $('rotate').onclick = () => configure(false)
   }
   pin.onclick = $('invite').onclick = open
   $('dialogQR').onclick = open
   start()
-  return { stop: () => stop?.(), configure, url: () => url }
+  return {
+    stop(waitForClose) {
+      const old = listener
+      listener = null
+      if (waitForClose) update(null)
+      return old?.stop(waitForClose)
+    },
+    resume() {
+      if (!listener) start()
+    },
+    configure,
+    url: () => url,
+  }
 }

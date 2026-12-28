@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { route, admit, forward, disconnected } from '../backend/pairing.js'
-import { validInvitation } from '../frontend/room/quick.js'
+import { listen, validInvitation } from '../frontend/room/quick.js'
 import { random } from '../shared/sealed.js'
 
 test('display numbers have no lookup route and cannot stand in for an invitation', () => {
@@ -73,4 +73,109 @@ test('the host has to promote each pair, rotating the invite leaves accepted cha
   assert.equal(guest.readyState, 3)
   disconnected(ctx, guest)
   assert.equal(up.readyState, 3)
+})
+
+test('closing host no longer blocks a reload or tears down its successor', () => {
+  const sockets = []
+  const ctx = {
+    getWebSockets: (tag) => sockets.filter((s) => !tag || tag === s.role),
+    getTags: (s) => [s.role],
+  }
+  function socket(role) {
+    const peer = {
+      role,
+      readyState: 1,
+      packets: [],
+      send(msg) {
+        this.packets.push(msg)
+      },
+      close() {
+        this.readyState = 2
+      },
+      serializeAttachment(data) {
+        this.data = data
+      },
+      deserializeAttachment() {
+        return this.data
+      },
+    }
+    sockets.push(peer)
+    return peer
+  }
+  const old = socket('host')
+  assert.equal(admit(ctx, 'host'), 409)
+  old.close()
+  assert.equal(admit(ctx, 'host'), 0)
+  assert.equal(admit(ctx, random(12)), 404)
+  const host = socket('host')
+  const guest = socket(random(12))
+  disconnected(ctx, old)
+  assert.equal(host.readyState, 1)
+  assert.equal(guest.readyState, 1)
+  forward(ctx, guest, 'offer')
+  assert.deepEqual(host.packets, [guest.role + 'offer'])
+  forward(ctx, old, guest.role + 'late')
+  assert.deepEqual(guest.packets, [])
+  forward(ctx, host, 'ping')
+  assert.equal(host.packets.at(-1), 'pong')
+  for (let n = 0; n < 49; n++) socket(random(12)).close()
+  assert.equal(admit(ctx, random(12)), 0)
+})
+
+test('a stuck invite handshake and an unresponsive host socket recover without replacing the link', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const original = globalThis.WebSocket
+  const sockets = []
+  globalThis.location = new URL('https://example.org')
+  globalThis.document = new EventTarget()
+  globalThis.WebSocket = class {
+    readyState = 0
+    constructor() {
+      sockets.push(this)
+    }
+    close() {
+      this.readyState = 2
+    }
+    send(data) {
+      assert.equal(data, 'ping')
+    }
+    open() {
+      this.readyState = 1
+      this.onopen()
+    }
+  }
+  t.after(() => {
+    globalThis.WebSocket = original
+    delete globalThis.location
+    delete globalThis.document
+  })
+  const token = random(48)
+  const links = []
+  const host = listen(
+    () => {},
+    token,
+    (link) => links.push(link)
+  )
+  t.mock.timers.tick(8000)
+  assert.equal(sockets[0].readyState, 2)
+  assert.deepEqual(links, [null])
+  t.mock.timers.tick(500)
+  sockets[1].open()
+  sockets[0].onclose()
+  document.dispatchEvent(new Event('visibilitychange'))
+  sockets[1].onmessage({ data: 'pong' })
+  t.mock.timers.tick(6000)
+  assert.equal(sockets[1].readyState, 1)
+  document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(6000)
+  assert.equal(sockets[1].readyState, 2)
+  host.retry()
+  sockets[2].open()
+  assert.ok(links[1] && links[1] === links[3] && links[2] === null)
+  const closed = host.stop(true)
+  t.mock.timers.tick(1200)
+  await closed
+  document.dispatchEvent(new Event('visibilitychange'))
+  t.mock.timers.tick(30000)
+  assert.equal(sockets.length, 3)
 })

@@ -16,8 +16,9 @@ export function listen(register, token, status) {
   const pending = new Set()
   let ws,
     timer,
+    deadline,
     finished = false,
-    delay = 1000
+    delay = 500
   async function respond(packet, connection) {
     if (pending.size >= 24 || typeof packet !== 'string') return
     const id = packet.slice(0, 24)
@@ -63,28 +64,90 @@ export function listen(register, token, status) {
       reject()
     }
   }
-  function start() {
+  const events = new AbortController()
+  const options = { signal: events.signal }
+  function resetSocket() {
+    clearTimeout(timer)
+    clearTimeout(deadline)
+    deadline = undefined
+    const old = ws
+    ws = undefined
+    for (const peer of pending) peer.stop()
+    return old
+  }
+  function failed() {
     if (finished) return
-    const current = (ws = socket(room, 'host'))
+    resetSocket()?.close()
+    const offline = navigator.onLine === false
+    status(null, offline ? 'offline' : 'retry')
+    if (offline) return
+    timer = setTimeout(start, delay)
+    delay = Math.min(8000, delay * 2)
+  }
+  function start() {
+    if (finished || ws) return
+    clearTimeout(timer)
+    if (navigator.onLine === false) return failed()
+    try {
+      ws = socket(room, 'host')
+    } catch {
+      return failed()
+    }
+    const current = ws
+    deadline = setTimeout(failed, 8000)
     current.onopen = () => {
-      if (finished) return
-      delay = 1000
+      if (current !== ws) return current.close()
+      clearTimeout(deadline)
+      deadline = undefined
+      delay = 500
       status(url)
     }
-    current.onmessage = (e) => respond(e.data, current)
+    current.onmessage = (e) => {
+      if (current !== ws) return
+      if (e.data === 'pong') {
+        clearTimeout(deadline)
+        deadline = undefined
+      } else respond(e.data, current)
+    }
     current.onclose = () => {
-      if (finished) return
-      status(null)
-      timer = setTimeout(start, delay)
-      delay = Math.min(30000, delay * 2)
+      if (current === ws) failed()
     }
   }
+  function wake() {
+    if (finished || globalThis.document?.hidden) return
+    if (!ws) return start()
+    // A socket can still look open after sleep or switching networks.
+    if (ws.readyState !== 1 || deadline !== undefined) return
+    deadline = setTimeout(failed, 6000)
+    try {
+      ws.send('ping')
+    } catch {
+      failed()
+    }
+  }
+  globalThis.addEventListener?.('offline', failed, options)
+  globalThis.addEventListener?.('online', wake, options)
+  globalThis.addEventListener?.('focus', wake, options)
+  globalThis.document?.addEventListener('visibilitychange', wake, options)
+  navigator.connection?.addEventListener('change', wake, options)
   start()
-  return () => {
-    finished = true
-    clearTimeout(timer)
-    ws?.close()
-    for (const p of pending) p.stop()
+  return {
+    retry: start,
+    stop(waitForClose = false) {
+      finished = true
+      events.abort()
+      const old = resetSocket()
+      if (!waitForClose || old?.readyState !== 1) return old?.close()
+      // Give the server time to release the host slot before the next document opens it.
+      return new Promise((resolve) => {
+        const timeout = setTimeout(resolve, 1200)
+        old.onclose = () => {
+          clearTimeout(timeout)
+          resolve()
+        }
+        old.close()
+      })
+    },
   }
 }
 

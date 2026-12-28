@@ -22,7 +22,7 @@ globalThis.WebSocket = class extends WebSocket {
     this.once('close', () => clients.delete(this))
   }
 }
-let stop
+let listener
 const token = random(48)
 const connected = new Set()
 function register(id, peer) {
@@ -47,7 +47,7 @@ function join(num) {
 }
 try {
   await new Promise((resolve) => {
-    stop = listen(register, token, (url) => url && resolve())
+    listener = listen(register, token, (url) => url && resolve())
   })
   const numbers = Array.from({ length: 24 }, (_, i) => i + 1)
   assert.deepEqual(await Promise.all(numbers.map(join)), numbers)
@@ -59,7 +59,7 @@ try {
   assert.equal(connected.size, 24)
   console.log('Passed: one invitation, 24 simultaneous encrypted clients, 25th refused')
 } finally {
-  stop?.()
+  listener?.stop()
   for (const ws of clients) ws.close()
   server.close()
   globalThis.WebSocket = original

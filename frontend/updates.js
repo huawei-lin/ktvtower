@@ -66,6 +66,7 @@ export function updates(onAccept, canAutoUpdate, prepareReload) {
     let delay = 30000
     try {
       const release = await manifest()
+      if (navigating) return
       const { version } = release
       if (release.schema !== 1 || !/^[a-f0-9]{20}$/.test(version)) return
       if (version === document.documentElement.dataset.version) return clear()
@@ -85,25 +86,29 @@ export function updates(onAccept, canAutoUpdate, prepareReload) {
   function tryAutoUpdate() {
     clearTimeout(retry)
     if (!ready || navigating) return
-    if (!document.hidden && !$('panel').open && canAutoUpdate(ready.reload)) apply()
+    if (navigator.onLine && !document.hidden && !$('panel').open && canAutoUpdate(ready.reload))
+      apply()
     else {
       $('update').hidden = false
       retry = setTimeout(tryAutoUpdate, 1000)
     }
   }
-  function apply() {
+  async function apply(automatic = true) {
     clearTimeout(retry)
     if (!ready || navigating) return
     const style = document.querySelector('head style')
     const previous = style.textContent
     try {
       if (ready.reload) {
-        if (!prepareReload()) {
+        navigating = true
+        if (!(await prepareReload(automatic))) {
+          navigating = false
+          clearTimeout(poll)
+          poll = setTimeout(check, 30000)
           $('update').hidden = false
           retry = setTimeout(tryAutoUpdate, 1000)
           return
         }
-        navigating = true
         location.reload()
         return
       }
@@ -117,12 +122,14 @@ export function updates(onAccept, canAutoUpdate, prepareReload) {
       clear()
     } catch {
       navigating = false
+      clearTimeout(poll)
+      poll = setTimeout(check, 5000)
       style.textContent = previous
       $('update').hidden = false
       toast('暂时无法更新，请稍后重试')
     }
   }
-  $('upgrade').onclick = apply
+  $('upgrade').onclick = () => apply(false)
   poll = setTimeout(check, 3000)
   document.addEventListener('visibilitychange', check)
   window.addEventListener('focus', check)

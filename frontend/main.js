@@ -73,5 +73,5 @@ updates(
     return true
   },
   (reload) => !loading && (!room || room.canAutoUpdate(reload)),
-  () => !loading && (!room || room.prepareReload())
+  (automatic) => !loading && (!room || room.prepareReload(automatic))
 )

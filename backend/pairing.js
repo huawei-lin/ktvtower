@@ -9,21 +9,25 @@ export function route(request) {
   return /^\/pair\/([a-f0-9]{32})\/(host|(?:up-)?[a-f0-9]{24})$/.exec(url.pathname)
 }
 
+// Closing sockets may still be returned by the Durable Object during a reload.
+const open = (socket) => socket.readyState === 1
+const findOpen = (ctx, tag) => ctx.getWebSockets(tag).find(open)
 const active = (socket) => socket?.deserializeAttachment()?.paired === true
 const close = (socket, code = 1000) => {
   if (socket?.readyState === 1) socket.close(code)
 }
 export function admit(ctx, role) {
-  const socket = (tag) => ctx.getWebSockets(tag)[0]
+  const socket = (tag) => findOpen(ctx, tag)
   if (role !== 'host' && !socket('host')) return 404
   if (role.startsWith('up-') && socket(role.slice(3))?.deserializeAttachment() !== true) return 404
-  if (socket(role) || ctx.getWebSockets().length >= 49) return 409
+  if (socket(role) || ctx.getWebSockets().filter(open).length >= 49) return 409
   return 0
 }
 
 export function forward(ctx, socket, message) {
   const [role] = ctx.getTags(socket)
-  const find = (tag) => ctx.getWebSockets(tag)[0]
+  if (!open(socket)) return
+  const find = (tag) => findOpen(ctx, tag)
   if (typeof message !== 'string' || !message.length) return close(socket, 1008)
   // Each encrypted connection has its own two sockets. They outlive invite rotation.
   if (active(socket)) {
@@ -41,6 +45,7 @@ export function forward(ctx, socket, message) {
   }
   if (message.length > 10000) return close(socket, 1009)
   if (role === 'host') {
+    if (message === 'ping') return socket.send('pong')
     const relay = message.startsWith('+')
     const packet = relay ? message.slice(1) : message
     const id = packet.slice(0, 24)
@@ -66,6 +71,8 @@ export function forward(ctx, socket, message) {
 
 export function disconnected(ctx, socket) {
   const [role] = ctx.getTags(socket)
+  // A delayed close from a previous generation must not affect a new connection.
+  if (ctx.getWebSockets(role).some((s) => s !== socket && open(s))) return
   if (role === 'host') {
     for (const other of ctx.getWebSockets()) if (other !== socket && !active(other)) close(other)
   } else if (active(socket)) {

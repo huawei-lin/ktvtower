@@ -525,7 +525,8 @@ function phone(resumingUpdate) {
     location.reload()
   }
   $('checkRoom').onclick = () => check()
-  let joined = resumingUpdate,
+  const retryLimit = 12
+  let joined = resumingUpdate || !!memory.previous,
     firstEntry = true
   const alive = monitorConnection(
     () => channel,
@@ -537,10 +538,10 @@ function phone(resumingUpdate) {
     }
   )
   function retry(action) {
-    if (!joined || ended || document.hidden || !navigator.onLine || retries >= 5) return
-    retryTimer = setTimeout(action, Math.min(12000, 1200 * 2 ** retries++))
+    if (!joined || ended || document.hidden || !navigator.onLine || retries >= retryLimit) return
+    retryTimer = setTimeout(action, Math.min(12000, 800 * 2 ** retries++))
   }
-  async function check(result) {
+  async function check(result, retrying = false) {
     if (ended || channel || checking || joining) return
     clearTimeout(retryTimer)
     checking = true
@@ -554,16 +555,17 @@ function phone(resumingUpdate) {
     if (ended || channel) return
     $('phoneHome').hidden = false
     if (result === 'available') {
+      if (retrying && joined && !document.hidden) return join()
       $('mobileSong').textContent = joined ? '连接已断开' : '无法连接大屏'
       $('mobileLine').textContent = '房间仍开放，请重新连接。'
       $('retry').hidden = false
-      if (joined && retries < 5) $('mobileLine').textContent = '正在重新连接…'
+      if (joined && retries < retryLimit) $('mobileLine').textContent = '正在重新连接…'
       retry(join)
     } else if (result === 'unknown') {
       $('mobileSong').textContent = '暂时无法确认房间状态'
       $('mobileLine').textContent = '请检查网络后重试。'
       $('checkRoom').hidden = false
-      retry(check)
+      retry(() => check(undefined, true))
     } else {
       $('mobileSong').textContent =
         result === 'invalid'
@@ -573,8 +575,12 @@ function phone(resumingUpdate) {
             : '房间不存在或邀请已失效'
       $('mobileLine').textContent = '请扫描大屏上的最新二维码。'
       if (joined && result === 'missing') {
+        if (retries < retryLimit && navigator.onLine) {
+          $('mobileSong').textContent = '正在等待大屏恢复连接…'
+          $('mobileLine').textContent = '大屏恢复后将自动重连。'
+        }
         $('checkRoom').hidden = false
-        retry(check)
+        retry(() => check(undefined, true))
       } else memory.clear()
     }
   }
@@ -1771,8 +1777,22 @@ export function canAutoUpdate(reload) {
   )
 }
 
-export function prepareReload() {
-  if (!guest) return true
+export async function prepareReload(automatic) {
+  if (!guest) {
+    if (!admission) return true
+    await admission.stop(true)
+    if (!checkExpiry()) return false
+    // An existing guest can still queue a song during the close handshake.
+    if (
+      automatic &&
+      (!navigator.onLine || document.hidden || $('panel').open || !canAutoUpdate(true))
+    ) {
+      admission.resume()
+      return false
+    }
+    savePlayback()
+    return true
+  }
   if (channel && !shareUrl) {
     toast('房间已暂停加入，恢复加入后可更新')
     return false

@@ -37,9 +37,12 @@ export class Pairing extends DurableObject {
     forward(this.ctx, socket, message)
   }
   webSocketClose(socket) {
+    // Complete the peer's handshake before the next page reconnects.
+    socket.close(1000)
     disconnected(this.ctx, socket)
   }
   webSocketError(socket) {
+    if (socket.readyState === 1) socket.close(1011)
     disconnected(this.ctx, socket)
   }
 }
