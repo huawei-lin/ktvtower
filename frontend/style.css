@@ -530,7 +530,7 @@ textarea {
 .guest header {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   grid-template-rows: 1fr 1fr;
   row-gap: 0;
   align-items: center;
@@ -563,6 +563,22 @@ textarea {
   border: none;
   background: transparent;
   font-size: 12px;
+}
+.guest header #phoneShare {
+  grid-area: 1 / 5 / 3;
+}
+#phoneInvitation {
+  text-align: center;
+}
+#phoneQR {
+  display: block;
+  width: min(100%, 252px, 55vh);
+  margin: 20px auto 12px;
+  border-radius: 14px;
+}
+#phoneCopy {
+  width: 100%;
+  margin-top: 8px;
 }
 .guest header #feedback {
   grid-area: 1 / 4 / 3;
@@ -839,7 +855,7 @@ body.guest {
     padding: 4px;
   }
   .guest header {
-    column-gap: 9px;
+    column-gap: 4px;
   }
 }
 @media (max-width: 370px) {
@@ -1418,11 +1434,60 @@ body.theater #presence {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-#platforms {
-  margin-bottom: 16px;
-  background: #ffffff07;
-  padding: 12px 14px;
-  border-radius: 14px;
+#body:has(.settingsGroup) h3 {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  color: #ded1ff;
+}
+.settingsGroup {
+  padding: 0 14px;
+  background: #ffffff06;
+  border: 1px solid var(--rim);
+  border-radius: 16px;
+}
+.settingsGroup > :is(.bar, details, .actions) {
+  margin: 0;
+  padding-block: 14px;
+}
+.settingsGroup:not(.membersGroup) > * + * {
+  border-top: 1px solid var(--rim);
+}
+.settingsGroup label .help {
+  display: block;
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+.membersGroup .help {
+  margin: 14px 0 0;
+}
+#platforms .bar {
+  margin: 0;
+  padding-block: 10px;
+}
+#platforms .bar + .bar {
+  border-top: 1px solid var(--rim);
+}
+@media (forced-colors: none) {
+  .settingsGroup input[type='checkbox'] {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    background: #161428;
+    border-radius: 6px;
+    border: 1px solid #b1a6c9;
+  }
+  .settingsGroup input[type='checkbox']:checked {
+    background: #d6bfff;
+    border-color: transparent;
+  }
+  .settingsGroup input[type='checkbox']:checked::before {
+    content: '';
+    width: 5px;
+    height: 10px;
+    border: solid #221635;
+    border-width: 0 2.5px 2.5px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
 }
 #platforms summary {
   font-size: 16px;
@@ -1483,7 +1548,6 @@ body.theater #presence {
   }
 }
 #filters,
-#singers,
 #searchTools {
   display: flex;
   gap: 8px;
@@ -1497,18 +1561,17 @@ body.theater #presence {
   #mobile #filters {
     display: grid;
     gap: 6px;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   #mobile #filters:has([data-mode='lyrics']:not([hidden])) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   #mobile #filters button {
     padding-inline: 2px;
     min-height: 44px;
   }
 }
-#filters button,
-#singers button {
+#filters button {
   padding: 8px 15px;
   font-size: 14px;
   color: #d3cbea;
@@ -1519,13 +1582,6 @@ body.theater #presence {
   color: #251c38;
   background: #d9caff;
   font-weight: 600;
-}
-#singers {
-  margin-top: 20px;
-  gap: 10px;
-}
-#singers button {
-  padding: 11px 18px;
 }
 .picks {
   margin-top: 16px;
@@ -1557,6 +1613,20 @@ body.theater #presence {
 .pickGroups {
   margin-top: 12px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.picks .songGroups {
+  grid-template-columns: minmax(0, 1fr);
+}
+.songGroups > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(4px, 1.5vw, 8px);
+}
+.songGroups > div:nth-child(2) button {
+  font-size: clamp(11px, 3.45vw, 14px);
+  padding-inline: 0;
+  white-space: nowrap;
 }
 .pickGroups button {
   border: 1px solid var(--rim);
@@ -1966,8 +2036,7 @@ html:has(#panel[open] #playbackCard) {
 .queueTools {
   flex-wrap: wrap;
 }
-#phoneManage,
-#phoneCopy {
+#phoneManage {
   margin-left: auto;
   color: var(--accent);
 }
@@ -2076,9 +2145,10 @@ html:has(#panel[open] #playbackCard) {
   border-radius: 8px;
 }
 
-.guest #feedback {
-  width: 42px;
-  height: 42px;
+.guest #feedback,
+.guest #phoneShare {
+  width: 44px;
+  height: 44px;
   padding: 0;
   flex-shrink: 0;
   color: #e2d5fa;
@@ -2131,6 +2201,7 @@ html:has(#panel[open] #playbackCard) {
 
 /* Only the lyric pane scrolls. Leave the transport and navigation in reach. */
 #mobile[data-view='lyrics'] {
+  touch-action: pan-y;
   height: calc(100vh - 62px);
   height: calc(100dvh - 62px);
   padding-bottom: calc(80px + env(safe-area-inset-bottom));
@@ -2145,9 +2216,11 @@ html:has(#panel[open] #playbackCard) {
 }
 #phoneLyrics {
   position: relative;
-  overflow-y: auto;
+  min-width: 0;
+  overflow: hidden auto;
+  touch-action: pan-y;
   overflow-anchor: none;
-  overscroll-behavior-y: contain;
+  overscroll-behavior: none contain;
   scrollbar-width: none;
   flex: 1;
   min-height: 72px;
@@ -2165,24 +2238,29 @@ html:has(#panel[open] #playbackCard) {
   height: 50%;
 }
 #phoneLyrics.full div {
-  padding: 0.52em 5%;
+  /* Allow the active line to grow inside the pane, clear of both timing controls. */
+  margin-inline: 4%;
+  padding: 0.52em max(0px, calc(48px - 4%));
+  user-select: none;
+  -webkit-user-select: none;
   line-height: 1.45;
   font-size: clamp(19px, 5.3vw, 28px);
   color: #aea6c6;
   font-weight: 500;
   transition:
-    color 0.28s,
-    transform 0.45s;
+    color 0.24s ease-out,
+    transform 0.38s cubic-bezier(0.22, 0.65, 0.3, 1);
   white-space: pre-line;
 }
 #phoneLyrics.full div[aria-current] {
   color: #f4eaff;
-  transform: scale(1.075);
+  transform: scale(1.055);
   text-shadow: 0 0 22px #c787ff57;
 }
 #phoneLyrics.full strong {
-  font-size: inherit;
-  font-weight: 750;
+  /* Changing font weight can rewrap a long line and shift every following row. */
+  font: inherit;
+  -webkit-text-stroke: 0.03em;
 }
 @media (prefers-reduced-motion: reduce) {
   #phoneLyrics.full div {
@@ -2231,11 +2309,6 @@ html:has(#panel[open] #playbackCard) {
   flex: 1;
   position: relative;
   min-height: 72px;
-}
-.lyricPane #phoneLyrics.full div {
-  padding-inline: 48px;
-  user-select: none;
-  -webkit-user-select: none;
 }
 #lineMarker {
   position: absolute;
@@ -2650,7 +2723,7 @@ html:has(#panel[open] #playbackCard) {
   content: '0 online';
 }
 @media (max-width: 480px) {
-  .guest:lang(en) .pickGroups {
+  .guest:lang(en) .pickGroups:not(.songGroups) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .guest:lang(en) .pickGroups button {

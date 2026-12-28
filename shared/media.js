@@ -1,6 +1,6 @@
 // An MV must expose an end event to join a room queue. Keep parsing legacy
 // identifiers for migration, but never return them to the picker or player.
-export const videoProviders = ['yt', 'qq']
+export const videoProviders = ['yt']
 export const providers = [...videoProviders, 'jm', 'am']
 
 // Only compact, canonical identifiers cross the room protocol. Never load a guest URL.
@@ -9,7 +9,6 @@ export function media(id, label) {
   const [provider, code, part] = id.split(':')
   let artist
   if (/^yt:[a-zA-Z0-9_-]{11}$/.test(id)) artist = 'YouTube'
-  else if (/^qq:[a-zA-Z0-9]{11}$/.test(id)) artist = 'QQ 音乐'
   else if (/^bv:BV[A-Za-z0-9]{10}:[1-9]\d{0,2}$/.test(id)) artist = '哔哩哔哩'
   else if (/^jm:[1-9]\d{0,9}$/.test(id)) artist = 'Jamendo'
   else if (/^am:[1-9]\d{0,15}$/.test(id)) artist = 'Apple Music'
@@ -73,20 +72,6 @@ export function frameURL(id, origin, start = 0, autoplay = true) {
   const track = media(id)
   if (!videoProviders.includes(track?.provider)) throw Error('不支持的视频')
   const [, code] = id.split(':')
-  if (track.provider === 'qq') {
-    const url = new URL('https://v.qq.com/txp/iframe/player.html')
-    url.search = new URLSearchParams({
-      vid: code,
-      auto: autoplay ? '1' : '0',
-      autoplay: String(autoplay),
-      show1080p: 1,
-      tiny: '0',
-      origin,
-      playerSpecifyId: 'ktvtower',
-      starttime: Math.floor(start),
-    })
-    return url
-  }
   const url = new URL('https://www.youtube-nocookie.com/embed/' + code)
   url.search = new URLSearchParams({
     enablejsapi: 1,
@@ -99,15 +84,11 @@ export function frameURL(id, origin, start = 0, autoplay = true) {
   return url
 }
 
-export function artwork(id, backup = false) {
+export function artwork(id) {
   const track = media(id)
   if (!track) return
   const code = id.split(':')[1]
   if (track.provider === 'yt') return 'https://i.ytimg.com/vi/' + code + '/mqdefault.jpg'
-  if (track.provider === 'qq')
-    return !backup
-      ? 'https://puui.qpic.cn/qqvideo_ori/0/' + code + '_496_280/0'
-      : 'https://puui.qpic.cn/vpic_cover/' + code + '/' + code + '_hz.jpg'
 }
 
 export function validArtwork(value) {

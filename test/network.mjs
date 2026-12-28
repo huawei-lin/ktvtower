@@ -47,9 +47,9 @@ async function device(mode) {
   return p
 }
 const host = await device()
-async function invite() {
-  await host.waitForSelector('#pinCode:visible')
-  const image = await host.locator('#pinCode').evaluate((el) => el.toDataURL().split(',')[1])
+async function invite(page = host, selector = '#pinCode') {
+  await page.waitForSelector(selector + ':visible')
+  const image = await page.locator(selector).evaluate((el) => el.toDataURL().split(',')[1])
   const { data, width, height } = PNG.sync.read(Buffer.from(image, 'base64'))
   return jsQR(data, width, height).data
 }
@@ -151,8 +151,12 @@ try {
   await lost.click('#pending')
   await lost.waitForSelector('#phoneManage')
   const lease = await host.evaluate(() => localStorage.getItem('ktvtower.host.v1'))
+  await lost.click('#phoneShare')
+  await lost.waitForSelector('#phoneQR:visible')
   await lost.evaluate(() => window.lastSocket.close())
   await lost.waitForSelector('#retry:visible')
+  assert.equal(await lost.locator('#phoneQR,#phoneCopy').count(), 0)
+  assert.ok(await lost.isHidden('#phoneShare'))
   await lost.click('#retry')
   await restored()
   assert.equal(await lost.locator('#phoneManage').count(), 0)
@@ -178,7 +182,7 @@ try {
     ['#pick', '#search'],
     ['[data-mode=karaoke]', '[data-mode=karaoke][aria-pressed=true]'],
     ['[data-mode=original]', '[data-mode=original][aria-pressed=true]'],
-    ['[data-mode=singer]', '#singers:not([hidden])'],
+    ['[data-mode=mv]', '[data-mode=mv][aria-pressed=true]'],
   ]) {
     await lost.click(button)
     await lost.reload()
@@ -258,7 +262,7 @@ try {
   await loser.click('#close')
   assert.equal(await loser.textContent('#nickname span'), '乙')
   await host.route('**/api/search', (r) =>
-    r.fulfill({ json: { tracks: [{ id: 'qq:TestVideo01', title: '跨网测试' }] } })
+    r.fulfill({ json: { tracks: [{ id: 'yt:TestVideo01', title: '跨网测试' }] } })
   )
   await host.route('https://vocadb.net/**', (r) =>
     r.fulfill({ json: { items: [] }, headers: { 'Access-Control-Allow-Origin': '*' } })
@@ -285,8 +289,36 @@ try {
   assert.ok(await host.evaluate((url) => window.copied === url, shared))
   await host.click('#close')
   await a.click('#pending')
+  assert.equal(await a.locator('#phoneCopy').count(), 0)
+  await a.click('#phoneShare')
+  assert.ok((await invite(a, '#phoneQR')) === shared)
+  for (const [width, height] of [
+    [320, 568],
+    [667, 375],
+    [390, 844],
+  ]) {
+    await a.setViewportSize({ width, height })
+    const qr = a.locator('#phoneQR')
+    assert.ok(
+      await qr.evaluate((el) => {
+        const rect = el.getBoundingClientRect(),
+          panel = el.closest('dialog').getBoundingClientRect()
+        return (
+          rect.left >= panel.left &&
+          rect.right <= panel.right &&
+          Math.abs(rect.height - rect.width) < 1
+        )
+      })
+    )
+    // Decode only the visible pixels and keep the invitation out of files and logs.
+    const pixels = PNG.sync.read(await qr.screenshot({ animations: 'disabled' }))
+    assert.ok(jsQR(pixels.data, pixels.width, pixels.height)?.data === shared)
+  }
   await a.click('#phoneCopy')
   assert.ok(await a.evaluate((url) => window.copied === url, shared))
+  await a.keyboard.press('Escape')
+  assert.equal(await a.locator('#phoneQR').count(), 0)
+  assert.equal(await a.getAttribute('#waiting', 'aria-pressed'), 'true')
   assert.equal(await a.locator('#phoneManage').count(), 0)
   await a.click('#pick')
   await a.getByRole('button', { name: '点歌 测试甲' }).click()
@@ -299,7 +331,15 @@ try {
   await host.click('#close')
   await host.click('#invite')
   await host.click('#body summary')
+  await a.click('#phoneShare')
+  await b.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await b.click('#phoneShare')
+  await b.click('#phoneCopy')
+  assert.ok((await b.inputValue('#shareText')) === shared)
   await host.click('#rotate')
+  await b.waitForSelector('#panel', { state: 'hidden' })
+  assert.ok(!(await b.inputValue('#shareText')))
+  await a.waitForSelector('#phoneQR', { state: 'detached' })
   await host.click('#close')
   const rotated = await invite()
   assert.ok(rotated.endsWith('.x') && rotated !== shared)
@@ -313,11 +353,14 @@ try {
   assert.ok(!(await invalid.isVisible('#retry')))
   await host.mouse.move(300, 80)
   await host.click('#settings')
+  await a.click('#phoneShare')
+  assert.ok((await invite(a, '#phoneQR')) === rotated)
   await host.uncheck('#allowNew')
+  await a.waitForSelector('#phoneQR', { state: 'detached' })
   assert.equal(await host.isVisible('#pin'), false)
   assert.equal(await host.locator('#admin').count(), 0)
   await a.click('#pending')
-  await a.locator('#phoneCopy:disabled').waitFor()
+  await a.locator('#phoneShare:disabled').waitFor()
   await host.click('#close')
   await Promise.all(guests.map(openPlayer))
   await a.click('[data-cmd=play]')
@@ -331,20 +374,47 @@ try {
     await p.waitForSelector('#phoneLyrics.full [data-line="1"]')
     const pane = await p.locator('#phoneLyrics').boundingBox()
     const session = await p.context().newCDPSession(p)
-    const touch = (type, delta) =>
+    const touch = (type, delta, dx = 0) =>
       session.send('Input.dispatchTouchEvent', {
         type,
         touchPoints:
           type === 'touchEnd'
             ? []
-            : [{ x: pane.x + pane.width / 2, y: pane.y + pane.height / 2 + delta }],
+            : [{ x: pane.x + pane.width / 2 + dx, y: pane.y + pane.height / 2 + delta }],
       })
+    const list = p.locator('#phoneLyrics')
+    const before = await list.evaluate((el) => el.scrollTop)
+    const scale = await p.evaluate(() => visualViewport.scale)
+    const pinch = (type, distance) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: distance
+          ? [-1, 1].map((side, id) => ({
+              id,
+              x: pane.x + pane.width / 2 + side * distance,
+              y: pane.y + pane.height / 2,
+            }))
+          : [],
+      })
+    await pinch('touchStart', 26)
+    for (const distance of [40, 60, 85, 110, 135]) await pinch('touchMove', distance)
+    await pinch('touchEnd')
+    await p.waitForTimeout(200)
+    assert.equal(await p.evaluate(() => visualViewport.scale), scale)
+    assert.ok(await p.isHidden('#alignLine'))
+    await touch('touchStart', 0, 90)
+    for (const dx of [60, 30, 0, -30, -60, -90]) await touch('touchMove', 0, dx)
+    await touch('touchEnd')
+    await p.waitForTimeout(250)
+    assert.deepEqual(await list.evaluate((el) => [el.scrollLeft, el.scrollTop]), [0, before])
+    assert.ok(await p.isHidden('#alignLine'))
     await touch('touchStart', 70)
-    for (const dy of [45, 20, 0, -30]) await touch('touchMove', dy)
+    for (const dy of [45, 20, 0, -30]) await touch('touchMove', dy, (dy - 70) * 0.3)
     await touch('touchEnd')
     await session.detach()
     await p.waitForSelector('#phoneLyrics [data-line="1"][data-target]')
     await p.waitForSelector('#alignLine:visible')
+    assert.ok(await list.evaluate((el) => el.scrollLeft === 0 && el.scrollWidth === el.clientWidth))
   }
   await Promise.all(guests.map(dragLyrics))
   await a.tap('#alignLine')
@@ -393,8 +463,12 @@ try {
   const fresh = await invite()
   assert.ok(fresh === rotated && fresh !== shared && fresh.endsWith('.x'))
   await a.waitForFunction((url) => location.href === url, fresh)
+  await a.click('#phoneShare')
+  assert.ok((await invite(a, '#phoneQR')) === fresh)
   await a.click('#phoneCopy')
   assert.ok(await a.evaluate((url) => window.copied === url, fresh))
+  await a.mouse.click(2, 2)
+  await a.waitForSelector('#phoneQR', { state: 'detached' })
   await invalid.goto('about:blank')
   await invalid.goto(fresh)
   await host.getByText('3 人在线').waitFor()

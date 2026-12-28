@@ -41,7 +41,6 @@ async function prepare({ version, runtime, files }) {
   const next = await import(url.href)
   if (
     next.release !== version ||
-    !Array.isArray(next.singers) ||
     !['lines', 'queueActions', 'searchSongs'].every((key) => typeof next[key] === 'function')
   )
     return
@@ -68,7 +67,7 @@ export function updates(onAccept, canAutoUpdate, prepareReload) {
       const release = await manifest()
       if (navigating) return
       const { version } = release
-      if (release.schema !== 2 || !/^[a-f0-9]{20}$/.test(version)) return
+      if (release.schema !== 3 || !/^[a-f0-9]{20}$/.test(version)) return
       if (version === document.documentElement.dataset.version) return clear()
       if (version === ready?.version) return tryAutoUpdate()
       clear()

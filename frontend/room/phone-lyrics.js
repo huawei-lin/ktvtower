@@ -79,10 +79,13 @@ export function phoneLyrics(area, align) {
       list.scrollTop = start + distance
       return
     }
+    if (Math.abs(distance) < 1) return
+    // A quick response keeps short lines in sync. Give wrapped lines more travel time.
+    const duration = Math.min(560, 300 + Math.abs(distance) * 1.6)
     const begin = performance.now()
     function step(now) {
-      const t = Math.min(1, Math.max(0, (now - begin) / 720))
-      list.scrollTop = start + distance * t * t * (3 - 2 * t)
+      const t = Math.min(1, Math.max(0, (now - begin) / duration))
+      list.scrollTop = start + distance * (1 - (1 - t) ** 3)
       if (t < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
@@ -126,10 +129,13 @@ export function phoneLyrics(area, align) {
     settle = setTimeout(() => {
       if (!candidate) return
       const target = candidate.offsetTop + (candidate.offsetHeight - list.clientHeight) / 2
-      if (Math.abs(target - list.scrollTop) > 1) list.scrollTop = target
-    }, 140)
+      if (Math.abs(target - list.scrollTop) > 1)
+        list.scrollTo({ top: target, behavior: motion.matches ? 'instant' : 'smooth' })
+    }, 110)
   }
-  list.onwheel = browse
+  list.onwheel = (event) => {
+    if (event.deltaY && !event.ctrlKey) browse()
+  }
   list.onkeydown = (e) => {
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) browse()
   }

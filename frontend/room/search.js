@@ -24,7 +24,6 @@ const catalog = groups.flatMap(({ artist, aliases, songs }) => {
   }))
 })
 const byId = new Map(catalog.map((track) => [track.id, track]))
-export const singers = groups.map((group) => group.artist)
 export const publishedSong = (id) => byId.get(id)
 function mergeTracks(tracks, online) {
   const room = tracks

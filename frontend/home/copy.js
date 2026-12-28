@@ -59,7 +59,7 @@ export const homeCopy = {
       {
         summary: '支持哪些音乐平台？',
         paragraphs: [
-          '支持 QQ 音乐和 YouTube 的 MV。点「搜索」在线查找，只显示支持自动接歌的版本，匹配度相同时优先高清。暂不支持登录音乐平台账号。',
+          '支持 YouTube MV。点「搜索」在线查找，只显示支持自动接歌的版本，匹配度相同时优先高清。启用 Apple Music 的站点还支持房主登录订阅账号。',
         ],
       },
       {
@@ -159,7 +159,7 @@ export const homeCopy = {
       {
         summary: 'Which music platforms are supported?',
         paragraphs: [
-          'Supports QQ Music and YouTube MVs. Tap "Search" to look up tracks online—only versions that support automatic next-song playback are shown, prioritizing HD when relevance ties. Signing in to music platform accounts is not supported.',
+          'Supports YouTube MVs. Tap "Search" to look up tracks online—only versions that support automatic next-song playback are shown, prioritizing HD when relevance ties. On sites with Apple Music enabled, the host can sign in with an active subscription.',
         ],
       },
       {

@@ -7,7 +7,26 @@ function render(canvas, link) {
   QRCode.toCanvas(canvas, link, { scale: 10, margin: 4, errorCorrectionLevel: 'M' })
 }
 
-export async function copyInvite(current) {
+export function shareInvitation(current) {
+  const url = current()
+  if (!url) return toast('邀请暂不可用，请联系房主')
+  modal(
+    '邀请成员',
+    `<div id="phoneInvitation">
+      <canvas id="phoneQR" aria-label="扫码点歌"></canvas>
+      <p class="help">扫码加入房间，请勿公开分享。</p>
+      <button class="primary" id="phoneCopy">复制邀请链接</button>
+    </div>`,
+    () => $('phoneInvitation').remove()
+  )
+  const canvas = $('phoneQR')
+  render(canvas, url)
+  // Keep the full resolution bitmap but let the dialog size the displayed code.
+  canvas.removeAttribute('style')
+  $('phoneCopy').onclick = () => copyInvite(current)
+}
+
+async function copyInvite(current) {
   const url = current()
   if (!url) return toast('邀请暂不可用，请联系房主')
   try {

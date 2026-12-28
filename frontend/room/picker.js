@@ -36,11 +36,9 @@ export function picker(root, render, send, enabled, memory, openSearch) {
       <button data-mode="all" aria-pressed="true">全部</button>
       <button data-mode="original" aria-pressed="false">原唱</button>
       <button data-mode="karaoke" aria-pressed="false">伴奏</button>
-      <button data-mode="singer" aria-pressed="false">歌手</button>
       <button data-mode="mv" aria-pressed="false">MV</button>
       <button data-mode="lyrics" aria-pressed="false">同步歌词</button>
     </div>
-    <div id="singers" hidden></div>
     <div id="searchTools"><span id="matches" role="status"></span><span id="editionHint" hidden></span></div>
     <p id="searchStatus" hidden role="status"></p>`
   )
@@ -51,7 +49,6 @@ export function picker(root, render, send, enabled, memory, openSearch) {
   bindTemplate(root.parentElement)
   const input = $('search'),
     filters = $('filters'),
-    artists = $('singers'),
     more = $('more'),
     external = $('onlineSearch'),
     status = $('searchStatus')
@@ -68,13 +65,7 @@ export function picker(root, render, send, enabled, memory, openSearch) {
     memory?.visit('library', mode)
     for (const b of filters.children)
       b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
-    artists.hidden = mode !== 'singer'
     if (restoring) return
-    if (mode === 'singer') {
-      input.value = ''
-      reset()
-      return
-    }
     if (mode === 'lyrics') {
       cancel()
       note('')
@@ -94,25 +85,11 @@ export function picker(root, render, send, enabled, memory, openSearch) {
       render()
       return
     }
-    if (prev === 'singer' || prev === 'lyrics' || searchedKey !== q) {
+    if (prev === 'lyrics' || searchedKey !== q) {
       if (!request) note('按回车或点「搜索」在线查询')
     }
     render()
   }
-  function drawArtists() {
-    artists.replaceChildren()
-    for (const artist of presentation.singers) {
-      const b = document.createElement('button')
-      b.textContent = artist
-      b.onclick = () => {
-        input.value = artist
-        select('all', true)
-        reset(true)
-      }
-      artists.append(b)
-    }
-  }
-  drawArtists()
   filters.onclick = (e) => {
     if (e.target.dataset.mode) select(e.target.dataset.mode)
   }
@@ -135,7 +112,7 @@ export function picker(root, render, send, enabled, memory, openSearch) {
     searchedKey = ''
     limit = 18
     note('')
-    if (mode !== 'lyrics' && mode !== 'singer' && q && !composing) {
+    if (mode !== 'lyrics' && q && !composing) {
       if (!validQuery(q)) note('请输入歌名或歌手，请勿输入链接。')
       else if (immediate) {
         note('正在搜索多个平台…')
@@ -160,7 +137,6 @@ export function picker(root, render, send, enabled, memory, openSearch) {
     render()
   }
   input.oninput = (e) => {
-    if (mode === 'singer') select('all')
     reset(false, e.isComposing)
   }
   input.oncompositionend = () => reset()
@@ -186,13 +162,6 @@ export function picker(root, render, send, enabled, memory, openSearch) {
         b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
     }
 
-    const browse = mode === 'singer'
-    root.hidden = browse
-    $('searchTools').hidden = browse
-    if (browse) {
-      more.hidden = true
-      return []
-    }
     const results = ready ? matches(state, input.value, mode, online) : []
     $('matches').textContent = !ready
       ? ''
@@ -209,7 +178,6 @@ export function picker(root, render, send, enabled, memory, openSearch) {
     return results.slice(0, limit)
   }
 
-  results.refresh = drawArtists
   results.reset = reset
   results.dispose = cancel
   results.receive = (msg) => {

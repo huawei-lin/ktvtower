@@ -28,7 +28,7 @@ async function check(page, mobile) {
         const nodes = [
           'header .brandName',
           '#presence',
-          ...(mobile ? ['#nickname', '#feedback'] : ['#settings', '#screenMode']),
+          ...(mobile ? ['#nickname', '#feedback', '#phoneShare'] : ['#settings', '#screenMode']),
           ...(testSite ? ['#roomTestSite'] : []),
         ]
         const rects = nodes.map((s) => document.querySelector(s).getBoundingClientRect())

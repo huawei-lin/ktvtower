@@ -28,7 +28,7 @@ async function page(phone = false) {
     const u = new URL(request.url())
     if (phone && request.resourceType() === 'image' && u.hostname !== new URL(site).hostname) {
       if (request.headers().referer) failures.push('image referrer')
-      if (!['puui.qpic.cn', 'i.ytimg.com', 'y.gtimg.cn'].includes(u.hostname)) return r.abort()
+      if (!['i.ytimg.com', 'y.gtimg.cn'].includes(u.hostname)) return r.abort()
     }
     return r.continue()
   })
@@ -125,7 +125,7 @@ try {
     await phone.screenshot({ path: 'test-results/cover-' + q + '.png' })
     for (const a of art.filter(Boolean)) {
       assert.ok(a.visible && hits.includes(a.src))
-      assert.ok(a.label.includes(a.src.includes('qpic.cn') ? 'QQ 音乐' : 'YouTube'))
+      assert.ok(a.label.includes('YouTube'))
     }
     if (q === '彩虹 伴奏') {
       assert.match(await phone.locator('#songs .row').first().textContent(), /彩虹（卡拉 OK）伴奏/)
@@ -138,16 +138,10 @@ try {
       assert.ok((await phone.getByText('彩虹', { exact: true }).count()) >= 1)
       await phone.click('[data-mode=all]')
     }
-    if (q === 'Yesterday')
-      assert.ok(
-        art.some((a) => a?.src.includes('ytimg.com') && a.width >= 200),
-        'YouTube cover'
-      )
-    else
-      assert.ok(
-        art.some((a) => a?.src.includes('qpic.cn') && a.width >= 280),
-        'QQ cover'
-      )
+    assert.ok(
+      art.some((a) => a?.src.includes('ytimg.com') && a.width >= 200),
+      'YouTube cover'
+    )
   }
   await phone.click('#recommend')
   for (const [type, count] of [

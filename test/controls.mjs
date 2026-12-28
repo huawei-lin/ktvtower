@@ -19,7 +19,7 @@ export async function observe(page) {
         el.dataset.cmd ||
         el.dataset.mode ||
         el.dataset.action ||
-        (el.closest('#demoSongs') ? 'preview' : el.closest('#singers') ? 'artist' : null)
+        (el.closest('#demoSongs') ? 'preview' : null)
       if (key) window.recordControl(key)
       else if (el.tagName === 'SUMMARY')
         window.recordControl(el.closest('#faq') ? 'faq' : 'details')
@@ -35,7 +35,6 @@ export async function observe(page) {
 export function verify() {
   const expected = new Set([
     'preview',
-    'artist',
     'pickTab',
     'pickGroup',
     'pickSong',

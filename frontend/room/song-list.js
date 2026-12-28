@@ -26,16 +26,7 @@ export function songArt(t, appleArt) {
     img.alt = ''
     img.loading = 'lazy'
     img.referrerPolicy = 'no-referrer'
-    img.onerror = () => {
-      const backup = artwork(t.id, true)
-      if (backup && backup !== img.src) img.src = backup
-      else img.remove()
-    }
-    img.onload = () => {
-      // Tencent can return its 213×120 "no picture" placeholder with HTTP 200.
-      if (t.provider === 'qq' && img.naturalWidth === 213 && img.naturalHeight === 120)
-        img.onerror()
-    }
+    img.onerror = () => img.remove()
     img.src = src
     cover.append(img)
   }
@@ -121,7 +112,7 @@ export function renderSongs(
       meta.append(details)
     }
     const source = tr(
-      { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
+      { yt: 'YouTube MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
         (t.lyrics ? '同步歌词' : '无歌词')
     )
     const line = [

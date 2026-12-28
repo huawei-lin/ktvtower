@@ -1,5 +1,5 @@
 // This module is also bundled independently. It must have no side effects or room state.
-export { searchSongs, singers } from './search.js'
+export { searchSongs } from './search.js'
 export { lines } from './lyrics.js'
 
 export function queueActions(first, control, remove) {

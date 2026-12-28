@@ -1,25 +1,5 @@
 import { media } from '../../shared/media.js'
 
-// Read public metadata only. Only canonical video IDs reach a player.
-export async function qqVideos(query, options) {
-  const params = new URLSearchParams({ format: 'json', key: query })
-  const response = await fetch(
-    'https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?' + params,
-    options
-  )
-  if (!response.ok) throw Error('QQ search unavailable')
-  const data = await response.json()
-  if (data.code !== 0 || !data.data) throw Error('QQ search unavailable')
-  return (data.data.mv?.itemlist || [])
-    .slice(0, 10)
-    .map((row) => {
-      const track = media('qq:' + row.vid, row.name)
-      if (!track || !row.name) return
-      return { ...track, artist: String(row.singer || 'QQ 音乐').slice(0, 48) }
-    })
-    .filter(Boolean)
-}
-
 export function karaokeRows(text) {
   const tracks = []
   // Web-only rows link a song title and artist to one or more YouTube editions.

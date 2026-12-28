@@ -216,7 +216,22 @@ try {
     await host.waitForSelector('#audience[data-kind=' + kind + ']')
     assert.equal(await host.textContent('#audience strong'), icon + ' 互动甲')
     assert.equal(await phone.locator('#reactions button:disabled').count(), 6)
-    assert.equal((await host.locator('#audience span').count()) === 0, reduced)
+    assert.ok(
+      (await host.locator('#audience span').count()) >= 20,
+      kind + ' must produce particles'
+    )
+    if (reduced) {
+      assert.equal(
+        await host.locator('#audience strong').evaluate((b) => getComputedStyle(b).animationName),
+        'none'
+      )
+      assert.ok(
+        await host
+          .locator('#audience span')
+          .first()
+          .evaluate((el) => el.getAnimations().length > 0)
+      )
+    }
     if (kind === 'clap') {
       await second.tap('#reactions button[data-action=heart]')
       await second.getByText('请稍后再互动').waitFor()
@@ -246,7 +261,7 @@ try {
   assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
   await host.route('**/effects/clap.wav', (r) => r.abort())
   await second.tap('#reactions button[data-action=clap]')
-  await host.waitForSelector('#audience[data-kind=clap]')
+  await host.waitForSelector('#audience[data-kind=clap] span')
   await host.mouse.move(200, 80)
   await host.click('#settings')
   await host.click('#localSkip')
