@@ -676,7 +676,6 @@ function phone(resumingUpdate) {
           channel.send({ op: 'restoreName', value: saved.name, ticket: saved.ticket })
         else editName()
         if (firstEntry) {
-        else if (preferred) send('name', 'restore', preferred)
           firstEntry = false
           if ($('panel').open) $('panel').addEventListener('close', startPhoneAtTop, { once: true })
           else startPhoneAtTop()
