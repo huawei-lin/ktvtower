@@ -1,3 +1,4 @@
+import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
 import { once } from 'node:events'
@@ -19,6 +20,7 @@ async function page(phone = false) {
   })
   const p = await context.newPage()
   pages.push(p)
+  await observe(p)
   p.setDefaultTimeout(10000)
   p.on('pageerror', (err) => {
     console.log('JS error', err.message)
@@ -78,6 +80,7 @@ try {
   await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')
   assert.equal(startup.filter((v) => v === 'worker').length, 1)
+  assert.equal(await host.isVisible('#toast'), false)
   const room = await host.textContent('#roomNumber')
   assert.match(room, /^房间 [1-9]\d{5}$/)
   assert.equal(await host.locator('.brand').innerText(), 'KTV Tower')
@@ -176,6 +179,7 @@ try {
     console.log(
       'Shared QR: concurrent guests, no busy-room rotation, old invitation rejected, no plaintext SDP'
     )
+    await group[1].context().browser().close()
     return group[0]
   }
   const phone = process.env.TEST_SITE ? await singleScan() : await pair(host)
@@ -300,12 +304,13 @@ try {
   await host.click('#cancelEnd')
   assert.equal(await host.textContent('#upNext'), '星光')
   await host.click('#settings')
-  await host.click('#end')
+  await host.click('#replaceRoom')
   await Promise.all([host.waitForEvent('load'), host.click('#newRoom')])
   await host.waitForSelector('#roomNumber:visible')
   assert.notEqual(await host.textContent('#roomNumber'), room)
   await host.locator('#upNext').filter({ hasText: '用手机扫码选歌' }).waitFor()
   for (const p of [phone, admin]) await p.getByText('房间已结束').waitFor()
+  for (const p of [phone, admin]) await p.context().browser().close()
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
   await otherPhone.locator('[data-cmd=next]').click()
@@ -314,10 +319,28 @@ try {
   await otherPhone.getByRole('button', { name: '点歌 星光' }).click()
   await otherPhone.getByRole('button', { name: '点歌 晚风来信' }).click()
   await other.locator('#upNext').filter({ hasText: '晚风来信' }).waitFor()
+  await other.click('#settings')
+  await other.click('#backHome')
+  await other.getByRole('button', { name: '回到房间' }).waitFor()
+  assert.equal(await other.locator('audio').evaluate((a) => a.paused), true)
+  assert.equal(await other.isVisible('#pin'), false)
+  await otherPhone.getByText('等待大屏返回').waitFor()
+  await otherPhone.getByRole('button', { name: '点歌 蓝色海面' }).click()
+  await otherPhone.getByText('已点 2').waitFor()
+  await other.click('#createRoom')
+  await other.waitForSelector('#hint:visible')
+  assert.equal(await other.textContent('#roomNumber'), otherRoom)
+  await otherPhone.locator('[data-cmd=play]').click()
+  await other.waitForFunction(() => !document.querySelector('#audio').paused)
+  console.log('Passed: browse homepage and resume without disconnecting or losing the queue')
+  const expiry = () =>
+    other.evaluate(() => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires)
+  const deadline = await expiry()
   await other.reload()
   await other.locator('#upNext').filter({ hasText: '晚风来信' }).waitFor()
   assert.equal(await other.textContent('#title'), '星光')
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
+  assert.equal(await expiry(), deadline)
   await other.addInitScript(() => {
     const now = Date.now()
     Date.now = () => now + 73 * 3600000
@@ -326,6 +349,7 @@ try {
   await other.waitForSelector('#createRoom')
   assert.ok(await other.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null))
   console.log('Passed: real queue restoration and expiry after 73 simulated hours')
+  for (const p of [other, otherPhone]) await p.context().browser().close()
   const newRoom = await host.textContent('#roomNumber')
   const newCode = process.env.TEST_SITE ? await decode(host, '#pinCode') : null
   await host.click('#try')
@@ -351,10 +375,17 @@ try {
   assert.equal(await host.textContent('#roomNumber'), newRoom)
   await host.click('#settings')
   await host.click('#end')
-  await Promise.all([host.waitForEvent('load'), host.click('#returnHome')])
+  assert.equal(await host.locator('#newRoom').count(), 0)
+  await Promise.all([
+    host.waitForEvent('load'),
+    host.getByRole('button', { name: '解散并返回首页' }).click(),
+  ])
   await host.waitForSelector('#createRoom')
   assert.equal(await host.textContent('#roomNumber'), '')
   assert.equal(await host.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null), true)
+  await host.reload()
+  await host.waitForSelector('#createRoom:visible')
+  assert.equal(await host.isVisible('#stage'), false)
   console.log(
     'Passed: host lock, resume after update and revisit, paused seek and explicit cleanup'
   )
@@ -369,12 +400,46 @@ try {
   await host.waitForSelector('#createRoom')
   assert.ok(await host.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null))
   console.log('Passed: landing page, silent preview, update prompt, postpone and explicit update')
+  // A sleeping host must discard the room before accepting input on wake.
+  await host.click('#createRoom')
+  await host.waitForSelector('#roomNumber:visible')
+  const leaseGuest = process.env.TEST_SITE ? await page(true) : await pair(host)
+  if (process.env.TEST_SITE) await leaseGuest.goto(await decode(host, '#pinCode'))
+  await leaseGuest.waitForSelector('#songs .row')
+  await host.evaluate(() => {
+    const now = Date.now
+    Date.now = () => now() + 71 * 3600000
+  })
+  await leaseGuest.getByRole('button', { name: '点歌 星光' }).click()
+  await host.waitForFunction(
+    () => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires > Date.now() + 71 * 3600000
+  )
+  await host.evaluate(() => {
+    const now = Date.now
+    Date.now = () => now() + 73 * 3600000
+    window.dispatchEvent(new Event('focus'))
+  })
+  await host.waitForSelector('#createRoom')
+  await leaseGuest.getByText('房间已结束').waitFor()
+  assert.ok(
+    await leaseGuest.evaluate(
+      () =>
+        !location.hash &&
+        !document.querySelector('#phoneRoom').textContent &&
+        !document.querySelector('#phoneList').textContent
+    )
+  )
+  assert.equal(await host.evaluate(() => localStorage.getItem('ktvtower.host.v1')), null)
+  console.log(
+    'Passed: remote action extends the lease, sleep expiry clears host and connected guest'
+  )
   assert.deepEqual(errors, [])
   console.log(
     'Passed: two guests, QR pairing, online audio and simultaneous requests, playback, LRC, remote control and end'
   )
 } catch (err) {
-  for (const p of pages) console.error((await p.locator('body').innerText()).slice(0, 440))
+  for (const p of pages)
+    if (!p.isClosed()) console.error((await p.locator('body').innerText()).slice(0, 440))
   throw err
 } finally {
   srv.close()

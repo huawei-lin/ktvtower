@@ -16,7 +16,38 @@ export async function mediaRequest(request, env) {
   const get = (key) => url.searchParams.get(key) || ''
   const options = { redirect: 'manual', signal: AbortSignal.timeout(5500) }
   try {
-    if (route === '/api/sources') return json({ jamendo: !!env.JAMENDO_CLIENT_ID })
+    if (route === '/api/sources')
+      return json({ jamendo: !!env.JAMENDO_CLIENT_ID, youtube: !!env.YOUTUBE_API_KEY })
+    if (route === '/api/youtube' && env.YOUTUBE_API_KEY) {
+      const q = get('q').trim()
+      if (!q || q.length > 80 || q.includes('://')) return json({}, 400)
+      const params = new URLSearchParams({
+        part: 'snippet',
+        type: 'video',
+        videoEmbeddable: 'true',
+        videoSyndicated: 'true',
+        videoCategoryId: '10',
+        safeSearch: 'moderate',
+        maxResults: '10',
+        q,
+        fields: 'items(id/videoId,snippet/title)',
+      })
+      const result = await fetch('https://www.googleapis.com/youtube/v3/search?' + params, {
+        ...options,
+        headers: { 'X-Goog-Api-Key': env.YOUTUBE_API_KEY },
+      })
+      if (!result.ok) return json({}, 502)
+      const tracks = []
+      for (const item of (await result.json()).items) {
+        const title = item.snippet?.title
+          ?.replaceAll('&amp;', '&')
+          .replaceAll('&#39;', "'")
+          .replaceAll('&quot;', '"')
+        const track = media('yt:' + item.id?.videoId, title)
+        if (track) tracks.push(track)
+      }
+      return json({ tracks })
+    }
     if (route === '/api/b23' && /^[A-Za-z0-9_-]{3,32}$/.test(get('code'))) {
       const result = await fetch('https://b23.tv/' + get('code'), options)
       const target = parseShare(result.headers.get('location') || '')

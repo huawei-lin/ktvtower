@@ -1,3 +1,4 @@
+import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
 import { PNG } from 'pngjs'
 import jsQR from 'jsqr'
@@ -13,6 +14,7 @@ async function device(mode) {
     ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
     viewport: mode ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   })
+  await observe(p)
   p.setDefaultTimeout(24000)
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('websocket', (ws) => {
@@ -56,6 +58,8 @@ try {
   broken.hash =
     broken.hash.slice(0, pos) + (broken.hash[pos] === '0' ? '1' : '0') + broken.hash.slice(pos + 1)
   await invalid.goto(broken.href)
+  await invalid.waitForSelector('#retry:visible')
+  await invalid.click('#retry')
   await invalid.waitForSelector('#retry:visible')
   assert.equal(await host.textContent('#presence'), '')
   console.log('Passed: no lookup by room number, invalid invitation rejected')

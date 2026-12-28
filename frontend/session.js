@@ -33,12 +33,17 @@ export function hostSession(saved, offline) {
   const data = saved || {
     number: String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)),
     token: random(48),
+    expires: Date.now() + lifetime,
   }
   data.offline = offline
   let enabled = !!navigator.locks
   function save() {
     if (!enabled) return
-    data.expires = Date.now() + lifetime
+    if (Date.now() >= data.expires) {
+      enabled = false
+      forget()
+      return
+    }
     try {
       localStorage.setItem(storageKey, JSON.stringify(data))
     } catch {
@@ -50,6 +55,14 @@ export function hostSession(saved, offline) {
   return {
     data,
     save,
+    // Only a real user action can extend the lease. A stale tab cannot revive it.
+    touch() {
+      const now = Date.now()
+      if (now >= data.expires) return false
+      data.expires = now + lifetime
+      save()
+      return true
+    },
     get enabled() {
       return enabled
     },

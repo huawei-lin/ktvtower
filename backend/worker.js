@@ -1,7 +1,8 @@
 import { Room } from './room.js'
 
 const room = new Room()
-const broadcast = () => postMessage({ type: 'state', state: room.snapshot() })
+const broadcast = (activity = false) =>
+  postMessage({ type: 'state', activity, state: room.snapshot() })
 onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
   switch (type) {
     case 'join':
@@ -33,7 +34,8 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
             ? '已加入待播 · 第 ' + room.queue.length + ' 首'
             : '已点歌 · 即将播放',
         })
-      break
+      // Playback completion and the nickname handshake happen without user input.
+      return broadcast(cmd.op === 'name' ? cmd.id === 'edit' : cmd.op !== 'finished')
     }
     default:
       return

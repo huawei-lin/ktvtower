@@ -31,6 +31,10 @@ export function home(create, join) {
   $('joinRoom').onclick = join
   if (location.hash === '#offline')
     $('homeHint').textContent = '双向扫码模式 · 每台手机单独配对，无需在线配对服务'
+  document.querySelector('.privacyLink').onclick = () => {
+    $('privacy').open = true
+  }
+  if ($('demoSongs').childElementCount) return
   drawWave()
   landscape($('view'))
   // The preview uses three short excerpts embedded at build time. No room or audio.

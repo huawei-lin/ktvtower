@@ -3,7 +3,7 @@ body.landing {
   background: #fafaff;
   color: #19182c;
 }
-.landing > :is(header, footer, #stage, #land) {
+.landing > :is(header, footer, #stage, #land, #pin) {
   display: none;
 }
 body:not(.landing) #home {
@@ -54,7 +54,7 @@ body:not(.landing) #home {
   font-weight: 600;
 }
 .homeBar svg,
-.preview figcaption svg {
+.homePreview figcaption svg {
   width: 17px;
   height: 17px;
 }
@@ -178,11 +178,12 @@ body:not(.landing) #home {
   box-shadow: 0 6px 22px #5b38cc30;
 }
 #homeHint,
-.preview figcaption {
+.homePreview figcaption {
   color: #716c86;
   font-size: 13px;
 }
-.preview {
+.homePreview {
+  display: block;
   max-width: 1020px;
   width: 87%;
   margin: clamp(42px, 6vh, 74px) auto 0;
@@ -267,7 +268,7 @@ body:not(.landing) #home {
   position: absolute;
   bottom: 3em;
   left: 4em;
-  width: 78%;
+  width: 72%;
   color: #c7bfdc;
 }
 .demoTrack div {
@@ -303,7 +304,7 @@ body:not(.landing) #home {
 .demoBrand,
 .demoNow span,
 #demoSongs button,
-.preview figcaption {
+.homePreview figcaption {
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -364,7 +365,7 @@ body:not(.landing) #home {
   margin-bottom: 0.25em;
 }
 #demoSongs button {
-  min-height: 26px;
+  min-height: 5.6em;
   width: 100%;
   gap: 0.85em;
   padding: 0.9em 0;
@@ -409,7 +410,7 @@ body:not(.landing) #home {
 #demoSongs [aria-pressed='true'] {
   color: #d7b9ff;
 }
-.preview figcaption {
+.homePreview figcaption {
   justify-content: center;
   margin-top: 10px;
 }
@@ -457,6 +458,9 @@ body:not(.landing) #home {
   margin: 0;
 }
 #faq summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: var(--ink);
   font-size: 17px;
   font-weight: 600;
@@ -467,7 +471,8 @@ body:not(.landing) #home {
   display: none;
 }
 #faq summary::after {
-  float: right;
+  margin-left: auto;
+  flex: none;
   content: '+';
   color: var(--purple);
 }
@@ -543,7 +548,7 @@ body:not(.landing) #home {
     opacity: 0.5;
     top: 225px;
   }
-  .preview {
+  .homePreview {
     width: 92%;
   }
   .screenDemo {
@@ -558,7 +563,7 @@ body:not(.landing) #home {
     bottom: 2em;
   }
   .demoWords {
-    right: 21%;
+    right: 30%;
   }
   .demoWords b {
     font-size: 5.2em;
@@ -641,4 +646,83 @@ body:not(.landing) #home {
 .hosting #update {
   top: clamp(72px, 11vh, 120px);
   bottom: auto;
+}
+
+#home .privacyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #524488;
+  font-size: 13px;
+  margin-top: 8px;
+  line-height: 1.6;
+}
+.privacyLink svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+#privacy {
+  scroll-margin-top: 16px;
+}
+.landing .help {
+  color: #554f69;
+}
+.landing #raw::placeholder {
+  color: #706985;
+}
+.landing #update {
+  position: static;
+  transform: none;
+  margin: 12px auto;
+  width: fit-content;
+}
+.landing:has(#update:not([hidden])) #update {
+  position: absolute;
+  top: 64px;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 8px 0;
+}
+.landing:has(#update:not([hidden])) .pitch {
+  padding-top: max(90px, 10vh);
+}
+.pitch p,
+#homeHint,
+.homePreview figcaption {
+  text-wrap: balance;
+}
+.homePreview figcaption {
+  padding: 0 8px;
+}
+.homePreview figcaption svg {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .demoTrack {
+    width: 61%;
+  }
+  .demoWords b {
+    font-size: 4.55em;
+  }
+  .pitch p {
+    font-size: clamp(14px, 4vw, 16px);
+    letter-spacing: 0;
+  }
+  .homeActions {
+    flex-wrap: wrap;
+  }
+  #home .privacyLink {
+    font-size: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .homeActions button {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .homeBar {
+    gap: 8px;
+  }
 }
