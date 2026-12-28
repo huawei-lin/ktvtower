@@ -130,6 +130,19 @@ try {
   console.log(
     'Passed: 21 s idle without WebSocket traffic, demand-only playback and foreground resume'
   )
+  await second.tap('#lyricsTab')
+  await second.locator('#phoneLyrics strong').filter({ hasText: '标记 2' }).waitFor()
+  const reading = traffic.get(second).received
+  await second.waitForTimeout(2100)
+  assert.equal(traffic.get(second).received, reading, 'no ticks within a long lyric line')
+  await openPlayer(second)
+  await second.waitForFunction(
+    (old) => Number(document.querySelector('#phoneProgress').value) > old,
+    await second.locator('#phoneProgress').evaluate((el) => el.value)
+  )
+  await closePlayer(second)
+  await second.tap('#pick')
+  console.log('Passed: quiet lyric line and live clock when opening the player from lyrics')
   await phone.fill('#search', '周杰伦')
   const scroll = await phone.evaluate(() => {
     window.scrollTo(0, 220)

@@ -70,7 +70,7 @@ Online search merges candidates from multiple public catalogs and cannot guarant
 
 Invitation links contain encryption keys—do not share screenshots or links publicly. Both the phone and computer need internet access, and do not need to be on the same Wi-Fi network. Pairing, song requests, and sync messages are relayed with end-to-end encryption, while audio and video play directly on the big screen. Returning a phone to the foreground checks the active connection; after a disconnect, the phone verifies the invitation and reconnects automatically if the room is still open, or you can tap **Reconnect**. Phones that have already joined keep checking while the host reloads. If the QR code disappears, the host retries automatically. Use **Invite members → Retry now** to try again immediately without changing the invitation or queue.
 
-**On-demand sync** Phones stop receiving continuous progress while browsing songs, recommendations or the queue, and while in the background. Opening the player immediately fetches the latest reported position. Updates then follow whole seconds or lyric changes. The lyrics tab keeps fine-grained timing for calibration. Playback transitions, permissions and queue changes still reach everyone. A change in attendance alone no longer resends the queue to existing phones.
+**On-demand sync** Phones stop receiving continuous progress while browsing songs, recommendations or the queue, and while in the background. Opening the player immediately fetches the latest reported position. Updates then follow whole seconds or lyric changes. The lyrics tab updates at each line change and every 8 seconds of playback during long lines or instrumental breaks. Paused and idle rooms send no periodic updates. When you confirm a calibration during playback and the last position is over one second old, the screen uses the player position when it receives your request. Playback transitions, permissions and queue changes still reach everyone. A change in attendance alone no longer resends the queue to existing phones.
 
 Idle rooms stop periodic heartbeats. A phone checks the connection on resume, on interaction after a long silence or when expected progress stops. The relay uses [WebSocket Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). Cloudflare schedules hibernation. Version checks fetch static files outside the relay.
 
@@ -104,6 +104,7 @@ Maintainers can edit the positive integers in [shared/limits.js](shared/limits.j
 | `searchWindowMs` | 60000 | Sliding search window in ms |
 | `concurrentSearches` | 6 | Simultaneous searches per room. One search can query several providers |
 | `reactionCooldownMs` | 2000 | Room-wide reaction interval in ms. Also controls button reset and effect cleanup |
+| `lyricSyncSeconds` | 8 | Playback seconds between updates on a long line. Line changes sync immediately. Keep below the 15-second connection probe threshold |
 | `trafficPerMinute` | 120 | Pairing handshakes and non-feedback API requests per public IP per minute, counted separately |
 | `feedbackPerMinute` | 3 | Valid feedback submissions per public IP per minute |
 | `commandBurst` | 12 | Commands per phone per burst window. Excess commands are dropped silently |

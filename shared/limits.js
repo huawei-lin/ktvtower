@@ -14,6 +14,7 @@ export const searchWindowMs = 60000
 // Shared by everyone in the room.
 export const concurrentSearches = 6
 export const reactionCooldownMs = 2000
+export const lyricSyncSeconds = 8
 
 // Per public IP at each Cloudflare location. Pairing and API calls have
 // independent counters with the same ceiling. Feedback has its own binding.

@@ -1,13 +1,17 @@
+import { lyricSyncSeconds } from '../../shared/limits.js'
+
 // Older screens do not advertise subscriptions. Older phones keep the
 // original full feed until they explicitly request a different mode.
 export function progressSubscription() {
-  let peer, mode
+  let peer, mode, byLine
   return {
     connect(connection, supported) {
       peer = supported ? connection : null
+      byLine = supported === 2
       mode = undefined
     },
     update(next) {
+      if (next === 'lines' && !byLine) next = 'lyrics'
       if (!peer || next === mode) return
       if (peer.send({ op: 'watchProgress', value: next })) mode = next
     },
@@ -18,8 +22,9 @@ export function progressSubscription() {
 }
 
 export function watchProgress(member, mode, peer, playback) {
-  if (!['off', 'card', 'lyrics'].includes(mode) || member.progress === mode) return
+  if (!['off', 'card', 'lyrics', 'lines'].includes(mode) || member.progress === mode) return
   member.progress = mode
+  member.lastProgress = playback.position ?? playback.elapsed
   if (mode !== 'off' && playback.type === 'tick') peer.send(playback)
 }
 
@@ -32,14 +37,33 @@ export function publishPlayback(peers, members, previous, next, force) {
     previous.browsing !== next.browsing
   if (!all && JSON.stringify(previous) === JSON.stringify(next)) return
 
-  // Only the lyrics view needs subsecond positions for calibration.
+  // The visible card still shows whole seconds, even over the lyrics tab.
   const cardChanged =
     previous.elapsed !== next.elapsed ||
     previous.duration !== next.duration ||
     previous.lyric !== next.lyric
+  // The screen still checks every player event. Never delay a new line,
+  // even when its text is identical or it starts in the same second.
+  const position = next.position ?? next.elapsed
+  const prior = previous.position ?? previous.elapsed
+  const lineChanged =
+    previous.sheet !== next.sheet ||
+    previous.lineIndex !== next.lineIndex ||
+    previous.timingVersion !== next.timingVersion ||
+    previous.duration !== next.duration ||
+    previous.lyric !== next.lyric ||
+    Number.isFinite(position) !== Number.isFinite(prior) ||
+    position < prior ||
+    position - prior > 1
   for (const [id, peer] of peers) {
-    const mode = members.get(id)?.progress ?? 'lyrics'
-    if (all || mode === 'lyrics' || (mode === 'card' && cardChanged)) peer.send(next)
+    const member = members.get(id)
+    const mode = member?.progress ?? 'lyrics'
+    if (mode === 'lines') {
+      const due = position - member.lastProgress >= lyricSyncSeconds
+      if (!all && !lineChanged && !due) continue
+      member.lastProgress = position
+      peer.send(next)
+    } else if (all || mode === 'lyrics' || (mode === 'card' && cardChanged)) peer.send(next)
   }
 }
 

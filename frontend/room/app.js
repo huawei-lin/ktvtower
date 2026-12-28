@@ -213,7 +213,7 @@ function register(id, peer) {
   const welcome = () =>
     peer.send({
       type: 'welcome',
-      progressSubscriptions: true,
+      progressSubscriptions: 2,
       ticket: member.ticket,
       id,
       admin: member.admin,
@@ -525,8 +525,8 @@ const phoneTabs = { pending: 'queue', lyricsTab: 'lyrics', pick: 'library', reco
 const progress = progressSubscription()
 function progressMode() {
   if (document.hidden) return 'off'
-  if (view === 'lyrics') return 'lyrics'
-  return $('playbackCard').hidden ? 'off' : 'card'
+  if (!$('playbackCard').hidden) return 'card'
+  return view === 'lyrics' ? 'lines' : 'off'
 }
 function syncProgress() {
   progress.update(progressMode())

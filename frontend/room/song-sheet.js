@@ -106,5 +106,6 @@ export function adjustTiming(cmd, playback, currentTime) {
     value.previous !== playback.offset
   )
     return
-  return lyricSeconds(value.at - value.position)
+  const position = value.usePlayer === true ? lyricSeconds(currentTime) : value.position
+  return lyricSeconds(value.at - position)
 }

@@ -87,3 +87,13 @@ test('paused calibration reaches the chosen line even at fractional player posit
     }
   }
 })
+
+test('long gaps use the actual player on confirm and preserve stale revision and seek checks', () => {
+  const playback = { sheet: 3, position: 10.25, duration: 100, offset: 0, timingVersion: 2 }
+  const value = { at: 15, position: 4, previous: 0, usePlayer: true }
+  const cmd = { id: 3, timingVersion: 2, value }
+  assert.equal(adjustTiming(cmd, playback, 10.2513), 4.749)
+  assert.equal(adjustTiming({ ...cmd, timingVersion: 1 }, playback, 10), undefined)
+  assert.equal(adjustTiming(cmd, playback, 48), undefined)
+  assert.equal(adjustTiming({ ...cmd, value: { ...value, usePlayer: false } }, playback, 10.25), 11)
+})

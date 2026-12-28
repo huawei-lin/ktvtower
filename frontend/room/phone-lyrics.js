@@ -52,18 +52,13 @@ export function phoneLyrics(area, align) {
   }
   $('delayLine').onclick = () => adjust(-0.5)
   $('advanceLine').onclick = () => adjust(0.5)
-  function clock() {
-    return (
-      current.position +
-      (current.paused ? 0 : Math.min(1, (performance.now() - current.receivedAt) / 1000))
-    )
-  }
   confirmLine.onclick = () => {
     if (!candidate || tools.hidden) return
     const at = times[candidate.dataset.line]
-    const position = clock()
-    const previous = current.offset
-    adjust({ at, position, previous })
+    const age = current.paused ? 0 : (performance.now() - current.receivedAt) / 1000
+    // Do not extrapolate through a long line or a buffering player.
+    const position = current.position + Math.min(age, 1)
+    adjust({ at, position, previous: current.offset, usePlayer: age > 1 })
   }
   let active,
     sheet,
