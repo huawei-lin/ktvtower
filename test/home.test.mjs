@@ -41,4 +41,8 @@ test('production config and docs omit workers.dev backup address and link biling
   assert.doesNotMatch(homeCopySrc, /关闭房间记忆|Turning off room memory|双向扫码|LX Music/i)
   assert.match(zhReadme, /\[English\]\(README\.en\.md\)/)
   assert.match(enReadme, /\[中文\]\(README\.md\)/)
+  assert.doesNotMatch(zhReadme, /\[英文主页\]/)
+  assert.doesNotMatch(enReadme, /\[中文主页\]/)
+  assert.match(enReadme, /docs\/home-en\.png/)
+  assert.match(enReadme, /docs\/phone-en\.png/)
 })

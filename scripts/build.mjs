@@ -19,14 +19,18 @@ const bundle = async (entry, define = {}) =>
   ).outputFiles[0].text
 
 const worker = await bundle('backend/room/worker.js')
-const samples = []
 const catalog = JSON.parse(await readFile('frontend/room/songbook.json', 'utf8'))
-for (const title of ['告白气球', '光年之外', '江南', '遇见']) {
-  const group = catalog.find((g) =>
-    g.songs.some(([name, id]) => name === title && id.startsWith('yt:'))
-  )
-  const [, id] = group.songs.find(([name, id]) => name === title && id.startsWith('yt:'))
-  samples.push({ id, title, artist: group.artist })
+const pickSamples = (titles) =>
+  titles.map((title) => {
+    const group = catalog.find((g) =>
+      g.songs.some(([name, id]) => name === title && id.startsWith('yt:'))
+    )
+    const [, id] = group.songs.find(([name, id]) => name === title && id.startsWith('yt:'))
+    return { id, title, artist: group.artist }
+  })
+const samples = {
+  zh: pickSamples(['告白气球', '光年之外', '江南', '遇见']),
+  en: pickSamples(['Shape of You', 'Hello', 'Blank Space', 'Yellow']),
 }
 const client = await build({
   entryPoints: ['frontend/main.js'],

@@ -4,7 +4,7 @@
 
 手机点歌、看歌词，电脑或电视播放 MV。无需安装或注册，同一张二维码最多支持 24 部手机同时连接。
 
-**[打开 KTV Tower](https://ktvtower.huaweilin.dev/)** · [英文主页](https://ktvtower.huaweilin.dev/en) · [使用指南](#开始唱歌) · [本地开发](#本地开发) · [MIT 许可](LICENSE)
+**[打开 KTV Tower](https://ktvtower.huaweilin.dev/)** · [使用指南](#开始唱歌) · [本地开发](#本地开发) · [MIT 许可](LICENSE)
 
 ![KTV Tower 首页与互动预览](docs/home.png)
 

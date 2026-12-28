@@ -4,9 +4,9 @@
 
 Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. No install or sign-up required—up to 24 phones can join with a single QR code.
 
-**[Open KTV Tower](https://ktvtower.huaweilin.dev/en)** · [中文主页](https://ktvtower.huaweilin.dev/) · [Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
+**[Open KTV Tower](https://ktvtower.huaweilin.dev/en)** · [Quick Start](#quick-start) · [Local Development](#local-development) · [MIT License](LICENSE)
 
-![KTV Tower homepage and interactive preview](docs/home.png)
+![KTV Tower homepage and interactive preview](docs/home-en.png)
 
 ## Quick Start
 
@@ -22,7 +22,7 @@ Queue songs and follow synced lyrics on your phone while the MV plays on your co
 | Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
 | Picks | Browse curated MVs and add them straight to the queue |
 
-<img src="docs/phone.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
+<img src="docs/phone-en.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
 
 ## Synced Lyrics
 

@@ -56,28 +56,33 @@ export function home(create, options = {}) {
   drawWave()
   landscape($('view'))
   // Silent preview. No external player is created.
-  const samples = PREVIEW_SONGS
-  const buttons = samples.map(({ title, artist, id }, i) => {
+  const currentSamples = () => PREVIEW_SONGS[pageLang()] || PREVIEW_SONGS.zh
+  const buttons = currentSamples().map((_, i) => {
     const b = document.createElement('button')
     b.innerHTML =
       '<span class="art"></span><span><b></b><small></small></span><span class="pickIcon"></span>'
-    b.querySelector('b').textContent = title
-    b.querySelector('small').textContent = artist
-    const art = b.querySelector('.art')
-    const img = new Image()
-    img.referrerPolicy = 'no-referrer'
-    img.alt = ''
-    img.onerror = () => img.remove()
-    img.src = artwork(id)
-    art.append(img)
     b.onclick = () => preview(i)
     $('demoSongs').append(b)
     return b
   })
-  function labelButtons() {
+  function populate() {
+    const samples = currentSamples()
     const t = homeCopy[pageLang()]
     buttons.forEach((b, n) => {
-      b.setAttribute('aria-label', t.previewSong(samples[n].title))
+      const { title, artist, id } = samples[n]
+      b.querySelector('b').textContent = title
+      b.querySelector('small').textContent = artist
+      const art = b.querySelector('.art')
+      if (art.dataset.track !== id) {
+        art.dataset.track = id
+        const img = new Image()
+        img.referrerPolicy = 'no-referrer'
+        img.alt = ''
+        img.onerror = () => img.remove()
+        img.src = artwork(id)
+        art.replaceChildren(img)
+      }
+      b.setAttribute('aria-label', t.previewSong(title))
       b.setAttribute('aria-pressed', n === activePreview)
       icon(
         b.lastChild,
@@ -86,10 +91,9 @@ export function home(create, options = {}) {
       )
     })
   }
-  refreshPreview = labelButtons
   function preview(i) {
     activePreview = i
-    const { title, artist, id } = samples[i]
+    const { title, artist, id } = currentSamples()[i]
     $('demoArtist').textContent = artist
     const image = $('demoMV')
     image.hidden = true
@@ -110,7 +114,8 @@ export function home(create, options = {}) {
     document
       .querySelectorAll('.demoWords > *')
       .forEach((el, n) => (el.textContent = [artist, title, 'MV'][n]))
-    labelButtons()
+    populate()
   }
+  refreshPreview = () => preview(activePreview)
   preview(0)
 }
