@@ -1,6 +1,12 @@
 <canvas id="land" aria-hidden="true"></canvas>
 <header>
-  <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>
+  <div class="brand" aria-label="KTV Tower"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>
+    <aside id="videoInfo" aria-label="播放信息" aria-live="polite">
+      <span id="videoNote" role="alert" hidden></span>
+      <div><small>当前歌曲</small><strong id="mvTitle"></strong></div>
+      <div><small>点歌人</small><strong id="mvSinger"></strong></div>
+      <div><small>下一首</small><strong id="mvNext"></strong></div>
+    </aside>
   <button id="online" title="房间设置"><span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span></button>
   <nav id="hostNav">
     <button id="settings" title="房间设置" aria-label="房间设置"><i data-lucide="sliders-horizontal"></i></button>
@@ -12,14 +18,12 @@
 <main id="stage">
   <section id="cinema" hidden>
     <div id="videoFrame"></div>
-    <span id="videoNote" role="alert" hidden></span>
   </section>
   <section class="lyrics" id="lyricBox">
     <div id="before"></div><h1 id="line"></h1><div id="after"></div>
   </section>
   <button id="hint" hidden></button>
   <div id="first">
-    <button id="try"><i data-lucide="play"></i>试唱一首</button>
     <button id="enlarge"><i data-lucide="qr-code"></i>扫码点歌</button>
   </div>
 </main>
@@ -49,7 +53,7 @@
     </div>
     <div id="phoneNext" hidden></div>
   </div>
-  <button id="retry" hidden class="primary">重新连接</button><div class="tabs" role="navigation" aria-label="点歌台">
+  <button id="retry" hidden class="primary">重新连接</button><button hidden id="checkRoom">检查房间状态</button><button hidden id="phoneHome">返回首页</button><div class="tabs" role="navigation" aria-label="点歌台">
     <button id="pending"><i data-lucide="list-music"></i>播放<span id="queueCount" hidden></span></button>
     <button id="lyricsTab"><i data-lucide="mic-vocal"></i>歌词</button>
     <button id="pick"><i data-lucide="search"></i>搜索</button>

@@ -14,6 +14,5 @@ export async function catalog() {
     const src = new URL('./music/' + id + '.mp3', location.href)
     tracks.set(id, { id, title, artist, duration, rows: parseLrc(lrc), src: src.href })
   }
-  if (!tracks.size) throw Error('暂无可用歌曲')
   return tracks
 }

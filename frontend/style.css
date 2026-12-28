@@ -476,23 +476,6 @@ textarea {
   padding: 9px 18px;
   font-size: 15px;
 }
-#code {
-  display: block;
-  margin: 18px auto;
-  max-width: 100%;
-  width: min(380px, 46vh) !important;
-  border-radius: 12px;
-  height: auto !important;
-  image-rendering: pixelated;
-}
-#camera {
-  display: block;
-  width: 100%;
-  max-height: 32vh;
-  background: #000;
-  border-radius: 16px;
-  margin: 15px auto;
-}
 .help {
   line-height: 1.7;
   margin: 10px 0;
@@ -711,19 +694,8 @@ textarea {
   width: 17px;
   height: 17px;
 }
-#first #try svg {
-  fill: currentColor;
-  width: 14px;
-}
-#first:before {
-  content: '';
-  width: 1px;
-  height: 15px;
-  background: #ffffff40;
-  order: 1;
-}
-#enlarge {
-  order: 2;
+.hosting:not(.performing) footer {
+  display: none;
 }
 .steps {
   display: flex;
@@ -752,35 +724,6 @@ textarea {
   line-height: 1.65;
   margin: 12px 0;
   font-size: 15px;
-}
-#panel:has(#code) {
-  text-align: center;
-}
-#panel:has(#code) .actions {
-  justify-content: center;
-  gap: 10px;
-}
-#panel:has(#code) .primary {
-  flex: 2;
-  padding: 13px;
-}
-#panel:has(#code) .help:last-child {
-  font-size: 13px;
-  margin: 16px auto 0;
-}
-#panel:has(#code) .dialogTitle {
-  justify-content: center;
-  position: relative;
-}
-#panel:has(#code) #close {
-  position: absolute;
-  right: 0;
-}
-#code {
-  width: min(350px, 38dvh) !important;
-}
-.guest #code {
-  width: min(390px, 55dvh) !important;
 }
 #panel #toast {
   position: sticky;
@@ -944,7 +887,9 @@ textarea {
   margin-left: auto;
   color: var(--accent);
 }
-#retry {
+#retry,
+#phoneHome,
+#checkRoom {
   margin-top: 15px;
   width: 100%;
 }
@@ -1090,77 +1035,67 @@ body:has(#pin:not([hidden])) h1.long {
 }
 
 body.video {
-  --rail: clamp(110px, 8.8vw, 166px);
+  --topbar: clamp(78px, 10vh, 138px);
+  --code-size: calc(var(--topbar) - 12px);
+  --edge: clamp(12px, 2.2vw, 54px);
   background: #0c0b14;
   cursor: auto;
 }
+#videoInfo,
 .video .lyrics,
 .video footer,
-.video header > .brand,
 .video #online,
 .video #land,
 .video #update,
-.video #invite {
-  display: none;
-}
-.video header {
-  inset: auto 0 14px auto;
-  width: var(--rail);
-  padding: 0;
-  height: auto;
-  opacity: 1;
-  pointer-events: auto;
-}
-.video #hostNav {
-  width: 100%;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.video #hostNav button {
-  margin: 0;
-  padding: 9px;
-  min-height: 40px;
-}
-.video #invite {
-  font-size: 13px;
-}
-.video #invite svg {
-  display: none;
-}
-.video > #pin {
-  display: grid;
-  inset: 10px 6px auto auto;
-  width: calc(var(--rail) - 12px);
-  transform: none;
-  padding: 5px;
-  gap: 5px;
-  border-radius: 13px;
-  background: #191726;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-.video > #pin span {
-  font-size: 13px;
-  letter-spacing: 0.05em;
-}
+.video #invite,
+.video #pin span,
 .video #pinRoom {
   display: none;
 }
+.video header {
+  height: var(--topbar);
+  padding: 0 var(--edge);
+  gap: clamp(14px, 2.6vw, 64px);
+  background: linear-gradient(100deg, #201934, #12101e 58%, #17142a);
+  border-bottom: 1px solid var(--rim);
+  opacity: 1;
+  pointer-events: auto;
+}
+.video:has(> #pin:not([hidden])) header {
+  padding-right: calc(var(--code-size) + var(--edge) + 20px);
+}
+.video header .brand {
+  font-size: clamp(19px, 1.7vw, 36px);
+}
+.video #hostNav {
+  margin: 0;
+  flex-shrink: 0;
+}
+.video #settings {
+  padding: 9px;
+  min-height: 40px;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  background: #ffffff08;
+}
+.video > #pin {
+  display: block;
+  inset: 6px var(--edge) auto auto;
+  width: var(--code-size);
+  height: var(--code-size);
+  transform: none;
+  border: 0;
+  border-radius: 8px;
+  background: white;
+  box-shadow: none;
+  padding: 0;
+}
 #cinema {
   position: absolute;
-  inset: 0;
+  inset: var(--topbar) 0 0;
   pointer-events: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--rail);
-  grid-template-rows: 100%;
-  color: #cfc9df;
-  font-size: 13px;
 }
-#videoFrame {
-  min-width: 0;
-  min-height: 0;
-}
+#videoFrame,
 #videoFrame iframe {
   width: 100%;
   height: 100%;
@@ -1168,13 +1103,120 @@ body.video {
   background: #000;
   display: block;
 }
+.video #videoInfo {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.25fr 0.9fr 1fr;
+  align-items: center;
+  line-height: 1.35;
+  font-size: clamp(17px, 1.42vw, 34px);
+}
+#videoInfo div,
 #videoNote {
-  align-self: center;
-  margin: 0 9px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  line-height: 1.6;
-  max-height: calc(100% - 340px);
+  min-width: 0;
+  padding: 0 clamp(12px, 2.35vw, 64px);
+  border-left: 1px solid var(--rim);
+}
+#videoInfo small {
+  display: block;
+  color: #b3acc9;
+  font-size: clamp(12px, 0.86vw, 20px);
+  letter-spacing: 0.08em;
+  margin-bottom: 3px;
+}
+#videoInfo strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 550;
+}
+#videoInfo #mvTitle {
+  font-weight: 700;
+  font-size: 1.14em;
+  color: #fff;
+}
+#videoInfo #mvNext {
+  color: var(--accent);
+}
+#videoNote {
+  font-size: 0.82em;
+  color: #ffcdaf;
+  grid-column: 3;
+  grid-row: 1;
+}
+#videoInfo:has(#videoNote:not([hidden])) div:last-child {
+  display: none;
+}
+@media (max-width: 850px), (max-height: 490px) {
+  body.video {
+    --topbar: 66px;
+    --edge: 10px;
+  }
+  .video header {
+    gap: 8px;
+  }
+  .video header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .video #videoInfo {
+    font-size: 15px;
+  }
+  .video:has(> #pin:not([hidden])) header {
+    padding-right: calc(var(--code-size) + var(--edge) + 10px);
+  }
+  #videoInfo div,
+  #videoNote {
+    padding: 0 9px;
+  }
+  #videoNote {
+    line-height: 1.2;
+    padding-right: 0;
+  }
+}
+@media (max-width: 580px) {
+  body.video {
+    --topbar: 94px;
+    --code-size: 70px;
+  }
+  .video > #pin {
+    top: 12px;
+  }
+  .video header .mark {
+    gap: 2px;
+  }
+  .video header .mark i {
+    width: 3px;
+  }
+  .video #videoInfo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    font-size: 14px;
+  }
+  #videoInfo div {
+    padding: 0;
+    border: none;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+  #videoInfo small {
+    margin: 0;
+    min-width: 3em;
+    letter-spacing: 0;
+  }
+  #videoInfo div:first-of-type small {
+    display: none;
+  }
+  #videoNote {
+    grid-column: 1;
+    grid-row: 3;
+    padding: 0;
+    border: none;
+    font-size: 12px;
+  }
 }
 #platforms {
   margin-bottom: 16px;
@@ -1188,50 +1230,6 @@ body.video {
 #lxSite {
   color: var(--accent);
   font-size: 14px;
-}
-@media (max-height: 475px) {
-  body.video {
-    --rail: 104px;
-  }
-  .video header {
-    bottom: 5px;
-  }
-  .video > #pin {
-    top: 5px;
-  }
-  .video > #pin span {
-    display: none;
-  }
-  .video #videoNote {
-    max-height: calc(100% - 180px);
-    font-size: 12px;
-    margin-top: 55px;
-  }
-}
-@media (max-aspect-ratio: 1/1) {
-  body.video {
-    --rail: 114px;
-  }
-  #cinema {
-    grid-template-columns: 100%;
-    grid-template-rows: minmax(0, 1fr) var(--rail);
-  }
-  .video > #pin {
-    inset: auto auto 7px 7px;
-    width: 100px;
-  }
-  .video > #pin span {
-    display: none;
-  }
-  .video header {
-    width: 56px;
-    bottom: 36px;
-  }
-  .video #videoNote {
-    margin: 5px 55px 5px 110px;
-    max-height: 100px;
-    font-size: 12px;
-  }
 }
 @media (max-width: 370px) {
   .sources a,
@@ -1257,18 +1255,12 @@ body.video {
 #panel .actions button {
   min-width: 0;
 }
-#panel #code {
-  max-width: 100%;
-}
 #panel #toast {
   position: static;
   max-width: 100%;
 }
 #panel .dialogTitle button {
   flex-shrink: 0;
-}
-#panel:has(#code) .dialogTitle {
-  padding: 0 38px;
 }
 #panel .bar {
   flex-wrap: wrap;
@@ -1510,7 +1502,11 @@ body.video {
   background: #d3baff29;
   color: #e3d2ff;
 }
-#phoneManage {
+.queueTools {
+  flex-wrap: wrap;
+}
+#phoneManage,
+#phoneCopy {
   margin-left: auto;
   color: var(--accent);
 }
@@ -1518,7 +1514,7 @@ body.video {
   flex: 1;
   overflow-wrap: anywhere;
 }
-.member button,
+.member [data-action='kick'],
 #end {
   color: #ffb9c6;
   background: #ff9faf14;
@@ -1575,4 +1571,15 @@ body.video {
     width: 70px;
     height: 48px;
   }
+}
+
+.member {
+  gap: 8px;
+}
+.member button {
+  font-size: 14px;
+  padding: 10px 12px;
+}
+.member [data-action='grant'] {
+  color: var(--accent);
 }

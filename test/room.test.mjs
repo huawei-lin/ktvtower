@@ -119,3 +119,33 @@ test('restore keeps valid songs in order with new ownership and no guest privile
   assert.equal(room.sharedControls, false)
   assert.ok(room.serial >= room.queue[0].seq)
 })
+
+test('empty custom catalog allows online songs and drops retired tracks on restoration', () => {
+  const room = new Room()
+  room.connect('a', false)
+  room.apply('a', { op: 'name', value: '测试' })
+  assert.equal(room.apply('a', { op: 'add', id: 'yt:TestVideo01', value: 'MV' }), undefined)
+  const restored = new Room()
+  restored.restore({
+    current: { id: 'retired' },
+    history: [{ id: 'retired' }],
+    queue: [room.current],
+    media: room.tracks,
+  })
+  assert.equal(restored.current.id, room.current.id)
+  assert.deepEqual(restored.history, [])
+})
+
+test('nicknames are unique within a room across edits, case, spacing and width', () => {
+  const room = new Room()
+  for (const id of ['a', 'b']) room.connect(id, false)
+  const name = (id, value) => room.apply(id, { op: 'name', value })
+  assert.equal(name('a', 'Lily'), undefined)
+  assert.equal(name('b', 'Ben'), undefined)
+  for (const n of ['L I L Y', 'ＬＩＬＹ', 'lily', 'Li\u200bly'])
+    assert.match(name('b', n), /已被使用/)
+  assert.equal(room.guests.get('b').name, 'Ben')
+  assert.equal(name('a', 'Lily'), undefined)
+  room.guests.delete('a')
+  assert.equal(name('b', 'lily'), undefined)
+})

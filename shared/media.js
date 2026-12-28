@@ -1,3 +1,8 @@
+// An MV must expose an end event to join a room queue. Keep parsing legacy
+// identifiers for migration, but never return them to the picker or player.
+export const videoProviders = ['yt', 'qq']
+export const providers = [...videoProviders, 'jm']
+
 // Only compact, canonical identifiers cross the room protocol. Never load a guest URL.
 export function media(id, label) {
   if (typeof id !== 'string' || id.length > 40) return
@@ -64,23 +69,29 @@ export function parseShare(value) {
 
 export function frameURL(id, origin, start = 0, autoplay = true) {
   const track = media(id)
-  if (!track || track.provider === 'jm') throw Error('不支持的视频')
-  const [, code, part] = id.split(':')
+  if (!videoProviders.includes(track?.provider)) throw Error('不支持的视频')
+  const [, code] = id.split(':')
   if (track.provider === 'qq') {
     const url = new URL('https://v.qq.com/txp/iframe/player.html')
-    url.search = new URLSearchParams({ vid: code, auto: autoplay ? '1' : '0', tiny: '0' })
+    url.search = new URLSearchParams({
+      vid: code,
+      auto: autoplay ? '1' : '0',
+      autoplay: String(autoplay),
+      show1080p: 1,
+      tiny: '0',
+      origin,
+      playerSpecifyId: 'ktvtower',
+      starttime: Math.floor(start),
+    })
     return url
   }
-  const yt = track.provider === 'yt'
-  const url = new URL(
-    yt
-      ? 'https://www.youtube-nocookie.com/embed/' + code
-      : 'https://player.bilibili.com/player.html'
-  )
+  const url = new URL('https://www.youtube-nocookie.com/embed/' + code)
   url.search = new URLSearchParams({
-    ...(yt
-      ? { enablejsapi: 1, playsinline: 1, origin, rel: 0, start: Math.floor(start) }
-      : { bvid: code, p: part, muted: 0, danmaku: 0, t: Math.floor(start) }),
+    enablejsapi: 1,
+    playsinline: 1,
+    origin,
+    rel: 0,
+    start: Math.floor(start),
     autoplay: autoplay ? 1 : 0,
   })
   return url

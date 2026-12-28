@@ -16,18 +16,9 @@ const bundle = async (entry, define = {}) =>
   ).outputFiles[0].text
 
 const worker = await bundle('backend/room/worker.js')
-const samples = JSON.parse(await readFile('public/music/catalog.json', 'utf8'))
-  .filter((track) => track.id === 'neon')
-  .map(({ title, artist, lrc }) => ({
-    title,
-    artist: artist.split(' · ')[0],
-    words: lrc
-      .split('\n')
-      .slice(0, 3)
-      .map((line) => line.replace(/^\[.*?\]/, '')),
-  }))
+const samples = []
 const catalog = JSON.parse(await readFile('frontend/room/songbook.json', 'utf8'))
-for (const title of ['光年之外', '告白气球', '江南']) {
+for (const title of ['告白气球', '光年之外', '江南', '遇见']) {
   const group = catalog.find((g) =>
     g.songs.some(([name, id]) => name === title && id.startsWith('yt:'))
   )
@@ -75,7 +66,6 @@ const licenses = [
   'chinese-conv/LICENSE-tongwen-dict',
   'qrcode/license',
   'dijkstrajs/LICENSE.md',
-  'jsqr/LICENSE',
   'fflate/LICENSE',
 ]
 const credits = await Promise.all(

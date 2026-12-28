@@ -31,7 +31,7 @@ export function listen(register, token, internet, status) {
         pending.delete(peer)
         clearTimeout(deadline)
         if (finished) return peer.stop()
-        handle = register(random(8), false, peer)
+        handle = register(random(8), peer)
       },
       received: (msg) => handle?.message(msg),
       closed() {
@@ -49,6 +49,12 @@ export function listen(register, token, internet, status) {
     try {
       const offer = await (await cipher).open('offer/' + id, packet.slice(24))
       if (finished || connection !== ws || pending.size >= 24) return
+      if (offer === 'check' || offer === 'check.x') {
+        if (internet !== offer.endsWith('.x')) return reject()
+        const sealed = await (await cipher).seal('answer/' + id, 'available')
+        if (!finished && connection === ws && ws.readyState === 1) ws.send(id + sealed)
+        return
+      }
       if (offer === 'relay') {
         if (!internet) return reject()
         const key = random(32)
@@ -162,7 +168,13 @@ export function quickJoin(token, client, failed, progress) {
           stop()
         }
       }
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        if (!received && !ended && event.code === 4404) {
+          ended = true
+          clearTimeout(timer)
+          peer?.stop()
+          return failed(false, 'missing')
+        }
         if (!received || fallback) stop()
       }
     } catch {
@@ -170,4 +182,35 @@ export function quickJoin(token, client, failed, progress) {
     }
   }
   attempt(false)
+}
+
+// An encrypted challenge checks the current invitation without joining the
+// room, announcing a new member, sending credentials or extending the lease.
+export async function checkRoom(token) {
+  if (!validInvitation(token)) return 'invalid'
+  if (!navigator.onLine) return 'unknown'
+  const id = random(12)
+  const cipher = await box(token.slice(32, 96))
+  const packet = await cipher.seal('offer/' + id, token.endsWith('.x') ? 'check.x' : 'check')
+  return new Promise((resolve) => {
+    const ws = socket(token.slice(0, 32), id)
+    const timer = setTimeout(() => finish('unknown'), 5000)
+    function finish(result) {
+      clearTimeout(timer)
+      ws.close()
+      resolve(result)
+    }
+    ws.onopen = () => ws.send(packet)
+    ws.onclose = (e) => finish(e.code === 4404 ? 'missing' : 'unknown')
+    ws.onmessage = async (e) => {
+      ws.onclose = null
+      if (!e.data) return finish('invalid')
+      try {
+        const reply = await cipher.open('answer/' + id, e.data)
+        finish(reply === 'available' ? 'available' : 'unknown')
+      } catch {
+        finish('unknown')
+      }
+    }
+  })
 }

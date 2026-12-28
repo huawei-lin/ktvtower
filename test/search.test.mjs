@@ -19,14 +19,14 @@ test('local matching handles singers, pinyin, traditional Chinese and distinct e
     const items = searchSongs([], query)
     assert.deepEqual(
       items.map((x) => x.provider),
-      ['yt', 'bv']
+      ['yt', 'qq']
     )
   }
   assert.equal(searchSongs([], '林俊傑 修煉愛情')[0].title, '修炼爱情')
-  const original = { id: 'night', title: '晚风来信', artist: 'KTV Tower', lyrics: true }
+  const original = { id: 'silence', title: '测试曲目', artist: 'KTV Tower', lyrics: true }
   assert.deepEqual(
-    searchSongs([original], 'wflx', 'lyrics').map((t) => t.id),
-    ['night']
+    searchSongs([original], '测试', 'lyrics').map((t) => t.id),
+    ['silence']
   )
   const edition = searchSongs([], '光年之外')[0]
   assert.equal(searchSongs([edition], '光年之外').length, searchSongs([], '光年之外').length)
@@ -35,6 +35,11 @@ test('local matching handles singers, pinyin, traditional Chinese and distinct e
 test('optional external search requires a configured key and only returns valid public IDs and titles', async (t) => {
   const search = (env) => mediaRequest(new Request('https://example.org/api/youtube?q=test'), env)
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (new URL(url).pathname.endsWith('/videos')) {
+      assert.equal(new URL(url).searchParams.get('id'), 'TestVideo01')
+      assert.equal(options.headers['X-Goog-Api-Key'], 'test-key')
+      return Response.json({ items: [{ id: 'TestVideo01', contentDetails: { definition: 'hd' } }] })
+    }
     assert.equal(new URL(url).searchParams.get('videoEmbeddable'), 'true')
     assert.ok(!url.includes('test-key'))
     assert.equal(options.headers['X-Goog-Api-Key'], 'test-key')
@@ -48,7 +53,9 @@ test('optional external search requires a configured key and only returns valid 
   assert.equal((await search({})).status, 404)
   assert.equal(mock.mock.calls.length, 0)
   const reply = await search({ YOUTUBE_API_KEY: 'test-key' })
-  assert.deepEqual((await reply.json()).tracks, [media('yt:TestVideo01', 'A & B')])
+  assert.deepEqual((await reply.json()).tracks, [
+    { ...media('yt:TestVideo01', 'A & B'), definition: 'hd' },
+  ])
 })
 
 import { artwork, frameURL } from '../shared/media.js'
@@ -138,4 +145,48 @@ test('a canceled lookup cannot publish results, track metadata is isolated per p
   assert.equal(second[0].tracks[0].title, 'second')
   assert.equal(second[0].tracks[0].stream, undefined)
   assert.ok(second[0].done)
+})
+
+test('one VocaDB result keeps eligible editions and deduplicates IDs', async (t) => {
+  const replies = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (!url.startsWith('https://vocadb.net/')) return Response.json({ tracks: [] })
+    return Response.json({
+      items: [
+        {
+          name: '合唱',
+          artistString: '测试',
+          pvs: [
+            { service: 'Bilibili', pvId: 'BV1test00001' },
+            { service: 'Youtube', pvId: 'TestVideo01' },
+            { service: 'Youtube', pvId: 'TestVideo01' },
+            { disabled: true, service: 'Youtube', pvId: 'TestVideo02' },
+            { service: 'Youtube', pvId: 'TestVideo03' },
+          ],
+        },
+      ],
+    })
+  })
+  const job = searchFor({ send: (msg) => replies.push(...msg.tracks) }, () => {})
+  await job.run({ q: '合唱', id: 1 }, ['bv', 'yt'])
+  const editions = replies.map((t) => ({ ...media(t.id, t.title), artist: t.artist }))
+  assert.deepEqual(
+    searchSongs([], '合唱', 'all', editions)
+      .filter((t) => t.id.includes('est'))
+      .map((t) => t.provider),
+    ['yt', 'yt']
+  )
+  assert.ok(!searchSongs([], '合唱', 'all', editions).some((t) => t.provider === 'bv'))
+})
+
+test('same title prefers HD to unknown and SD, but keeps available fallback editions', () => {
+  const tracks = ['sd', undefined, 'hd'].map((definition, i) => ({
+    ...media('yt:TestVideo0' + i, '同名测试'),
+    definition,
+  }))
+  const matches = searchSongs([], '同名测试', 'mv', tracks)
+  assert.deepEqual(
+    matches.map((t) => t.definition),
+    ['hd', undefined, 'sd']
+  )
 })

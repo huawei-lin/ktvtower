@@ -1,3 +1,4 @@
+import { mockCatalog } from './silence.mjs'
 import { identify, mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
@@ -13,10 +14,18 @@ const addresses = []
 async function device(mode) {
   const p = await browser.newPage({
     ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
+    ...(mode
+      ? {
+          isMobile: true,
+          hasTouch: true,
+          userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/132.0 Mobile Safari/537.36',
+        }
+      : {}),
     viewport: mode ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   })
   await observe(p)
   await mockArt(p)
+  await mockCatalog(p)
   p.setDefaultTimeout(24000)
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('websocket', (ws) => {
@@ -50,7 +59,7 @@ try {
   const invalid = await device('no-rtc')
   const count = addresses.length
   await invalid.goto(url + '#' + number)
-  await invalid.waitForSelector('#createRoom')
+  await invalid.waitForSelector('#homeHint.phoneHint:visible')
   assert.equal(await invalid.locator('#joinRoom,#raw').count(), 0)
   assert.equal(addresses.length, count)
   const broken = new URL(shared)
@@ -58,9 +67,37 @@ try {
   broken.hash =
     broken.hash.slice(0, pos) + (broken.hash[pos] === '0' ? '1' : '0') + broken.hash.slice(pos + 1)
   await invalid.goto(broken.href)
-  await invalid.waitForSelector('#retry:visible')
-  await invalid.click('#retry')
-  await invalid.waitForSelector('#retry:visible')
+  await invalid.getByText('邀请链接已失效').waitFor()
+  assert.equal(await invalid.isVisible('#retry'), false)
+  await invalid.click('#phoneHome')
+  await invalid.waitForSelector('#homeHint.phoneHint:visible')
+  const lost = await device('no-rtc')
+  await lost.addInitScript(() => {
+    const WebSocketOriginal = window.WebSocket
+    window.WebSocket = class extends WebSocketOriginal {
+      constructor(url) {
+        super(url)
+        window.lastSocket = this
+      }
+    }
+  })
+  await lost.goto(shared)
+  await identify(lost, '断线测试')
+  await lost.evaluate(() => window.lastSocket.close())
+  await lost.waitForSelector('#retry:visible')
+  await lost.click('#retry')
+  await identify(lost, '重连测试')
+  await lost.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+    window.lastSocket.close()
+  })
+  await lost.waitForSelector('#checkRoom:visible')
+  assert.equal(await lost.isVisible('#retry'), false)
+  await lost.evaluate(() => delete navigator.onLine)
+  await lost.click('#checkRoom')
+  await lost.waitForSelector('#retry:visible')
+  await lost.close()
+  await host.waitForFunction(() => !document.querySelector('#presence').textContent)
   assert.equal(await host.textContent('#presence'), '')
   console.log('Passed: no lookup by room number, invalid invitation rejected')
   const guests = await Promise.all([device('no-rtc'), device('timeout')])
@@ -74,8 +111,25 @@ try {
   await host.getByText('2 人在线').waitFor()
   console.log('Passed: encrypted fallback for unavailable RTC and stalled direct connection')
   const [a, b] = guests
-  await identify(a, '甲')
-  await identify(b, '乙')
+  await Promise.all(
+    guests.map(async (p) => {
+      await p.fill('#name', '阿明')
+      await p.click('#save')
+    })
+  )
+  await Promise.race(guests.map((p) => p.getByText('昵称已被使用，请换一个').waitFor()))
+  const loser = (await a.isVisible('#name')) ? a : b
+  const winner = loser === a ? b : a
+  await winner.locator('#name').waitFor({ state: 'hidden' })
+  await loser.fill('#name', '乙')
+  await loser.click('#save')
+  await loser.locator('#name').waitFor({ state: 'hidden' })
+  await loser.click('#nickname')
+  await loser.fill('#name', '阿 明')
+  await loser.click('#save')
+  await loser.getByText('昵称已被使用，请换一个').waitFor()
+  await loser.click('#close')
+  assert.equal(await loser.textContent('#nickname span'), '乙')
   await host.route('**/api/search', (r) =>
     r.fulfill({ json: { tracks: [{ id: 'qq:TestVideo01', title: '跨网测试' }] } })
   )
@@ -88,13 +142,29 @@ try {
   await a.fill('#search', '跨网测试')
   await a.getByRole('button', { name: /点歌 跨网测试/ }).waitFor()
   assert.equal(await b.locator('#songs').getByText('跨网测试').count(), 0)
+  for (const p of [a, host])
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text) => {
+            window.copied = text
+          },
+        },
+      })
+    )
+  await host.click('#invite')
+  await host.click('#copyLink')
+  assert.ok(await host.evaluate((url) => window.copied === url, shared))
+  await host.click('#close')
   await a.click('#pending')
+  await a.click('#phoneCopy')
+  assert.ok(await a.evaluate((url) => window.copied === url, shared))
   assert.equal(await a.locator('#phoneManage').count(), 0)
   await a.click('#pick')
-  await a.getByRole('button', { name: '点歌 晚风来信' }).click()
+  await a.getByRole('button', { name: '点歌 测试甲' }).click()
   await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
-  await b.getByRole('button', { name: '点歌 星光' }).click()
-  await host.locator('#upNext').filter({ hasText: '星光' }).waitFor()
+  await b.getByRole('button', { name: '点歌 测试乙' }).click()
+  await host.locator('#upNext').filter({ hasText: '测试乙' }).waitFor()
   await host.mouse.move(200, 80)
   await host.click('#settings')
   await host.uncheck('#allowInternet')
@@ -103,20 +173,24 @@ try {
   assert.ok(!lan.endsWith('.x') && lan !== shared.slice(0, -2))
   await invalid.goto('about:blank')
   await invalid.goto(lan + '.x')
-  await invalid.waitForSelector('#retry:visible')
+  await invalid.waitForSelector('#phoneHome:visible')
+  assert.ok(!(await invalid.isVisible('#retry')))
   await invalid.goto('about:blank')
   await invalid.goto(shared)
-  await invalid.waitForSelector('#retry:visible')
+  await invalid.getByText('房间不存在或邀请已失效').waitFor()
+  assert.ok(!(await invalid.isVisible('#retry')))
   await host.mouse.move(300, 80)
   await host.click('#settings')
   await host.uncheck('#allowNew')
   assert.equal(await host.isVisible('#pin'), false)
-  assert.equal(await host.isEnabled('#admin'), false)
+  assert.equal(await host.locator('#admin').count(), 0)
+  await a.click('#pending')
+  await a.locator('#phoneCopy:disabled').waitFor()
   await host.click('#close')
   await a.click('[data-cmd=play]')
   await host.waitForFunction(() => document.querySelector('audio').paused)
   await b.click('[data-cmd=next]')
-  await host.waitForFunction(() => document.querySelector('#title').textContent === '星光')
+  await host.waitForFunction(() => document.querySelector('#title').textContent === '测试乙')
   await host.mouse.move(250, 80)
   await host.click('#settings')
   await host.check('#allowNew')
@@ -124,6 +198,9 @@ try {
   await host.click('#close')
   const fresh = await invite()
   assert.ok(fresh !== shared && fresh.endsWith('.x'))
+  await a.waitForFunction((url) => location.href === url, fresh)
+  await a.click('#phoneCopy')
+  assert.ok(await a.evaluate((url) => window.copied === url, fresh))
   await invalid.goto('about:blank')
   await invalid.goto(fresh)
   await host.getByText('3 人在线').waitFor()
@@ -143,8 +220,9 @@ try {
   await host.getByText('2 人在线').waitFor()
   await invalid.goto('about:blank')
   await invalid.goto(fresh)
-  await invalid.waitForSelector('#retry:visible')
-  assert.equal(await host.textContent('#title'), '星光')
+  await invalid.waitForSelector('#phoneHome:visible')
+  assert.ok(!(await invalid.isVisible('#retry')))
+  assert.equal(await host.textContent('#title'), '测试乙')
   assert.ok(packets.length > 20)
   assert.ok(packets.every((s) => typeof s === 'string' && /^\+?[a-z0-9+/=]+$/i.test(s)))
   const key = shared.split('#r=')[1].slice(32, 96)

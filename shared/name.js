@@ -4,3 +4,6 @@ export function displayName(value) {
     .slice(0, 16)
     .join('')
 }
+
+export const nameKey = (value) =>
+  displayName(value).normalize('NFKC').replace(/\s+/gu, '').toLowerCase()

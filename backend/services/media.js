@@ -95,6 +95,27 @@ export async function mediaRequest(request, env) {
         const track = media('yt:' + item.id?.videoId, title)
         if (track) tracks.push(track)
       }
+      if (tracks.length) {
+        const details = new URLSearchParams({
+          part: 'contentDetails',
+          id: tracks.map((t) => t.id.slice(3)).join(','),
+          fields: 'items(id,contentDetails/definition)',
+        })
+        try {
+          const info = await fetch('https://www.googleapis.com/youtube/v3/videos?' + details, {
+            ...options,
+            headers: { 'X-Goog-Api-Key': env.YOUTUBE_API_KEY },
+          })
+          if (info.ok)
+            for (const row of (await info.json()).items || []) {
+              const track = tracks.find((t) => t.id === 'yt:' + row.id)
+              if (track && ['hd', 'sd'].includes(row.contentDetails?.definition))
+                track.definition = row.contentDetails.definition
+            }
+        } catch {
+          // The optional quality lookup must not discard usable search results.
+        }
+      }
       return json({ tracks })
     }
     if (route === '/api/b23' && /^[A-Za-z0-9_-]{3,32}$/.test(get('code'))) {

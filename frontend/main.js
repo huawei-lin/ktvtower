@@ -3,11 +3,23 @@ import { remembered, forget } from './session.js'
 import { updates } from './updates.js'
 import { $ } from './ui.js'
 
-const invitation = () => /^#(?:r|join)=.+/.test(location.hash)
+const invitation = () => /^#r=/.test(location.hash)
+// Feature and UA checks keep narrow desktop windows usable and exclude
+// phones even in landscape. This UI distinction is not an identity boundary.
+const mobile =
+  navigator.userAgentData?.mobile ||
+  /Android|iPhone|iPad|iPod|Mobile|Windows Phone|Tablet/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+if (mobile) {
+  $('createRoom').hidden = true
+  $('createRoom').disabled = true
+  $('homeHint').textContent = '请用电脑创建房间，手机扫描大屏二维码或打开邀请链接加入。'
+  $('homeHint').classList.add('phoneHint')
+}
 let room,
   loading = false
 async function enter() {
-  if (loading || room) return
+  if (loading || room || (mobile && !invitation())) return
   loading = true
   $('createRoom').disabled = true
   try {
@@ -20,7 +32,7 @@ async function enter() {
     return
   } finally {
     loading = false
-    $('createRoom').disabled = false
+    $('createRoom').disabled = !!mobile
   }
   room.launch()
 }
@@ -29,7 +41,7 @@ if (history.state?.ended && !invitation()) {
   history.replaceState(null, '', location.href)
   forget()
 }
-if (invitation() || (navigator.locks && remembered())) {
+if (invitation() || (!mobile && navigator.locks && remembered())) {
   $('home').hidden = true
   enter()
 } else home(enter)

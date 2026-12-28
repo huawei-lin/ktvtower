@@ -1,21 +1,28 @@
 import { Room } from './room.js'
 
 const room = new Room()
+let ready = false
 const broadcast = (activity = false) =>
-  postMessage({ type: 'state', activity, state: room.snapshot() })
+  postMessage({ type: 'state', activity, state: { ...room.snapshot(), ready } })
 onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
   switch (type) {
     case 'join':
       room.connect(peer, admin)
       break
+    case 'manager':
+      if (room.guests.has(peer)) room.guests.get(peer).admin = admin
+      break
     case 'leave':
       room.guests.delete(peer)
       break
     case 'library':
+      ready = true
       room.tracks = tracks
       room.restore(saved)
       break
     case 'command': {
+      if (!ready && cmd.op === 'add')
+        return postMessage({ type: 'notice', peer, message: '大屏正在连接，请稍候' })
       if (['resume', 'pause', 'restart'].includes(cmd.op)) {
         const message = room.claimControl(peer, cmd)
         if (message) return postMessage({ type: 'notice', peer, message })
@@ -23,6 +30,16 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
         break
       }
       const error = room.apply(peer, cmd)
+      if (cmd.op === 'name') {
+        postMessage({
+          type: 'nameResult',
+          peer,
+          request: cmd.id,
+          name: room.guests.get(peer)?.name,
+          error,
+        })
+        if (error) return
+      }
       if (error) return postMessage({ type: 'notice', peer, message: error })
       if (cmd.op === 'top') postMessage({ type: 'notice', peer, message: '已顶到下一首' })
       if (cmd.op === 'remove') postMessage({ type: 'notice', peer, message: '已从待播列表移除' })
@@ -34,8 +51,7 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved } }) => {
             ? '已加入待播 · 第 ' + room.queue.length + ' 首'
             : '已点歌 · 即将播放',
         })
-      // Playback completion and the nickname handshake happen without user input.
-      return broadcast(cmd.op === 'name' ? cmd.id === 'edit' : cmd.op !== 'finished')
+      return broadcast(cmd.op !== 'finished')
     }
     default:
       return

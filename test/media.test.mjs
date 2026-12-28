@@ -21,7 +21,11 @@ test('share text becomes a canonical ID and drops tracking and playlist paramete
   assert.equal(parseShare('https://b23.tv/example?abc').short, 'example')
   assert.equal(parseShare('https://www.jamendo.com/track/1234/example').id, 'jm:1234')
   assert.equal(frameURL(yt, 'https://example.org', 12.2).searchParams.get('start'), '12')
-  assert.equal(frameURL(bv, 'https://example.org').searchParams.get('p'), '2')
+  assert.throws(() => frameURL(bv, 'https://example.org'))
+  const qq = frameURL('qq:TestVideo01', 'https://example.org')
+  assert.equal(qq.searchParams.get('autoplay'), 'true')
+  assert.equal(qq.searchParams.get('show1080p'), '1')
+  assert.equal(frameURL(yt, 'https://example.org').searchParams.get('autoplay'), '1')
   assert.equal(media(yt, 'a\u202eb\n').title, 'a b')
 })
 test('untrusted links and malformed identifiers never become iframe sources', () => {
@@ -55,12 +59,13 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   const add = (peer, id) => room.apply(peer, { op: 'add', id, value: '示例' })
   assert.equal(add('a', yt), undefined)
   assert.equal(add('b', yt), '这首歌已点过')
-  assert.equal(add('b', bv), undefined)
+  assert.match(add('b', bv), /自动接歌/)
+  assert.equal(add('b', 'qq:TestVideo01'), undefined)
   assert.equal(add('b', 'yt:notvalid'), '未找到歌曲')
   assert.equal(room.apply('b', { op: 'remove', id: room.queue[0].seq }), undefined)
   assert.equal(room.snapshot().tracks.length, 2)
   for (let i = 1; i <= 24; i++) assert.equal(add('a', 'jm:' + i), undefined)
-  assert.match(add('b', bv), /24/)
+  assert.match(add('b', 'qq:TestVideo01'), /24/)
   assert.equal(add('b', 'original'), undefined)
   const restored = new Room()
   restored.tracks = [{ id: 'original' }]
@@ -110,4 +115,21 @@ test('metadata endpoints only address approved hosts, never follow arbitrary red
     assert.equal(body.tracks.length, id === 1 ? 1 : 0)
     assert.ok(!JSON.stringify(body).includes('test-credential'))
   }
+})
+
+test('unsupported videos disappear from restored playback, queue, history and tracks', () => {
+  const room = new Room()
+  room.restore({
+    current: { id: bv },
+    queue: [{ id: bv }, { id: yt }],
+    history: [{ id: bv }],
+    media: [{ id: bv }, { id: yt }],
+  })
+  assert.equal(room.current.id, yt)
+  assert.deepEqual(room.queue, [])
+  assert.deepEqual(room.history, [])
+  assert.deepEqual(
+    room.tracks.map((t) => t.id),
+    [yt]
+  )
 })

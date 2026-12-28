@@ -29,13 +29,13 @@ export function remembered() {
   return null
 }
 
-export function hostSession(saved, offline) {
+export function hostSession(saved) {
   const data = saved || {
     number: String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)),
     token: random(48),
     expires: Date.now() + lifetime,
   }
-  data.offline = offline
+  delete data.offline
   let enabled = !!navigator.locks
   function save() {
     if (!enabled) return
@@ -71,9 +71,8 @@ export function hostSession(saved, offline) {
       if (enabled) save()
       else forget()
     },
-    rotate(offline) {
+    rotate() {
       data.token = random(48)
-      data.offline = offline
       save()
     },
     capture({ current, queue, history, sharedControls, tracks }, position) {

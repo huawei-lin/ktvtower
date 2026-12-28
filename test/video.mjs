@@ -1,3 +1,4 @@
+import { mockCatalog, silence } from './silence.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
@@ -37,7 +38,7 @@ async function page(phone = false) {
   })
   return p
 }
-async function decode(p, selector = '#code') {
+async function decode(p, selector = '#roomLink') {
   await p.waitForSelector(selector + ':visible')
   const { data, w } = await p
     .locator(selector)
@@ -63,12 +64,40 @@ try {
       if(func==='playVideo')emit('onStateChange',1)
     }
   </script>`
+  const tencent = `<!doctype html><script>
+    const params = new URL(location.href).searchParams
+    window.actions=[]
+    onmessage=e=>{if(e.data.type==='listen') actions.push(e.data.action)}
+    function emit(action,id='ktvtower'){parent.postMessage({type:'listen',action,playerSpecifyId:id},params.get('origin'))}
+    parent.postMessage({type:'ready',playerSpecifyId:params.get('playerSpecifyId')},params.get('origin'))
+  </script>`
   const queries = []
+  const localRequests = []
+  let localAvailable = false
   let simulateMissing = false
   for (const p of pages)
     await p.route('**/*', (route) => {
       const request = route.request(),
         target = new URL(request.url())
+      if (target.origin === 'http://127.0.0.1:23330') {
+        if (p !== host || request.headers().referer || request.headers().cookie)
+          errors.push('LX privacy')
+        localRequests.push(target.pathname)
+        const headers = { 'Access-Control-Allow-Origin': '*' }
+        if (!localAvailable) return route.abort()
+        if (target.pathname === '/status')
+          return route.fulfill({
+            headers,
+            json: { status: 'paused', name: '本机测试', singer: '测试者' },
+          })
+        if (target.pathname === '/subscribe-player-status')
+          return route.fulfill({
+            headers,
+            contentType: 'text/event-stream',
+            body: 'event: lyricLineText\ndata: "本机标记"\n\n',
+          })
+        return route.fulfill({ headers, body: 'OK' })
+      }
       if (target.origin === origin) {
         if (target.pathname === '/api/search') {
           const { q, enabled } = request.postDataJSON()
@@ -138,7 +167,10 @@ try {
                     {
                       name: '综合测试',
                       artistString: '原创',
-                      pvs: [{ service: 'Bilibili', pvId: 'BV1test00001' }],
+                      pvs: [
+                        { service: 'Bilibili', pvId: 'BV1test00001' },
+                        { service: 'Youtube', pvId: 'TestVideo04' },
+                      ],
                     },
                   ]
                 : [],
@@ -160,25 +192,20 @@ try {
       ) {
         if (p !== host || request.headers().referer !== origin + '/')
           errors.push('unexpected referrer or client')
-        return route.fulfill({ contentType: 'text/html', body: fake })
+        return route.fulfill({
+          contentType: 'text/html',
+          body: target.hostname === 'v.qq.com' ? tencent : fake,
+        })
       }
       if (target.href === 'https://test.jamendo.com/sample.mp3')
-        return route.fulfill({ path: 'dist/music/dawn.mp3', contentType: 'audio/mpeg' })
+        return route.fulfill({ ...silence() })
       return route.abort()
     })
+  await mockCatalog(host)
   await host.goto(url)
   await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')
-  if (process.env.TEST_SITE) await phone.goto(await decode(host, '#pinCode'))
-  else {
-    await host.click('#invite')
-    const offer = await decode(host)
-    await phone.goto(offer.startsWith('http') ? offer : url + '#join=' + offer)
-    const answer = await decode(phone)
-    await host.locator('#manual').evaluate((el) => (el.open = true))
-    await host.fill('#input', answer)
-    await host.click('#accept')
-  }
+  await phone.goto(await decode(host, '#pinCode'))
   await phone.getByText('已直连', { exact: true }).waitFor({ timeout: 22000 })
   await phone.waitForSelector('#songs .row')
   await phone.waitForSelector('#name')
@@ -187,7 +214,7 @@ try {
   await phone.click('#save')
   await phone.getByText('请填写昵称').waitFor()
   await phone.click('#close')
-  await phone.getByRole('button', { name: '点歌 星光' }).click()
+  await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('确认并点歌').waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
   await phone.fill('#name', '测试')
@@ -214,7 +241,25 @@ try {
   const [lx] = await Promise.all([host.waitForEvent('popup'), host.click('#lxSite')])
   assert.equal(lx.url(), 'https://lxmusic.toside.cn/')
   await lx.close()
-  for (const selector of ['#sourceJM', '#sourceYT', '#sourceBV', '#sourceQQ']) {
+  assert.deepEqual(localRequests, [])
+  await host.click('#lxPlay')
+  await host.locator('#lxStatus').filter({ hasText: '未连接' }).waitFor()
+  localAvailable = true
+  await host.click('#lxPlay')
+  await host.locator('#before').filter({ hasText: '本机测试' }).waitFor()
+  await host.waitForSelector('#lxReturn:visible')
+  assert.ok(!(await phone.textContent('body')).includes('本机测试'))
+  assert.ok(
+    await host.evaluate(() => !localStorage.getItem('ktvtower.host.v1').includes('本机测试'))
+  )
+  await host.click('#lxReturn')
+  await host.click('#lxPlay')
+  await host.waitForSelector('#lxPause:enabled')
+  await host.click('#lxPause')
+  await host.waitForSelector('#lxPlay:visible')
+  assert.ok(localRequests.includes('/play') && localRequests.includes('/pause'))
+  assert.equal(await host.textContent('#line'), '等待点歌')
+  for (const selector of ['#sourceJM', '#sourceYT', '#sourceQQ']) {
     await host.uncheck(selector)
     await host.check(selector)
   }
@@ -265,6 +310,8 @@ try {
   assert.equal(await phone.inputValue('#search'), '周杰伦')
   await phone.fill('#search', 'zjl qt')
   assert.equal(await phone.locator('#songs .row').count(), 2)
+  assert.equal(await phone.locator('#songs .row').filter({ hasText: '哔哩哔哩' }).count(), 0)
+  assert.equal(await host.locator('#sourceBV').count(), 0)
   const yt = phone.getByRole('button', { name: /点歌 晴天 .*YouTube/ })
   await yt.click()
   await host.locator('#title').filter({ hasText: '晴天 · 周杰伦' }).waitFor({ state: 'attached' })
@@ -280,22 +327,25 @@ try {
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('MV 歌词请查看大屏').waitFor()
   await phone.fill('#search', '林俊傑 修煉愛情')
-  await phone.getByRole('button', { name: /点歌 修炼爱情 .*哔哩哔哩/ }).click()
+  await phone.getByRole('button', { name: /点歌 修炼爱情 .*QQ 音乐/ }).click()
   await host.locator('#upNext').filter({ hasText: '修炼爱情' }).waitFor({ state: 'attached' })
+  assert.equal(await host.textContent('#mvTitle'), '晴天')
+  assert.equal(await host.textContent('#mvSinger'), '合唱测试')
+  assert.equal(await host.textContent('#mvNext'), '修炼爱情')
   await phone.fill('#search', '')
   await phone.click('[data-mode=lyrics]')
   assert.equal(await phone.locator('#songs .row').count(), 3)
-  await phone.getByRole('button', { name: '点歌 星光' }).click()
+  await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('已点 2').waitFor()
   await phone.click('#pending')
   await phone.getByRole('button', { name: '撤回' }).last().click()
   await phone.getByText('已点 1').waitFor()
   await phone.click('#sung')
-  await phone.locator('#songs strong').filter({ hasText: '星光' }).waitFor()
+  await phone.locator('#songs strong').filter({ hasText: '测试乙' }).waitFor()
   await phone.click('#waiting')
   await phone.getByRole('button', { name: '撤回' }).waitFor()
   await phone.click('#pick')
-  await phone.getByRole('button', { name: '点歌 星光' }).click()
+  await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('已点 2').waitFor()
   await phone.click('[data-mode=all]')
   await phone.fill('#search', '示例')
@@ -313,6 +363,10 @@ try {
   await phone.getByText('已点 4').waitFor()
   await host.click('#settings')
   await host.click('#platforms summary')
+  const count = localRequests.length
+  await host.click('#lxPlay')
+  await host.locator('#lxStatus').filter({ hasText: '歌单播完' }).waitFor()
+  assert.equal(localRequests.length, count)
   await host.uncheck('#sourceQQ')
   await host.click('#close')
   await phone.waitForFunction(
@@ -328,19 +382,24 @@ try {
     [1440, 900],
   ]) {
     await host.setViewportSize({ width, height })
+    if (width === 320 || width === 667)
+      await host.screenshot({
+        path: 'test-results/video-' + width + '.png',
+        mask: [host.locator('#pinCode')],
+      })
     assert.ok(
       await host.evaluate(() => {
         const frame = document.querySelector('iframe').getBoundingClientRect()
         const rects = [
-          ...document.querySelectorAll('#pin,#videoNext,#settings,#fullscreen,#videoNote,#invite'),
+          ...document.querySelectorAll('#pin,header .brand,#settings,#videoInfo div,#invite'),
         ]
           .filter((el) => el.offsetWidth)
           .map((el) => el.getBoundingClientRect())
         return (
-          (innerWidth > innerHeight
-            ? frame.height === innerHeight &&
-              frame.width >= innerWidth * (innerWidth < 800 ? 0.8 : 0.9)
-            : frame.width === innerWidth) &&
+          frame.width === innerWidth &&
+          frame.height >= innerHeight * 0.8 &&
+          frame.top === document.querySelector('header').getBoundingClientRect().bottom &&
+          document.querySelector('header .mark').offsetWidth > 0 &&
           rects.every(
             (r, i) =>
               r.left >= 0 &&
@@ -362,14 +421,17 @@ try {
     assert.ok(
       await host.evaluate(
         () =>
-          document.querySelector('iframe').getBoundingClientRect().right <
-          document.querySelector('#pin').getBoundingClientRect().left
+          document.querySelector('iframe').getBoundingClientRect().top >
+          document.querySelector('#pin').getBoundingClientRect().bottom
       )
     )
   assert.equal(
     await host.evaluate(() => localStorage.getItem('ktvtower.host.v1').includes('si=private')),
     false
   )
+  await phone.fill('#search', '')
+  await phone.getByRole('button', { name: '点歌 测试甲' }).click()
+  await phone.getByText('已点 5').waitFor()
   await host.reload()
   await host.waitForSelector('#hint:visible')
   assert.equal(await host.locator('iframe').count(), 0)
@@ -386,15 +448,16 @@ try {
   await frame.evaluate(() => emit('onError', 101))
   await host.getByText(/此视频无法嵌入/).waitFor()
   await frame.evaluate(() => emit('onStateChange', 0))
-  await host.waitForSelector('iframe[src*="bilibili.com"]')
+  await host.waitForSelector('iframe[src*="v.qq.com"]')
   assert.equal(await host.isVisible('#videoNote'), false)
-  const bv = new URL(await host.getAttribute('#videoFrame iframe', 'src'))
-  assert.equal(bv.hostname, 'player.bilibili.com')
-  assert.equal(bv.searchParams.get('p'), '1')
-  await host.waitForTimeout(950)
-  await host.click('#settings')
-  await host.click('#localSkip')
-  await host.locator('#title').filter({ hasText: '星光' }).waitFor()
+  assert.equal(await host.textContent('#mvTitle'), '修炼爱情')
+  const firstQQ = host.frames().find((f) => f.url().startsWith('https://v.qq.com/'))
+  await firstQQ.waitForFunction(() => window.actions?.includes('VIDEO_END'))
+  await firstQQ.evaluate(() => {
+    emit('VIDEO_PLAYING')
+    emit('VIDEO_END')
+  })
+  await host.locator('#title').filter({ hasText: '测试乙' }).waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
   await host.waitForSelector('#lyricBox:visible')
   await host.waitForTimeout(950)
@@ -416,13 +479,36 @@ try {
     new URL(await host.getAttribute('iframe', 'src')).searchParams.get('vid'),
     'TestVideo01'
   )
+  const qq = host.frames().find((f) => f.url().startsWith('https://v.qq.com/'))
+  await qq.waitForFunction(() => window.actions?.includes('VIDEO_END'))
+  await qq.evaluate(() => {
+    emit('VIDEO_END')
+    emit('VIDEO_PLAYING')
+    emit('AD_END')
+    emit('VIDEO_END', 'wrong')
+  })
+  await host.waitForTimeout(600)
+  assert.equal(await host.textContent('#mvTitle'), '综合测试')
+  await qq.evaluate(() => {
+    emit('VIDEO_END')
+    emit('error')
+  })
+  await host.waitForSelector('#videoNote:visible')
+  await host.waitForTimeout(600)
+  assert.equal(await host.textContent('#mvTitle'), '综合测试')
+  await qq.evaluate(() => {
+    emit('VIDEO_PLAYING')
+    emit('VIDEO_END')
+    emit('VIDEO_END')
+  })
+  await host.locator('#title').filter({ hasText: '测试甲' }).waitFor()
   await host.waitForTimeout(950)
   await host.click('#settings')
   await host.click('#localSkip')
   await host.waitForSelector('#first:visible')
   assert.deepEqual(errors, [])
   console.log(
-    'Passed: mobile MV queue, simulated YouTube controls, room restore, manual Bilibili skip and return to lyrics, optional simulated Jamendo'
+    'Passed: mobile MV queue, simulated YouTube controls, room restore, automatic YouTube and Tencent transitions and return to lyrics, optional simulated Jamendo'
   )
 } finally {
   for (const b of browsers) await b.close()

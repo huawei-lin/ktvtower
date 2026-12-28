@@ -1,5 +1,5 @@
 import groups from './songbook.json' with { type: 'json' }
-import { media } from '../../shared/media.js'
+import { media, providers, videoProviders } from '../../shared/media.js'
 
 const compact = (value) =>
   value
@@ -46,27 +46,25 @@ const catalog = groups.flatMap(({ artist, aliases, songs }) => {
 const byId = new Map(catalog.map((track) => [track.id, track]))
 export const singers = groups.map((group) => group.artist)
 export const publishedSong = (id) => byId.get(id)
-const originals = {
-  night: '晚風來信 wanfenglaixin wflx',
-  neon: '星光 xingguang xg',
-  dawn: '藍色海面 lansehaimian lshm',
-}
 // Keep distinct editions, but never display the same canonical ID twice.
 export function searchSongs(tracks, query = '', mode = 'all', online = []) {
   const room = tracks
     .filter((t) => !byId.has(t.id))
-    .map((t) => ({ ...t, names: keys(t.title, originals[t.id]), singer: keys(t.artist) }))
+    .map((t) => ({ ...t, names: keys(t.title), singer: keys(t.artist) }))
   const options = new Map([...room, ...catalog].map((t) => [t.id, t]))
   for (const t of online)
-    if (!options.has(t.id))
+    if (options.has(t.id) && t.definition)
+      options.set(t.id, { ...options.get(t.id), definition: t.definition })
+    else if (!options.has(t.id))
       options.set(t.id, { ...t, names: keys(t.title), singer: keys(t.artist) })
   const words = query.trim().split(/\s+/).map(compact).filter(Boolean)
   if (query.trim() && !words.length) return []
   const found = []
   for (const item of options.values()) {
     if (
+      (item.provider && !providers.includes(item.provider)) ||
       (mode === 'lyrics' && !item.lyrics) ||
-      (mode === 'mv' && !['yt', 'bv', 'qq'].includes(item.provider))
+      (mode === 'mv' && !videoProviders.includes(item.provider))
     )
       continue
     let rank = 0
@@ -85,12 +83,22 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
     if (online.some((x) => x.id === item.id))
       rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
     if (!Number.isFinite(rank)) continue
-    const order = item.lyrics
-      ? words.length
-        ? -1
-        : 1.5
-      : (favorites.get(item.title) ?? 100) + (item.provider === 'bv' ? 20 : 0)
-    found.push({ item, rank, order })
+    const order = item.lyrics ? (words.length ? -1 : 1.5) : (favorites.get(item.title) ?? 100)
+    // Prefer confirmed HD. Labels are a weaker signal when a catalog does not
+    // publish a definition. Thumbnail dimensions say nothing about the video.
+    const quality =
+      item.definition === 'hd'
+        ? 3
+        : item.definition === 'sd'
+          ? 0
+          : /(?:^|[^a-z0-9])(?:4k|8k|2160p|1080p|720p|hd|uhd)(?![a-z0-9])|高清|超清/i.test(
+                item.title
+              )
+            ? 2
+            : 1
+    found.push({ item, rank, order, quality })
   }
-  return found.sort((a, b) => a.rank - b.rank || a.order - b.order).map((x) => x.item)
+  return found
+    .sort((a, b) => a.rank - b.rank || b.quality - a.quality || a.order - b.order)
+    .map((x) => x.item)
 }

@@ -1,5 +1,5 @@
 import { sify } from 'chinese-conv'
-import { media, parseShare, validQuery } from '../../shared/media.js'
+import { media, parseShare, validQuery, providers } from '../../shared/media.js'
 
 async function json(url, signal, options) {
   const response = await fetch(url, {
@@ -34,15 +34,10 @@ async function vocal(q, signal, enabled) {
   for (const row of data.items) {
     for (const pv of row.pvs || []) {
       if (pv.disabled) continue
-      const id =
-        pv.service === 'Youtube'
-          ? 'yt:' + pv.pvId
-          : pv.service === 'Bilibili'
-            ? 'bv:' + pv.pvId + ':1'
-            : null
+      if (pv.service !== 'Youtube') continue
+      const id = 'yt:' + pv.pvId
       if (!enabled.includes(media(id)?.provider)) continue
       tracks.push({ id, title: row.name, artist: row.artistString, source: 'VocaDB' })
-      break
     }
   }
   return { tracks }
@@ -97,7 +92,8 @@ async function videos(q, signal) {
 }
 export function resultTrack(row) {
   const track = media(row?.id, row?.title)
-  if (!track || !row.title) return
+  if (!track || !providers.includes(track.provider) || !row.title) return
+  if (['hd', 'sd'].includes(row.definition)) track.definition = row.definition
   if (row.artist && row.artist !== track.artist && typeof row.artist === 'string') {
     track.artist = media(track.id, row.artist).title.slice(0, 48)
     track.label = track.title + ' · ' + track.artist
@@ -145,7 +141,7 @@ export function searchFor(peer, touch) {
             body: JSON.stringify({ q, mv: !!mv, enabled }),
           })
         )
-      if (enabled.includes('yt') || enabled.includes('bv')) queries.push(vocal(q, signal, enabled))
+      if (enabled.includes('yt')) queries.push(vocal(q, signal, enabled))
       if (enabled.includes('yt')) queries.push(videos(q, signal))
       if (!queries.length) return reply([], true, false)
       let left = queries.length,
@@ -160,7 +156,13 @@ export function searchFor(peer, touch) {
               .map(resultTrack)
               .filter((t) => t && enabled.includes(t.provider))
               .slice(0, 32)
-              .map(({ id, title, artist, source }) => ({ id, title, artist, source }))
+              .map(({ id, title, artist, source, definition }) => ({
+                id,
+                title,
+                artist,
+                source,
+                definition,
+              }))
           } catch {
             partial = true
           }

@@ -45,6 +45,8 @@ export function verify() {
     'github',
     'licence',
     'kick',
+    'grant',
+    'revoke',
     'lxSite',
     '#guide',
     '#faq',

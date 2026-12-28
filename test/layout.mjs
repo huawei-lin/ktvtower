@@ -1,3 +1,4 @@
+import { mockCatalog } from './silence.mjs'
 import { mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
@@ -59,7 +60,7 @@ try {
   await mkdir('test-results', { recursive: true })
   await p.goto(url)
   p.setDefaultTimeout(7000)
-  assert.equal(await p.textContent('#homeHint'), '建议用电脑创建房间，手机扫码或打开邀请链接加入')
+  assert.equal(await p.textContent('#homeHint'), '仅限电脑创建房间，手机扫码或打开邀请链接加入')
   await p.context().route('https://github.com/**', (r) => r.fulfill({ body: 'GitHub' }))
   const [repository] = await Promise.all([p.waitForEvent('popup'), p.click('.source')])
   assert.equal(new URL(repository.url()).pathname, '/huawei-lin/ktvtower')
@@ -74,9 +75,10 @@ try {
     assert.equal(await b.locator('b').textContent(), await p.textContent('#demoTitle'))
   }
   await p.waitForSelector('#demoMV:visible')
+  assert.ok((await p.getAttribute('#demoMV', 'src')).includes('m4nu_F_9dWU'))
+  await p.getByRole('button', { name: '预览 江南' }).click()
+  await p.waitForSelector('#demoMV:visible')
   assert.ok((await p.getAttribute('#demoMV', 'src')).includes('G97_rOdHcnY'))
-  await p.getByRole('button', { name: '预览 星光' }).click()
-  assert.equal(await p.isVisible('#demoMV'), false)
   for (const heading of await p.locator('#faq summary').all()) {
     await heading.click()
     assert.ok(await heading.evaluate((e) => e.parentElement.open))
@@ -106,6 +108,29 @@ try {
     assert.equal(await p.locator('#joinRoom,#raw').count(), 0)
     assert.equal(await p.locator('.homeActions button').count(), 1)
   }
+  for (const userAgent of [
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148',
+    'Mozilla/5.0 (Linux; Android 14) Chrome/132.0 Mobile Safari/537.36',
+  ]) {
+    const mobile = await browser.newPage({
+      userAgent,
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+      ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
+    })
+    await mockArt(mobile)
+    await mobile.goto(url)
+    await mobile.waitForSelector('#homeHint.phoneHint:visible')
+    await mobile.setViewportSize({ width: 844, height: 390 })
+    assert.ok(!(await mobile.isVisible('#createRoom')))
+    await mobile.evaluate(() => document.querySelector('#createRoom').click())
+    assert.ok(await mobile.evaluate(() => !localStorage.getItem('ktvtower.host.v1')))
+    await mobile.goto(url + '#r=invalid')
+    await mobile.click('#phoneHome')
+    await mobile.waitForSelector('#homeHint.phoneHint:visible')
+    await mobile.close()
+  }
   await p.setViewportSize({ width: 320, height: 568 })
   await p.click('#createRoom')
   await p.waitForSelector('#roomNumber:visible')
@@ -127,7 +152,7 @@ try {
     await inspect('#panel', 'h2,.help,button')
     await p.click('#cancelEnd')
     await p.click('#invite')
-    await p.waitForSelector(process.env.TEST_SITE ? '#roomLink:visible' : '#code:visible')
+    await p.waitForSelector('#roomLink:visible')
     const disclosure = p.locator('#panel details:not([open]) summary')
     if (await disclosure.count()) await disclosure.click()
     await inspect('#panel', 'h2, #status, #summary, button, .help, summary')
@@ -138,7 +163,7 @@ try {
   await p.click('#manage')
   await p.getByText('还没有手机加入').waitFor()
   await p.click('#close')
-  await p.click('#info')
+  await p.click('#settings')
   await p.waitForSelector('#end')
   await p.keyboard.press('Escape')
   assert.equal(await p.isVisible('#panel'), false)
@@ -162,37 +187,34 @@ try {
     )
     await p.click('#copyLink')
     await p.getByText(/复制失败/).waitFor()
-    await p.click('#panel summary')
-    await p.click('#toggle')
-    await p.waitForSelector('#pin', { state: 'hidden' })
-    await p.click('#panel summary')
-    await p.click('#toggle')
-    await p.waitForSelector('#roomLink:visible')
+    assert.ok((await p.inputValue('#shareText')).startsWith(url + '#r='))
     await p.click('#close')
     await p.click('#pin')
     await p.waitForSelector('#roomLink:visible')
     await p.click('#close')
     await p.click('#settings')
     await p.click('#dialogQR')
-    await p.click('#other')
   }
-  await p.waitForSelector('#code:visible')
-  const first = await p.inputValue('#output')
-  await p.click('#refresh')
-  await p.waitForSelector('#code:visible')
-  assert.ok(first !== (await p.inputValue('#output')))
-  if (!(await p.isVisible('#copy'))) await p.click('#manual summary')
-  await p.click('#copy')
-  await p.waitForSelector('#toast:visible')
-  await p.fill('#input', 'invalid')
-  await p.click('#accept')
-  assert.equal(await p.isVisible('#panel'), true)
+  await p.waitForSelector('#roomLink:visible')
+  assert.equal(await p.locator('#other,#toggle,#camera').count(), 0)
   await p.click('#close')
-  await p.click('#try')
+  assert.equal(await p.locator('#try').count(), 0)
+  assert.equal(await p.textContent('#line'), '等待点歌')
+  assert.equal(await p.isVisible('footer'), false)
+  await mockCatalog(p)
+  await p.addInitScript(() => {
+    const key = 'ktvtower.host.v1'
+    const room = JSON.parse(localStorage.getItem(key))
+    if (!room) return
+    room.playlist = { queue: [], history: [], current: { id: 'silence0', name: '测试' } }
+    localStorage.setItem(key, JSON.stringify(room))
+  })
+  await p.reload()
+  await p.click('#hint')
   await p.waitForFunction(() => !document.querySelector('audio').paused)
   await p.click('#seek')
   await p.waitForFunction(() => document.querySelector('audio').currentTime > 10)
-  await p.click('#settings')
+  await p.click('#info')
   await p.click('#volume')
   assert.ok(await p.evaluate(() => document.querySelector('audio').volume < 0.7))
   await p.click('#early')

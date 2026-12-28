@@ -4,7 +4,10 @@ export async function identify(page, name) {
   assert.equal(await page.inputValue('#name'), '')
   await page.fill('#name', name)
   await page.click('#save')
-  assert.equal(await page.textContent('#nickname span'), name)
+  await page.waitForFunction(
+    (value) => document.querySelector('#nickname span').textContent === value,
+    name
+  )
 }
 export async function mockArt(page) {
   await page.route(/^https:\/\/(i\.ytimg\.com|puui\.qpic\.cn)\//, (r) =>

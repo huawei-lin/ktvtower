@@ -3,6 +3,7 @@ import { $ } from '../ui.js'
 
 // Keep the third-party player in its own origin, away from host storage and room secrets.
 export function createVideo(track, position, volume, changed, ended) {
+  const tencent = track.provider === 'qq'
   const manual = track.provider !== 'yt'
   const url = frameURL(track.id, location.origin, position)
   const frame = document.createElement('iframe')
@@ -19,7 +20,7 @@ export function createVideo(track, position, volume, changed, ended) {
     position,
     paused: false,
     manual,
-    notice: manual ? '在视频中控制播放，结束后请手动切歌' : '正在加载视频…',
+    notice: '正在加载视频…',
     play() {
       desired = true
       command('playVideo')
@@ -39,6 +40,7 @@ export function createVideo(track, position, volume, changed, ended) {
     destroy() {
       closed = true
       clearInterval(timer)
+      clearTimeout(endTimer)
       clearTimeout(timeout)
       window.removeEventListener('message', receive)
       frame.remove()
@@ -64,8 +66,54 @@ export function createVideo(track, position, volume, changed, ended) {
     $('videoNote').textContent = alert ? notice : ''
     changed()
   }
+  // Tencent embeds send structured messages. Only a playing main video can
+  // advance the queue. Some failures send VIDEO_END immediately before error.
+  let playing = false,
+    endTimer
+  function receiveTencent(data) {
+    if (data?.playerSpecifyId !== url.searchParams.get('playerSpecifyId')) return
+    if (data.type === 'ready') {
+      clearTimeout(endTimer)
+      playing = false
+      ready = true
+      for (const action of [
+        'VIDEO_PLAYING',
+        'VIDEO_END',
+        'VIDEO_AUTOPLAY_BLOCKED',
+        'error',
+        'timeupdate',
+      ])
+        frame.contentWindow.postMessage({ type: 'listen', action }, url.origin)
+      return
+    }
+    if (!ready || data.type !== 'listen') return
+    if (data.action === 'timeupdate') {
+      const time = data.args?.[0]?.currentTime
+      if (Number.isFinite(time) && time >= 0) player.position = time
+    } else if (data.action === 'VIDEO_PLAYING') {
+      clearTimeout(timeout)
+      clearTimeout(endTimer)
+      playing = true
+      status('MV 歌词请查看大屏', false)
+    } else if (data.action === 'VIDEO_END' && playing) {
+      playing = false
+      endTimer = setTimeout(() => {
+        if (!closed) ended()
+      }, 500)
+    } else if (data.action === 'error' || data.action === 'VIDEO_AUTOPLAY_BLOCKED') {
+      playing = false
+      clearTimeout(endTimer)
+      clearTimeout(timeout)
+      status(
+        data.action === 'error' ? '视频加载失败，请在手机选择其他版本' : '请在视频中点击播放',
+        true,
+        true
+      )
+    }
+  }
   function receive(event) {
     if (closed || event.source !== frame.contentWindow || event.origin !== url.origin) return
+    if (tencent) return receiveTencent(event.data)
     let data
     try {
       data = JSON.parse(event.data)
@@ -79,7 +127,7 @@ export function createVideo(track, position, volume, changed, ended) {
       for (const type of ['onStateChange', 'onError', 'onAutoplayBlocked'])
         command('addEventListener', [type])
       player.volume(volume)
-      if (desired !== null) command(desired ? 'playVideo' : 'pauseVideo')
+      command(desired === false ? 'pauseVideo' : 'playVideo')
     }
     if (data.event === 'onError' || data.event === 'onAutoplayBlocked') {
       clearTimeout(timeout)
@@ -97,15 +145,20 @@ export function createVideo(track, position, volume, changed, ended) {
       if (Number.isFinite(info?.currentTime)) player.position = info.currentTime
     } else if (data.event !== 'onStateChange') return
     const state = data.event === 'onStateChange' ? info : info?.playerState
-    if (state === 0) {
+    if (state === 0 && playing) {
+      playing = false
       clearTimeout(timeout)
       ended()
     } else if (state === 1 || state === 2) {
+      if (state === 1) playing = true
       clearTimeout(timeout)
       status(state === 1 ? 'MV 歌词请查看大屏' : '已暂停 · 可用手机继续播放', state === 2)
     }
   }
-  if (!manual) {
+  if (tencent) {
+    window.addEventListener('message', receive)
+    timeout = setTimeout(() => status('如未自动接歌，请在手机切歌', false), 10000)
+  } else if (!manual) {
     window.addEventListener('message', receive)
     const listen = () => post({ event: 'listening' })
     frame.onload = () => {

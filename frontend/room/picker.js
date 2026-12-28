@@ -21,8 +21,8 @@ export function picker(root, render, send, recommend = false, enabled) {
       'beforebegin',
       '<h3>精选 MV</h3><p class="help">按曲目推荐，点 ＋ 加入歌单</p>'
     )
-    return (tracks) =>
-      tracks.length
+    return (tracks, ready) =>
+      ready
         ? searchSongs(tracks, '', 'mv')
             .filter((t) => enabled().includes(t.provider))
             .slice(0, 20)
@@ -136,7 +136,9 @@ export function picker(root, render, send, recommend = false, enabled) {
     limit += 24
     render()
   }
-  function results(tracks) {
+  function results(tracks, ready) {
+    filters.querySelector('[data-mode=lyrics]').hidden = !tracks.some((t) => t.lyrics)
+
     const browse = mode === 'singer'
     root.hidden = browse
     $('searchTools').hidden = browse
@@ -144,12 +146,12 @@ export function picker(root, render, send, recommend = false, enabled) {
       more.hidden = true
       return []
     }
-    const results = tracks.length
+    const results = ready
       ? searchSongs(tracks, input.value, mode, online).filter(
           (t) => !t.provider || enabled().includes(t.provider)
         )
       : []
-    $('matches').textContent = !tracks.length
+    $('matches').textContent = !ready
       ? ''
       : (input.value.trim() ? '找到 ' + results.length + ' 首' : '共 ' + results.length + ' 首') +
         ' · 点 ＋ 排歌'

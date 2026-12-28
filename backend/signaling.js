@@ -17,6 +17,14 @@ export class Pairing extends DurableObject {
     const match = route(request)
     if (!match) return new Response(null, { status: 404 })
     const status = admit(this.ctx, match[2])
+    // Browsers hide failed upgrade status codes. Distinguish a missing host
+    // from a network error without exposing a room-number lookup endpoint.
+    if (status === 404 && !match[2].startsWith('up-')) {
+      const [client, server] = Object.values(new WebSocketPair())
+      server.accept()
+      server.close(4404)
+      return new Response(null, { status: 101, webSocket: client })
+    }
     if (status) return new Response(null, { status })
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server, [match[2]])

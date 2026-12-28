@@ -760,3 +760,15 @@ body:not(.landing) #home {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+#homeHint.phoneHint {
+  margin: 20px auto 8px;
+  padding: 12px 16px;
+  max-width: 26em;
+  color: #eee8ff;
+  background: #b090fb12;
+  border: 1px solid #ccb3ff33;
+  border-radius: 14px;
+  line-height: 1.65;
+  text-wrap: balance;
+}

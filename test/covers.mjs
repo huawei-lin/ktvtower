@@ -50,10 +50,10 @@ try {
   await host.waitForFunction(
     () =>
       [...document.querySelectorAll('#demoSongs img')].filter((img) => img.naturalWidth >= 300)
-        .length === 3
+        .length === 4
   )
   await host.screenshot({ path: 'test-results/preview-original.png' })
-  for (const name of ['光年之外', '告白气球', '江南']) {
+  for (const name of ['光年之外', '告白气球', '江南', '遇见']) {
     await host.getByRole('button', { name: '预览 ' + name }).click()
     await host.waitForFunction(
       () =>
@@ -78,6 +78,10 @@ try {
   assert.ok(code.startsWith(site + '#r='))
   await phone.goto(code)
   await identify(phone, '封面验证')
+  assert.equal(await host.locator('#try').count(), 0)
+  await phone.waitForSelector('#songs .row')
+  assert.equal(await phone.isVisible('[data-mode=lyrics]'), false)
+  assert.equal(await host.textContent('#line'), '等待点歌')
   for (const q of ['泡沫', 'Yesterday']) {
     await phone.fill('#search', q)
     await phone.press('#search', 'Enter')

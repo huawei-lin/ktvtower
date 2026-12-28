@@ -1,5 +1,5 @@
-import { displayName } from '../../shared/name.js'
-import { media } from '../../shared/media.js'
+import { displayName, nameKey } from '../../shared/name.js'
+import { media, providers } from '../../shared/media.js'
 
 // Only the host owns this state. A peer identity is bound to its data channel.
 export class Room {
@@ -17,7 +17,7 @@ export class Room {
   skipAfter = 0
 
   claimControl(peer, cmd) {
-    if (!this.canControl(peer)) return '仅房主可控歌'
+    if (!this.canControl(peer)) return '仅房主和管理员可控歌'
     if (!this.current || cmd.id !== this.current.seq) return '当前歌曲已切换'
     if (cmd.control !== this.control) return '播放状态已更新，请重试'
     this.control++
@@ -51,11 +51,16 @@ export class Room {
     } else if (op === 'name' && guest) {
       const name = displayName(cmd.value)
       if (!name) return '请先填写昵称'
+      const key = nameKey(name)
+      for (const other of this.guests.values()) {
+        if (guest !== other && nameKey(other.name) === key) return '昵称已被使用，请换一个'
+      }
       guest.name = name
+      for (const entry of [this.current, ...this.queue]) if (entry?.peer === peer) entry.name = name
     } else if (op === 'add') {
       if (guest && !guest.name) return '请先填写昵称'
-      if (!this.tracks.length) return '大屏正在加载曲库，请稍后再点'
       const extra = media(id, cmd.value)
+      if (extra && !providers.includes(extra.provider)) return '此版本不支持自动接歌'
       const known = this.tracks.some((t) => t.id === id)
       if (!known && !extra) return '未找到歌曲'
       if (this.current?.id === id || this.queue.some((t) => t.id === id)) return '这首歌已点过'
@@ -69,7 +74,7 @@ export class Room {
       const i = this.queue.findIndex((item) => item.seq === id)
       if (i < 0) return '歌曲已不在队列'
       if (op === 'top' ? !this.canControl(peer) : !owner && this.queue[i].peer !== peer)
-        return '仅房主可操作'
+        return '仅房主和管理员可操作'
       if (op === 'top' && cmd.order !== this.order) return '队列已变动，请重新选择要顶的歌'
       const [item] = this.queue.splice(i, 1)
       if (op === 'top') {
@@ -92,7 +97,12 @@ export class Room {
     if (Array.isArray(saved.media)) {
       for (const item of saved.media.slice(0, 55)) {
         const track = media(item?.id, item?.title)
-        if (track && !this.tracks.some((t) => t.id === track.id)) this.tracks.push(track)
+        if (
+          track &&
+          providers.includes(track.provider) &&
+          !this.tracks.some((t) => t.id === track.id)
+        )
+          this.tracks.push(track)
       }
     }
     const valid = new Set(this.tracks.map((t) => t.id))

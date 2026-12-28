@@ -1,17 +1,16 @@
-import { random } from '../../shared/sealed.js'
 import { claimHost, hostSession, remembered } from '../session.js'
 import { home } from '../home/home.js'
 import { $, modal, close, icon, toast } from '../ui.js'
-import { invitations } from './invitation.js'
-import { quickJoin } from './quick.js'
+import { invitations, copyInvite } from './invitation.js'
+import { quickJoin, validInvitation, checkRoom } from './quick.js'
 import { landscape } from '../landscape.js'
-import { invite, connect } from './pair.js'
 import { catalog } from './catalog.js'
-import { artwork, media } from '../../shared/media.js'
+import { artwork, media, providers, videoProviders } from '../../shared/media.js'
 import { displayName } from '../../shared/name.js'
 import { searchFor, stopSearches } from './online.js'
 import { openMembers, updateMembers } from './members.js'
 import { picker, lookup } from './picker.js'
+import { desktopPlayer } from './lx.js'
 import { createVideo } from './video.js'
 import { lines } from './lyrics.js'
 
@@ -36,6 +35,7 @@ function enterStage() {
 }
 // Browsing the homepage keeps the same worker, invitation and peer connections.
 function browseHome() {
+  if (lx.active) lx.dispose()
   close()
   if (state.current) {
     pendingSeek = position()
@@ -56,11 +56,7 @@ function browseHome() {
 }
 function resumeRoom() {
   if (!checkExpiry()) return
-  history.replaceState(
-    null,
-    '',
-    location.pathname + location.search + (session.data.offline ? '#offline' : '')
-  )
+  history.replaceState(null, '', location.pathname + location.search)
   enterStage()
   document.body.classList.add('hosting')
   wake()
@@ -68,15 +64,14 @@ function resumeRoom() {
 }
 const audio = $('audio')
 let library = new Map()
-const providers = ['yt', 'bv', 'qq', 'jm']
 let enabled = providers,
   hasJamendo = false
-let previewTrack
+
 const peers = new Map(),
   offsets = new Map()
-let joinCode = location.hash.startsWith('#join=') ? location.hash.slice(6) : ''
+let shareUrl
 let sharedCode = location.hash.startsWith('#r=') ? location.hash.slice(3) : ''
-const guest = !!(joinCode || sharedCode)
+const guest = location.hash.startsWith('#r=')
 // A visual label only. Each invitation has independent routing and key material.
 let roomNumber,
   session,
@@ -138,15 +133,21 @@ function kick(id, actor = 'host') {
   admission.configure(session.data.locked, session.data.localOnly)
   notify('已移除成员，旧邀请已失效')
 }
-function register(id, admin, peer) {
+function setManager(id, value) {
+  const member = members.get(id)
+  if (!member || !member.name || member.admin === value) return
+  member.admin = value
+  worker.postMessage({ type: 'manager', peer: id, admin: value })
+  peers.get(id).send({ type: 'role', admin: value })
+  publishMembers()
+  toast(value ? '已设为管理员' : '已撤销管理员权限')
+}
+function register(id, peer) {
   if (!checkExpiry()) {
     peer.stop()
     return
   }
   peers.set(id, peer)
-  const welcome = () => peer.send({ type: 'welcome', id, admin, roomNumber, enabled })
-  welcome()
-  worker.postMessage({ type: 'join', peer: id, admin })
   const search = searchFor(peer, () => session.touch())
   function leave() {
     if (peers.get(id) !== peer) return
@@ -156,7 +157,18 @@ function register(id, admin, peer) {
     worker.postMessage({ type: 'leave', peer: id })
     publishMembers()
   }
-  const member = { id, admin, number: ++memberNumber, name: '', leave }
+  const member = { id, admin: false, number: ++memberNumber, name: '', leave }
+  const welcome = () =>
+    peer.send({
+      type: 'welcome',
+      id,
+      admin: member.admin,
+      roomNumber,
+      enabled,
+      url: admission.url(),
+    })
+  welcome()
+  worker.postMessage({ type: 'join', peer: id, admin: false })
   members.set(id, member)
   publishMembers()
   let windowStart = 0,
@@ -171,20 +183,18 @@ function register(id, admin, peer) {
       if (++burst > 12 || JSON.stringify(cmd).length > 512) return
       if (cmd.op === 'hello') {
         welcome()
-        if (admin) publishMembers()
+        if (member.admin) publishMembers()
         return
       }
+      if (lx.active && ['add', 'next', 'pause', 'resume', 'restart'].includes(cmd.op))
+        return peer.send({ type: 'notice', message: '大屏正在使用 LX Music，已暂停网页点歌' })
       const requested = cmd.op === 'add' && media(cmd.id)
       if (requested && !enabled.includes(requested.provider))
         return peer.send({ type: 'notice', message: '房主已关闭该音乐来源' })
-      if (cmd.op === 'kick') return admin ? kick(cmd.id, id) : undefined
+      if (cmd.op === 'kick') return member.admin ? kick(cmd.id, id) : undefined
       if (cmd.op === 'search')
         return search.run(cmd, hasJamendo ? enabled : enabled.filter((p) => p !== 'jm'))
       if (cmd.op === 'cancelSearch') return search.cancel()
-      if (cmd.op === 'name' && displayName(cmd.value)) {
-        member.name = displayName(cmd.value)
-        publishMembers()
-      }
       worker.postMessage({ type: 'command', peer: id, cmd })
     },
     leave,
@@ -202,22 +212,28 @@ function publishLibrary() {
   }))
   worker.postMessage({ type: 'library', tracks, saved: restoring })
 }
+const lx = desktopPlayer(() => {
+  if (!leaving) tick()
+})
 let video
 const paused = () => video?.paused ?? audio.paused
 const position = () => video?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
 function savePlayback() {
-  if (leaving || !session || !state.tracks.length) return
+  if (leaving || !session || !state.ready) return
   session.capture(state, position())
 }
-function host(saved, offline) {
-  session = hostSession(saved, offline)
+function host(saved) {
+  session = hostSession(saved)
   lookup('sources')
     .then((info) => {
       hasJamendo = !!info.jamendo
     })
     .catch(() => {})
-  if (Array.isArray(session.data.enabled))
+  if (Array.isArray(session.data.enabled)) {
     enabled = providers.filter((p) => session.data.enabled.includes(p))
+    if (session.data.enabled.includes('bv') && !enabled.some((p) => videoProviders.includes(p)))
+      enabled.push('qq')
+  }
   restoring = session.data.playlist
   // Timers can be suspended when a laptop sleeps. Check before accepting input too.
   function deadline() {
@@ -241,6 +257,7 @@ function host(saved, offline) {
     'pagehide',
     () => {
       stopSearches()
+      lx.dispose()
       admission?.stop()
       if (!leaving) {
         savePlayback()
@@ -268,6 +285,15 @@ function host(saved, offline) {
   worker.onmessage = ({ data: msg }) => {
     if (!checkExpiry()) return
     if (msg.activity || msg.type === 'control') session.touch()
+    if (msg.type === 'nameResult') {
+      const member = members.get(msg.peer)
+      if (!member) return
+      if (!msg.error) {
+        member.name = msg.name
+        publishMembers()
+      }
+      return peers.get(msg.peer).send(msg)
+    }
     if (msg.type === 'notice') {
       if (msg.peer === 'host') toast(msg.message)
       else peers.get(msg.peer)?.send(msg)
@@ -278,8 +304,11 @@ function host(saved, offline) {
       if (changed && state.current) pendingSeek = 0
       state = msg.state
       $('presence').textContent = state.count ? state.count + ' 人在线' : ''
-      $('first').hidden = !!state.current
       const next = state.queue[0]
+      const shortTitle = (entry) => song(entry.id).title.split(' · ')[0]
+      $('mvTitle').textContent = state.current ? shortTitle(state.current) : ''
+      $('mvSinger').textContent = state.current?.name || ''
+      $('mvNext').textContent = next ? shortTitle(next) : '暂无待播'
       $('ahead').textContent = next
         ? '下一首 · 来自 ' + next.name
         : state.current
@@ -301,7 +330,7 @@ function host(saved, offline) {
         }
         switchTrack(!!restoring)
       }
-      if (state.tracks.length) {
+      if (state.ready) {
         restoring = null
         savePlayback()
       }
@@ -309,25 +338,14 @@ function host(saved, offline) {
     }
   }
   loadCatalog()
-  admission = invitations(register, session)
+  admission = invitations(register, session, (url) => broadcast({ type: 'invitation', url }))
   setVolume(0.8)
   tick()
 }
 async function loadCatalog() {
-  $('try').disabled = true
-  $('line').textContent = '正在连接在线曲库…'
-  $('hint').hidden = true
-  try {
-    library = await catalog()
-    previewTrack = track = library.values().next().value
-    publishLibrary()
-    tick()
-    $('try').disabled = false
-  } catch {
-    $('line').textContent = '暂时连不上曲库'
-    $('hint').textContent = '检查网络后，点击重试'
-    $('hint').hidden = false
-  }
+  // Optional hosted tracks must never block provider search or room restoration.
+  library = await catalog().catch(() => new Map())
+  publishLibrary()
 }
 function phone() {
   let ended = false,
@@ -337,7 +355,50 @@ function phone() {
   $('mobile').hidden = false
   $('nickname').hidden = false
   $('nickname').querySelector('span').textContent = nickname
-  $('online').onclick = () => toast('请扫描大屏上的邀请二维码重新配对')
+  const tabs = document.querySelector('#mobile .tabs')
+  function controls(connected) {
+    tabs.hidden = $('nickname').hidden = $('phoneList').hidden = !connected
+    $('online').disabled = !connected
+    $('retry').hidden = $('checkRoom').hidden = $('phoneHome').hidden = true
+  }
+  $('phoneHome').onclick = () => {
+    history.replaceState(null, '', location.pathname)
+    location.reload()
+  }
+  $('checkRoom').onclick = () => check()
+  window.addEventListener('online', () => {
+    if (!$('checkRoom').hidden) check()
+  })
+  let joined = false
+  async function check(result) {
+    controls(false)
+    $('presence').textContent = '未连接'
+    $('mobileSong').textContent = '正在检查房间…'
+    $('mobileLine').textContent = ''
+    $('nowLabel').textContent = '手机点歌台'
+    result ||= await checkRoom(sharedCode).catch(() => 'unknown')
+    $('phoneHome').hidden = false
+    if (result === 'available') {
+      $('mobileSong').textContent = joined ? '连接已断开' : '大屏连接失败'
+      $('mobileLine').textContent = sharedCode.endsWith('.x')
+        ? '房间仍在开放，可以重新连接。'
+        : '房间仍在开放。请连接大屏所在的 Wi-Fi 后重试。'
+      $('retry').hidden = false
+    } else if (result === 'unknown') {
+      $('mobileSong').textContent = '暂时无法确认房间状态'
+      $('mobileLine').textContent = '请检查网络连接，稍后再检查房间状态。'
+      $('checkRoom').hidden = false
+    } else {
+      $('mobileSong').textContent =
+        result === 'invalid'
+          ? '邀请链接已失效'
+          : joined
+            ? '大屏已离线或邀请已失效'
+            : '房间不存在或邀请已失效'
+      $('mobileLine').textContent = '请确认大屏已开启，并扫描最新二维码。'
+      if (joined) $('checkRoom').hidden = false
+    }
+  }
   $('online').title = '连接状态'
   $('nickname').onclick = () => editName()
   $('mobileSong').textContent = '等待连接电脑'
@@ -358,7 +419,8 @@ function phone() {
   show('library')
   const client = {
     open(peer) {
-      $('retry').hidden = true
+      joined = true
+      controls(true)
       channel = peer
       if (!myId || myId === 'host') channel.send({ op: 'hello' })
       document.body.classList.remove('offline')
@@ -367,13 +429,46 @@ function phone() {
     message(msg) {
       if (ended) return
       if (msg.type === 'results') return findSongs?.receive?.(msg)
+      if (msg.type === 'nameResult') {
+        if (!msg.error) {
+          nickname = msg.name
+          $('nickname').querySelector('span').textContent = nickname
+        }
+        if (pendingName?.id === msg.request) pendingName.finish(msg.error)
+        return
+      }
+      if (msg.type === 'role') {
+        admin = msg.admin
+        if (!admin) {
+          updateMembers([])
+          if ($('memberList') || $('confirmKick')) close()
+        }
+        if (view === 'queue' || view === 'history') show(view)
+        $('remote').hidden =
+          !!playback.browsing || !state.current || !(admin || state.sharedControls)
+        toast(admin ? '你已成为管理员' : '管理员权限已撤销')
+        return
+      }
+      if (msg.type === 'invitation' || msg.type === 'welcome') {
+        const token = msg.url?.split('#r=')[1]
+        if ($('shareText')?.value && msg.url !== shareUrl) close()
+        shareUrl = validInvitation(token)
+          ? location.origin + location.pathname + '#r=' + token
+          : null
+        if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
+        if (shareUrl && token !== sharedCode) {
+          sharedCode = token
+          history.replaceState(null, '', shareUrl)
+        }
+        if (msg.type === 'invitation') return
+      }
       if (msg.type === 'members' && admin) return updateMembers(msg.list)
       if (msg.type === 'ended' || msg.type === 'kicked') {
         kicked = msg.type === 'kicked'
         ended = true
         close()
         history.replaceState(null, '', location.pathname)
-        joinCode = sharedCode = ''
+        sharedCode = ''
         channel?.stop()
         client.leave()
         return
@@ -431,6 +526,7 @@ function phone() {
       close()
       updateMembers([])
       findSongs?.dispose?.()
+      shareUrl = null
       channel = null
       $('presence').textContent = ended ? '已结束' : '已断开'
       document.body.classList.add('offline')
@@ -450,6 +546,7 @@ function phone() {
         $('body').replaceChildren()
         $('heading').textContent = $('toast').textContent = ''
         $('retry').hidden = true
+        $('phoneHome').hidden = false
         findSongs = null
         $('toast').hidden = true
         $('mobileSong').textContent = kicked ? '已被房主移出房间' : '房间已结束'
@@ -462,18 +559,13 @@ function phone() {
         document.querySelector('#mobile .tabs').hidden = true
         return
       }
-      show('library')
-      $('mobileSong').textContent = '连接已断开'
-      $('mobileLine').textContent = sharedCode
-        ? '请重新连接，或扫描电脑上的最新二维码。'
-        : '请联系房主重新邀请，已点歌曲仍保留在大屏上'
-      $('retry').hidden = !sharedCode
+      check()
     },
   }
-  if (!sharedCode) return connect(joinCode, client)
-  const internet = sharedCode.endsWith('.x')
   function join() {
-    $('retry').hidden = true
+    controls(false)
+    if (!validInvitation(sharedCode)) return check('invalid')
+    const internet = sharedCode.endsWith('.x')
     $('presence').textContent = '连接中'
     $('mobileSong').textContent = '正在加入房间…'
     $('mobileLine').textContent = internet
@@ -482,22 +574,15 @@ function phone() {
     quickJoin(
       sharedCode,
       client,
-      (answered) => {
-        $('retry').hidden = false
-        $('presence').textContent = '未连接'
-        $('mobileSong').textContent = answered ? '大屏连接失败' : '暂时无法加入房间'
-        $('mobileLine').textContent = internet
-          ? '请检查网络，并向房主确认仍允许加入，或扫描最新二维码。'
-          : answered
-            ? '请确认两台设备使用同一个 Wi-Fi，避开访客网络后重试。'
-            : '请检查网络或重新扫大屏上的码。房主也可以在邀请页选择「双向扫码」。'
-      },
+      (_, reason) => check(reason),
       () => {
         $('mobileLine').textContent = '暂时无法直连，正在尝试加密中转…'
       }
     )
   }
-  $('retry').onclick = join
+  $('retry').onclick = () => {
+    if (!$('retry').hidden) join()
+  }
   $('online').onclick = () => {
     if (!channel && !$('retry').hidden) join()
     else if (channel)
@@ -509,11 +594,17 @@ function phone() {
   }
   join()
 }
+let pendingName,
+  nameRequest = 0
 function editName(added) {
   if (!channel) return toast('请先连接大屏')
   modal(
     nickname ? '修改昵称' : '填写昵称',
-    '<p class="help">昵称将显示在歌单中，所有房间成员可见。</p><input id="name" maxlength="16" autocomplete="off" placeholder="填写昵称" aria-label="昵称" enterkeyhint="done"><div class="actions"><button class="primary" id="save"></button></div>'
+    '<p class="help">昵称将在歌单中显示，同一房间内不能重名。</p><input id="name" maxlength="16" autocomplete="off" placeholder="填写昵称" aria-label="昵称" enterkeyhint="done"><div class="actions"><button class="primary" id="save"></button></div>',
+    () => {
+      clearTimeout(pendingName?.timer)
+      pendingName = null
+    }
   )
   const input = $('name')
   input.value = nickname
@@ -528,12 +619,23 @@ function editName(added) {
       input.focus()
       return toast('请填写昵称')
     }
-    nickname = name
-    $('nickname').querySelector('span').textContent = nickname
-    send('name', 'edit', nickname)
-    close()
-    $('toast').hidden = true
-    added?.()
+    const id = ++nameRequest
+    const finish = (error) => {
+      clearTimeout(pendingName.timer)
+      pendingName = null
+      if (error) {
+        $('save').disabled = input.disabled = false
+        input.focus()
+        input.select()
+        return toast(error)
+      }
+      close()
+      $('toast').hidden = true
+      added?.()
+    }
+    $('save').disabled = input.disabled = true
+    pendingName = { id, finish, timer: setTimeout(() => finish('大屏未确认昵称，请重试'), 8000) }
+    send('name', id, name)
   }
 }
 function changeRoom(keep = false) {
@@ -544,15 +646,12 @@ function changeRoom(keep = false) {
   if (!keep) session?.remember(false)
   if (ended) {
     // Mark this navigation as an explicit exit before any unload handlers run.
-    history.replaceState(
-      { ended: true },
-      '',
-      location.pathname + location.search + (session?.data.offline ? '#offline' : '')
-    )
+    history.replaceState({ ended: true }, '', location.pathname + location.search)
     if ($('returnHome')) $('returnHome').textContent = '正在解散…'
   }
   stopSearches()
   admission?.stop()
+  lx.dispose()
   worker?.terminate()
   download?.abort()
   playAttempt++
@@ -562,12 +661,7 @@ function changeRoom(keep = false) {
   // Give connected phones time to receive the notice before unloading.
   setTimeout(
     () => {
-      if (!ended)
-        history.replaceState(
-          null,
-          '',
-          location.pathname + location.search + (location.hash === '#offline' ? '#offline' : '')
-        )
+      if (!ended) history.replaceState(null, '', location.pathname + location.search)
       location.reload()
     },
     peers.size ? 350 : 0
@@ -611,12 +705,15 @@ function show(page) {
     $('songs').insertAdjacentHTML(
       'beforebegin',
       '<div class="queueTools"><button id="waiting">待播</button><button id="sung">已唱</button>' +
+        '<button id="phoneCopy">复制邀请链接</button>' +
         (admin ? '<button id="phoneManage">管理成员</button>' : '') +
         '</div>'
     )
     $(page === 'history' ? 'sung' : 'waiting').setAttribute('aria-pressed', 'true')
     $('waiting').onclick = () => show('queue')
     $('sung').onclick = () => show('history')
+    $('phoneCopy').disabled = !shareUrl
+    $('phoneCopy').onclick = () => copyInvite(() => shareUrl)
     if (admin) $('phoneManage').onclick = () => openMembers((id) => send('kick', id))
   } else
     findSongs = picker(
@@ -634,7 +731,9 @@ function renderList() {
   const root = $('songs')
   if (!root || (!guest && !$('panel').open)) return
   const query = $('search')?.value.trim() || ''
-  const entries = findSongs ? findSongs(state.tracks) : state[view]
+  const entries = findSongs
+    ? findSongs(state.tracks, state.ready ?? state.tracks.length > 0)
+    : state[view]
   root.replaceChildren()
 
   if (!entries.length) {
@@ -644,7 +743,9 @@ function renderList() {
         library: query
           ? '未找到匹配歌曲，请更换歌手名或关键词'
           : channel || !guest
-            ? '曲库加载中，请稍候'
+            ? state.ready
+              ? '当前音乐来源暂无曲目，请检查来源设置或输入关键词'
+              : '曲库加载中，请稍候'
             : '连接后，曲库会显示在这里',
         recommend: channel ? '当前来源暂无推荐 MV' : '连接大屏后可查看推荐',
         queue: '还没有待播歌曲',
@@ -709,13 +810,13 @@ function renderList() {
       row.querySelector('.meta').append(details)
     }
     const source =
-      { yt: 'YouTube MV', qq: 'QQ 音乐 MV · 手动切歌', bv: '哔哩哔哩 · 手动切歌', jm: 'Jamendo' }[
-        t.provider
-      ] || (t.lyrics ? '同步歌词' : '无歌词')
+      { yt: 'YouTube MV', qq: 'QQ 音乐 MV', jm: 'Jamendo' }[t.provider] ||
+      (t.lyrics ? '同步歌词' : '无歌词')
     const line = [
       source.startsWith(t.artist) ? null : t.artist,
       source,
       t.source,
+      t.definition === 'hd' ? '高清' : null,
       current ? '正在唱' : queued ? '已点' : null,
     ]
     row.querySelector('small').textContent = findSongs
@@ -764,22 +865,22 @@ function range(el, value) {
   el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
 }
 function tick(force = false) {
-  if (!track) return
   const { current } = state
-  const pos = position()
-  const duration = Number.isFinite(audio.duration) ? audio.duration : track.duration || 0
-  const preview = !current
-  const line = lines(
-    track.rows || [],
-    preview ? 5 : pos + (offsets.get(track.id) || 0),
-    track.title
-  )
+  if (current && !track) return
+  const pos = current ? position() : 0
+  const duration = Number.isFinite(audio.duration) ? audio.duration : track?.duration || 0
+  $('first').hidden = !!current || lx.active
+  const line = lx.active
+    ? lx.lines()
+    : current
+      ? lines(track.rows || [], pos + (offsets.get(track.id) || 0), track.title)
+      : ['', '等待点歌', '请用手机扫码或打开邀请链接']
   for (const [i, id] of ['before', 'line', 'after'].entries()) {
     if ($(id).textContent !== line[i]) $(id).textContent = line[i]
   }
   $('line').classList.toggle('long', line[1].length > 16)
-  $('title').textContent = track.title
-  $('artist').textContent = track.artist + (current ? ' · 来自 ' + current.name : '')
+  $('title').textContent = track?.title || ''
+  $('artist').textContent = current ? track.artist + ' · 来自 ' + current.name : ''
   $('elapsed').textContent = fmt(pos)
   $('duration').textContent = fmt(duration)
   $('seek').max = duration || 1
@@ -790,10 +891,10 @@ function tick(force = false) {
   }
   if ($('volume')) $('volume').disabled = !!video?.manual
   if ($('early')) {
-    $('early').parentElement.hidden = !!track.provider
-    $('offset').parentElement.hidden = !!track.provider
+    $('early').parentElement.hidden = !track?.rows?.length
+    $('offset').parentElement.hidden = !track?.rows?.length
   }
-  if (video || !paused() || !current) $('hint').hidden = true
+  if (lx.active || video || !paused() || !current) $('hint').hidden = true
   else if ($('hint').hidden) {
     $('hint').textContent = '已暂停 · 点击继续'
     $('hint').hidden = false
@@ -802,12 +903,14 @@ function tick(force = false) {
     type: 'tick',
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
     manual: !!video?.manual,
-    platform: { yt: 'YouTube', qq: 'QQ 音乐', bv: '哔哩哔哩' }[track.provider],
+    platform: { yt: 'YouTube', qq: 'QQ 音乐' }[track?.provider],
     lines: current && track.rows?.length ? line : null,
-    browsing: homePage.isConnected,
-    lyric: homePage.isConnected
-      ? '大屏在首页，可以继续点歌，回到房间后播放'
-      : (video?.notice ?? (current ? line[1] : '点击歌曲旁的 ＋，在大屏播放')),
+    browsing: homePage.isConnected || lx.active,
+    lyric: lx.active
+      ? '大屏正在使用 LX Music，已暂停网页点歌'
+      : homePage.isConnected
+        ? '大屏在首页，可以继续点歌，回到房间后播放'
+        : (video?.notice ?? (current ? line[1] : '点击歌曲旁的 ＋，在大屏播放')),
     paused: paused(),
     idle: !current,
   }
@@ -860,8 +963,8 @@ function switchTrack(restored = false) {
   bufferUrl = null
   audio.removeAttribute('src')
   audio.load()
-  track = state.current ? library.get(state.current.id) || song(state.current.id) : previewTrack
-  $('timeline').hidden = ['yt', 'bv', 'qq'].includes(track?.provider)
+  track = state.current ? library.get(state.current.id) || song(state.current.id) : null
+  $('timeline').hidden = videoProviders.includes(track?.provider)
   wake()
   if (state.current) {
     if (!restored) start()
@@ -871,7 +974,7 @@ function switchTrack(restored = false) {
   }
 }
 async function start() {
-  if (homePage.isConnected || leaving) return
+  if (lx.active || homePage.isConnected || leaving) return
   const attempt = ++playAttempt
   const acquired = await claimPlayer()
   if (attempt !== playAttempt) {
@@ -887,7 +990,7 @@ async function start() {
     return
   }
   try {
-    if (['yt', 'bv', 'qq'].includes(track.provider)) {
+    if (videoProviders.includes(track.provider)) {
       if (video) return video.play()
       const seq = state.current.seq
       video = createVideo(
@@ -946,8 +1049,8 @@ async function start() {
   }
 }
 function run(op) {
-  if (!track || homePage.isConnected) return
-  if (!state.current) return send('add', track.id)
+  if (lx.active || !track || homePage.isConnected) return
+  if (!state.current) return
   if (video) {
     if (op === 'restart') {
       if (video.manual) switchTrack()
@@ -992,17 +1095,12 @@ $('seek').oninput = (e) => {
 $('seek').onchange = (e) => {
   scrubbing = false
   if (!track) return
-  if (!state.current || !bufferUrl) {
+  if (!bufferUrl) {
     pendingSeek = Number(e.target.value)
-    if (state.current) {
-      tick()
-      return
-    }
-    send('add', track.id)
+    tick()
   } else audio.currentTime = e.target.value
 }
-$('hint').onclick = () => (track ? run('resume') : loadCatalog())
-$('try').onclick = () => run('play')
+$('hint').onclick = () => run('resume')
 $('enlarge').onclick = () => $('invite').click()
 async function toggleFullscreen() {
   try {
@@ -1057,11 +1155,10 @@ $('settings').onclick =
             : '') +
           '<div class="bar"><span>歌词时间</span><span id="offset"></span></div>' +
           '<div class="actions"><button id="early">提前 0.5 秒</button><button id="reset">重置</button><button id="late">延后 0.5 秒</button></div>' +
-          '<details id="platforms"><summary>音乐来源</summary><p class="help">多选后立即应用于所有手机。关闭来源不会影响正在播放和待播的歌曲。原创试唱始终可用。</p>' +
+          '<details id="platforms"><summary>音乐来源</summary><p class="help">只提供支持自动接歌的 MV，优先显示高清版本。关闭来源不会影响正在播放和待播的歌曲。</p>' +
           '<label class="bar">QQ 音乐 MV<input type="checkbox" id="sourceQQ" value="qq"></label>' +
           '<label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt"></label>' +
-          '<label class="bar">哔哩哔哩<input type="checkbox" id="sourceBV" value="bv"></label>' +
-          '<label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm"></label><p class="help">仅限使用自有或已获授权的音乐，请勿滥用。</p><a id="lxSite" href="https://lxmusic.toside.cn/" target="_blank" rel="noopener noreferrer">LX Music 官网 ↗</a><p class="help">外部网站，本站未启用 LX Music 播放。</p></details>' +
+          '<label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm"></label><p class="help">仅限使用自有或已获授权的音乐，请勿滥用。</p><a id="lxSite" href="https://lxmusic.toside.cn/" target="_blank" rel="noopener noreferrer">LX Music 官网 ↗</a><p id="lxStatus" role="status" class="help"></p><div class="actions"><button id="lxPlay">连接并播放 LX Music</button><button id="lxPause" hidden>暂停并返回网页</button><button id="lxReturn" hidden>已手动暂停，返回网页</button></div></details>' +
           '<label class="bar"><span>允许所有人控歌</span><input type="checkbox" id="shared"></label>' +
           '<p id="permissionHint" class="help"></p>' +
           '<label class="bar"><span>允许新成员加入</span><input type="checkbox" id="allowNew"></label>' +
@@ -1069,8 +1166,8 @@ $('settings').onclick =
           '<p class="help" id="networkHint"></p>' +
           '<h3>已连接手机 · ' +
           peers.size +
-          ' 人在线</h3><p class="help">房主手机可控歌和移除普通成员，请在投屏前用自己的手机配对。</p>' +
-          '<div class="actions"><button id="admin">配对房主手机</button><button id="manage">管理成员</button></div>' +
+          ' 人在线</h3><p class="help">本机为房主，可指定多名管理员。管理员可以控歌、撤回歌曲和移除普通成员，断开后权限失效。</p>' +
+          '<div class="actions"><button id="manage">管理成员</button></div>' +
           '<label class="bar"><span>在这台设备上记住房间</span><input type="checkbox" id="remember"></label><p class="help" id="memoryHint"></p>' +
           '<h3>管理房间</h3><p class="help">解散后会清空歌单并返回首页，之后可以重新创建房间。</p>' +
           '<div class="actions"><button id="end">解散房间</button></div>'
@@ -1078,6 +1175,7 @@ $('settings').onclick =
       $('backHome').onclick = browseHome
       $('fullscreen').onclick = toggleFullscreen
       updateFullscreen()
+      lx.bind(() => !state.current && state.ready && !leaving)
       const panel = $('platforms')
       panel.ontoggle = () => {
         if (panel.open)
@@ -1101,18 +1199,14 @@ $('settings').onclick =
       const allowNew = $('allowNew'),
         allowInternet = $('allowInternet')
       function showNetwork() {
-        const manual = session.data.offline || location.protocol !== 'https:'
         allowNew.checked = !session.data.locked
-        $('admin').disabled = session.data.locked
-        allowInternet.checked = !manual && !session.data.localOnly
-        allowInternet.disabled = manual || session.data.locked
+        allowInternet.checked = !session.data.localOnly
+        allowInternet.disabled = session.data.locked
         $('networkHint').textContent = session.data.locked
           ? '已暂停新成员加入。重新允许加入时会生成新邀请。'
-          : manual
-            ? '双向扫码仅支持局域网直连。'
-            : (allowInternet.checked
-                ? '成员可通过移动网络加入。无法直连时会自动加密中转。'
-                : '仅允许局域网直连。') + '更改设置会更换邀请，已连接的成员不受影响。'
+          : (allowInternet.checked
+              ? '成员可通过移动网络加入。无法直连时会自动加密中转。'
+              : '仅允许局域网直连。') + '更改设置会更换邀请，已连接的成员不受影响。'
       }
       showNetwork()
       allowNew.onchange = () => {
@@ -1153,7 +1247,7 @@ $('settings').onclick =
       const explain = () => {
         $('permissionHint').textContent = shared.checked
           ? '所有成员均可顶歌、暂停、切歌和重唱。'
-          : '仅房主可控歌。其他成员可点歌或撤回自己点的待播歌曲。'
+          : '仅房主和管理员可控歌。其他成员可点歌或撤回自己点的待播歌曲。'
       }
       explain()
       shared.onchange = () => {
@@ -1169,11 +1263,11 @@ $('settings').onclick =
         tick()
       }
       offset(0)
+      tick()
       $('early').onclick = () => offset(0.5)
       $('late').onclick = () => offset(-0.5)
       $('reset').onclick = () => offset(null)
-      $('manage').onclick = () => openMembers((id) => kick(id))
-      $('admin').onclick = () => invite(register, true)
+      $('manage').onclick = () => openMembers((id) => kick(id), setManager)
       $('end').onclick = () => {
         modal(
           '解散房间 ' + roomNumber + '？',
@@ -1189,7 +1283,6 @@ export function launch() {
     enterStage()
     return phone()
   }
-  const offline = location.hash === '#offline'
   let opening = false
   function create() {
     if (worker || opening) return
@@ -1197,14 +1290,8 @@ export function launch() {
     claimHost(
       () => {
         const saved = navigator.locks ? remembered() : null
-        const manual = offline || !!saved?.offline
-        if (offline && saved && !saved.offline) saved.token = random(48)
-        history.replaceState(
-          null,
-          '',
-          location.pathname + location.search + (manual ? '#offline' : '')
-        )
-        host(saved, manual)
+        history.replaceState(null, '', location.pathname + location.search)
+        host(saved)
       },
       () => {
         opening = false
