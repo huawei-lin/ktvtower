@@ -28,8 +28,13 @@ const peers = new Map(),
 const joinCode = location.hash.startsWith('#join=') ? location.hash.slice(6) : ''
 const sharedCode = location.hash.startsWith('#r=') ? location.hash.slice(3) : ''
 const guest = !!(joinCode || sharedCode)
+// A visual label only. Each invitation has independent routing and key material.
+const roomNumber = guest
+  ? null
+  : String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 let state = { tracks: [], queue: [], history: [], count: 0 }
 let worker,
+  stopInvites,
   channel,
   myId = 'host',
   admin = !guest,
@@ -53,7 +58,7 @@ const send = (op, id, value) => {
 }
 function register(id, admin, peer) {
   peers.set(id, peer)
-  peer.send({ type: 'welcome', id, admin })
+  peer.send({ type: 'welcome', id, admin, roomNumber })
   worker.postMessage({ type: 'join', peer: id, admin })
   let windowStart = 0,
     burst = 0
@@ -85,6 +90,9 @@ function publishLibrary() {
   worker.postMessage({ type: 'library', tracks })
 }
 function host() {
+  $('roomNumber').hidden = false
+  $('roomNumber').textContent = $('pinRoom').textContent = '房间 ' + roomNumber
+  document.title = 'KTV Tower · 房间 ' + roomNumber
   worker = new Worker(URL.createObjectURL(new Blob([ROOM_WORKER], { type: 'text/javascript' })))
   worker.onmessage = ({ data: msg }) => {
     if (msg.type === 'notice') {
@@ -95,7 +103,7 @@ function host() {
     } else {
       const changed = state.current?.seq !== msg.state.current?.seq
       state = msg.state
-      $('presence').textContent = state.count ? state.count + ' 人在线' : '房间已开启'
+      $('presence').textContent = state.count ? state.count + ' 人在线' : ''
       $('first').hidden = !!state.current
       const next = state.queue[0]
       $('ahead').textContent = next
@@ -115,7 +123,7 @@ function host() {
     }
   }
   loadCatalog()
-  invitations(register)
+  stopInvites = invitations(register, roomNumber)
   setVolume(0.8)
   tick()
 }
@@ -136,6 +144,7 @@ async function loadCatalog() {
   }
 }
 function phone() {
+  let ended = false
   document.body.classList.add('guest', 'offline')
   $('presence').textContent = '未连接'
   $('mobile').hidden = false
@@ -165,10 +174,20 @@ function phone() {
       channel = peer
       document.body.classList.remove('offline')
       $('presence').textContent = '已直连'
-      toast('连接成功，可以点歌了')
     },
     message(msg) {
+      if (ended) return
+      if (msg.type === 'ended') {
+        ended = true
+        close()
+        channel?.stop()
+        return
+      }
       if (msg.type === 'welcome') {
+        const label = /^[1-9]\d{5}$/.test(msg.roomNumber) ? '房间 ' + msg.roomNumber : ''
+        $('phoneRoom').textContent = label
+        if (label) document.title = 'KTV Tower · ' + label
+        toast(label ? '已加入' + label + '，可以点歌了' : '连接成功，可以点歌了')
         myId = msg.id
         admin = msg.admin
         nickname =
@@ -200,14 +219,26 @@ function phone() {
     },
     leave() {
       channel = null
-      $('presence').textContent = '已断开'
+      $('presence').textContent = ended ? '已结束' : '已断开'
       document.body.classList.add('offline')
+      $('remote').hidden = true
+      $('phoneNext').hidden = true
+      $('nowLabel').textContent = '手机点歌台'
+      if (ended) {
+        $('toast').hidden = true
+        $('mobileSong').textContent = '房间已结束'
+        $('mobileLine').textContent = '想继续唱？请用手机相机扫描大屏上的新二维码。'
+        $('nickname').hidden = true
+        $('online').disabled = true
+        $('phoneList').replaceChildren()
+        document.querySelector('#mobile .tabs').hidden = true
+        return
+      }
       $('mobileSong').textContent = '连接已断开'
       $('mobileLine').textContent = sharedCode
         ? '试试重新连接，或扫描电脑上的最新二维码。'
         : '请房主重新邀请你，已点歌曲仍保留在电脑上'
       $('retry').hidden = !sharedCode
-      $('remote').hidden = true
     },
   }
   if (!sharedCode) return connect(joinCode, client)
@@ -245,16 +276,39 @@ function editName() {
     close()
   }
 }
+function changeRoom(invitation) {
+  stopInvites?.()
+  worker?.terminate()
+  audio.pause()
+  broadcast({ type: 'ended' })
+  // Give connected phones time to receive the notice before unloading.
+  setTimeout(
+    () => {
+      if (invitation) history.replaceState(null, '', '#' + invitation)
+      location.reload()
+    },
+    peers.size ? 350 : 0
+  )
+}
 function joinDialog() {
   modal(
     '加入房间',
-    '<p class="help">粘贴电脑生成的邀请链接，当前页面将切换为手机点歌器。</p><textarea id="raw" rows="4" placeholder="邀请链接或配对信息"></textarea><div class="actions"><button id="go" class="primary">生成回执</button></div>'
+    '<p class="help">粘贴大屏的邀请链接或双向配对信息。加入后，这个页面会切换为手机点歌器。</p><textarea id="raw" rows="4" placeholder="邀请链接或配对信息"></textarea><div class="actions"><button id="go" class="primary">加入房间</button></div>'
   )
   $('go').onclick = () => {
-    const raw = $('raw').value.trim().split('#join=').pop()
-    if (!/^1\.[a-f0-9]{12}\.[\w-]{10,5000}$/.test(raw)) return toast('邀请格式无效')
-    location.hash = 'join=' + raw
-    location.reload()
+    const raw = $('raw').value.trim().split('#').pop()
+    const code = raw.replace(/^join=/, '')
+    const quick = /^r=[a-f0-9]{96}$/.test(raw)
+    if (!quick && !/^1\.[a-f0-9]{12}\.[\w-]{10,5000}$/.test(code))
+      return toast('请粘贴完整邀请，房间号仅供核对')
+    if (
+      !guest &&
+      (peers.size || state.current || state.history.length) &&
+      !confirm('加入其他房间会结束当前房间并清空歌单。继续吗？')
+    )
+      return
+    $('go').disabled = true
+    changeRoom(quick ? raw : 'join=' + code)
   }
 }
 
@@ -573,7 +627,7 @@ $('settings').onclick =
   $('online').onclick =
     () => {
       modal(
-        '房间设置',
+        '房间设置 · ' + roomNumber,
         '<div class="bar"><span>音量</span><input type="range" id="volume" min="0" max="1" step=".01" aria-label="音量"></div>' +
           (state.current
             ? '<div class="actions"><button id="localRestart">重唱</button><button id="localPlay">暂停</button><button id="localSkip">切歌</button></div>'
@@ -586,7 +640,8 @@ $('settings').onclick =
           peers.size +
           ' 人在线</h3><p class="help">房主码可以管理队列，请在投屏前用自己的手机配对。</p>' +
           '<div class="actions"><button id="admin">配对房主手机</button><button id="join">加入其他房间</button></div>' +
-          '<div class="actions"><button id="end">结束房间</button></div>'
+          '<h3>开新房间</h3><p class="help">想让两组人同时唱？用另一台电脑打开首页，就会自动创建独立房间。</p>' +
+          '<div class="actions"><button id="end">结束本场并新开随机房间</button></div>'
       )
       $('volume').oninput = (e) => setVolume(Number(e.target.value))
       setVolume(audio.volume)
@@ -625,9 +680,15 @@ $('settings').onclick =
       $('admin').onclick = () => invite(register, true)
       $('join').onclick = joinDialog
       $('end').onclick = () => {
-        if (confirm('结束房间将断开手机并清空本次曲库和队列，确定吗？')) {
-          peers.forEach((p) => p.stop())
-          location.reload()
+        modal(
+          '结束房间 ' + roomNumber + '？',
+          '<p class="help">正在播放的歌曲会停止，本场歌单和已唱记录会清空。所有手机都要重新扫码加入新房间。</p>' +
+            '<div class="actions"><button id="cancelEnd">保留当前房间</button><button class="primary" id="newRoom">确认新开房间</button></div>'
+        )
+        $('cancelEnd').onclick = close
+        $('newRoom').onclick = () => {
+          $('newRoom').disabled = true
+          changeRoom()
         }
       }
     }

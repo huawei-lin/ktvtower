@@ -43,6 +43,8 @@ await mkdir('test-results', { recursive: true })
 try {
   const host = await page()
   await host.goto(url)
+  const room = await host.textContent('#roomNumber')
+  assert.match(room, /^房间 [1-9]\d{5}$/)
   assert.equal(await host.locator('.brand').innerText(), 'KTV Tower')
   assert.match(await host.title(), /^KTV Tower/)
   await host.waitForTimeout(550)
@@ -51,7 +53,7 @@ try {
   assert.equal(await host.locator('#library,#queue').count(), 0)
   assert.equal(await host.locator('input[type=file]').count(), 0)
   await host.locator('#title').filter({ hasText: '晚风来信' }).waitFor()
-  async function pair(admin = false) {
+  async function pair(host, admin = false) {
     if (admin) {
       await host.click('#settings')
       await host.click('#admin')
@@ -113,6 +115,7 @@ try {
       })
     )
     await host.getByText('2 人在线').waitFor()
+    for (const p of group) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
     assert.equal(await decode(host, '#pinCode'), shared)
     await host.click('#settings')
     assert.equal(await decode(host, '#pinCode'), shared)
@@ -121,6 +124,7 @@ try {
     await host.click('#panel summary')
     await host.click('#rotate')
     await host.waitForSelector('#roomLink:visible')
+    assert.equal(await host.textContent('#roomNumber'), room)
     assert.notEqual(await decode(host, '#roomLink'), shared)
     await host.click('#close')
     assert.equal(packets.length, 4)
@@ -134,9 +138,10 @@ try {
     )
     return group[0]
   }
-  const phone = process.env.TEST_SITE ? await singleScan() : await pair()
-  const admin = await pair(true)
+  const phone = process.env.TEST_SITE ? await singleScan() : await pair(host)
+  const admin = await pair(host, true)
   await host.getByText('2 人在线').waitFor()
+  for (const p of [phone, admin]) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
   // Block further HTTP on the phones; only the host may request audio.
   for (const p of [phone, admin]) await p.route('**/*', (r) => r.abort())
   const media = []
@@ -198,6 +203,51 @@ try {
   assert.equal(new Set(media.map((u) => new URL(u).pathname)).size, 3)
   assert.equal(media.length, 3)
   assert.ok(media.every((u) => /^https?.+\.mp3$/.test(u)))
+  // Run two independent hosts on the same network, with one phone operating each.
+  const other = await page()
+  await other.goto(url)
+  const otherRoom = await other.textContent('#roomNumber')
+  assert.match(otherRoom, /^房间 [1-9]\d{5}$/)
+  assert.notEqual(otherRoom, room)
+  let otherPhone
+  if (process.env.TEST_SITE) {
+    const link = await decode(other, '#pinCode')
+    await other.click('#invite')
+    await other.click('#close')
+    otherPhone = await page(true)
+    await otherPhone.goto(link)
+  } else otherPhone = await pair(other)
+  await otherPhone.locator('#phoneRoom').filter({ hasText: otherRoom }).waitFor({ timeout: 22000 })
+  await Promise.all([
+    admin.getByRole('button', { name: '点歌 晚风来信' }).click(),
+    otherPhone.getByRole('button', { name: '点歌 蓝色海面' }).click(),
+  ])
+  for (const p of [host, other])
+    await p.waitForFunction(() => document.querySelector('#audio').currentTime > 0)
+  assert.equal(await host.textContent('#title'), '晚风来信')
+  assert.equal(await other.textContent('#title'), '蓝色海面')
+  await admin.getByRole('button', { name: '点歌 星光' }).click()
+  await host.locator('#upNext').filter({ hasText: '星光' }).waitFor()
+  await admin.locator('[data-cmd=play]').click()
+  await host.waitForFunction(() => document.querySelector('#audio').paused)
+  assert.equal(await other.textContent('#upNext'), '等你来点')
+  assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
+  await host.mouse.move(200, 80)
+  await host.click('#settings')
+  await host.click('#end')
+  await host.click('#cancelEnd')
+  assert.equal(await host.textContent('#upNext'), '星光')
+  await host.click('#settings')
+  await host.click('#end')
+  await Promise.all([host.waitForEvent('load'), host.click('#newRoom')])
+  assert.notEqual(await host.textContent('#roomNumber'), room)
+  await host.locator('#upNext').filter({ hasText: '用手机扫码选歌' }).waitFor()
+  for (const p of [phone, admin]) await p.getByText('房间已结束').waitFor()
+  assert.equal(await other.textContent('#roomNumber'), otherRoom)
+  assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
+  await otherPhone.locator('[data-cmd=next]').click()
+  await other.waitForSelector('#first:visible')
+  console.log('Passed: separate random rooms, queues, controls, cancellation and room replacement')
   assert.deepEqual(errors, [])
   console.log(
     'Passed: two guests, QR pairing, online audio and simultaneous requests, playback, LRC, remote control and end'

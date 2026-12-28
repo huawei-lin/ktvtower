@@ -7,7 +7,7 @@ function render(canvas, link) {
   QRCode.toCanvas(canvas, link, { scale: 10, margin: 4, errorCorrectionLevel: 'M' })
 }
 
-export function invitations(register) {
+export function invitations(register, roomNumber) {
   const pin = $('pin')
   let url,
     stop,
@@ -23,7 +23,7 @@ export function invitations(register) {
     $('copyLink').disabled = !url
     if (url) render($('roomLink'), url)
     $('summary').textContent = url
-      ? '大家连上同一 Wi-Fi，用手机相机扫这个码就能点歌。多人可以同时扫。'
+      ? '连上大屏所在的 Wi-Fi，大家用手机扫同一个码就能点歌，无需输入房间号。'
       : !wanted
         ? '双向扫码不需要在线配对服务。每台手机单独配对一次。'
         : stalled
@@ -47,7 +47,7 @@ export function invitations(register) {
   function open() {
     if (!wanted && location.protocol !== 'https:') return invite(register)
     modal(
-      '扫码点歌',
+      '扫码点歌 · 房间 ' + roomNumber,
       '<p id="summary" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
         '<div class="actions"><button class="primary" id="copyLink">复制邀请链接</button><button id="other">双向扫码</button></div>' +
         '<details><summary>隐私与入场设置</summary><p class="help">Cloudflare 只转交加密的配对消息，能看到 IP 和连接时间。点歌和歌词通过设备直连传递。请只把链接分享给在场的朋友。</p>' +
@@ -81,4 +81,5 @@ export function invitations(register) {
   pin.onclick = $('invite').onclick = open
   $('dialogQR').onclick = open
   start()
+  return () => stop?.()
 }

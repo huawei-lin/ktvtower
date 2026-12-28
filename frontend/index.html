@@ -14,7 +14,7 @@
 <canvas id="land" aria-hidden="true"></canvas>
 <header>
   <div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>KTV Tower</div>
-  <button id="online" title="房间设置"><span class="dot"></span><span id="presence">房间已开启</span></button>
+  <button id="online" title="房间设置"><span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span></button>
   <nav id="hostNav">
     <button id="settings" title="房间设置" aria-label="房间设置"><i data-lucide="sliders-horizontal"></i></button>
     <button id="fullscreen" title="全屏" aria-label="全屏"><i data-lucide="maximize"></i></button>
@@ -22,7 +22,7 @@
   </nav>
   <button hidden id="nickname"><i data-lucide="pencil"></i><span></span></button>
 </header>
-<button hidden id="pin" title="放大点歌码"><canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span></button>
+<button hidden id="pin" title="放大点歌码"><canvas id="pinCode" aria-label="扫码点歌"></canvas><span>扫码点歌</span><small id="pinRoom"></small></button>
 <main id="stage">
   <section class="lyrics" id="lyricBox">
     <div id="before"></div><h1 id="line"></h1><div id="after"></div>
@@ -49,7 +49,7 @@
 </footer>
 <section id="mobile" hidden>
   <div class="mini">
-    <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">客厅点歌台</span></div>
+    <div class="caption"><i data-lucide="audio-lines"></i><span id="nowLabel">客厅点歌台</span><span id="phoneRoom"></span></div>
     <strong id="mobileSong">等待配对</strong>
     <p id="mobileLine"></p>
     <div hidden id="remote">
