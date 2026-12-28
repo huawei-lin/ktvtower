@@ -57,7 +57,7 @@ try {
   await host.goto(url)
   await host.click('#createRoom')
   const shared = await invite()
-  assert.ok(shared.startsWith(url + '#r=') && shared.endsWith('.x'))
+  assert.ok(shared.startsWith(url + 'remote#r=') && shared.endsWith('.x'))
   const number = (await host.textContent('#roomNumber')).slice(-6)
   const invalid = await device('no-rtc')
   const count = addresses.length
@@ -84,7 +84,8 @@ try {
       }
     }
   })
-  await lost.goto(shared)
+  await lost.goto(shared.replace('/remote#r=', '/#r='))
+  await lost.waitForFunction(() => location.pathname === '/remote')
   await identify(lost, '断线测试')
   const restored = async () => {
     await lost.waitForFunction(
@@ -116,6 +117,19 @@ try {
   )
   await lost.reload()
   await restored()
+  await lost.waitForSelector('#pending[aria-current=page]')
+  for (const [button, expected] of [
+    ['#sung', '#sung[aria-pressed=true]'],
+    ['#lyricsTab', '#phoneLyrics'],
+    ['#recommend', '#recommend[aria-current=page]'],
+    ['#pick', '#search'],
+    ['[data-mode=singer]', '#singers:not([hidden])'],
+  ]) {
+    await lost.click(button)
+    await lost.reload()
+    await restored()
+    await lost.waitForSelector(expected)
+  }
   await lost.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     window.lastSocket.close()

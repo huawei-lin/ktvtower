@@ -242,6 +242,27 @@ try {
   await phone.fill('#name', '合唱测试')
   await phone.click('#save')
   await phone.getByText('合唱测试', { exact: true }).waitFor()
+  await phone.context().route('https://github.com/**', (r) => r.fulfill({ body: 'mock' }))
+  await phone.click('#feedback')
+  await phone
+    .locator('#panel')
+    .getByText(/需登录.*公开可见/)
+    .waitFor()
+  for (const [id, subject] of [
+    ['#featureLink', '功能建议'],
+    ['#bugLink', '问题反馈'],
+  ]) {
+    const [popup] = await Promise.all([phone.waitForEvent('popup'), phone.click(id)])
+    const target = new URL(popup.url())
+    assert.equal(target.origin, 'https://github.com')
+    assert.equal(target.pathname, '/huawei-lin/ktvtower/issues/new')
+    assert.equal(target.searchParams.get('title'), '[' + subject + '] ')
+    assert.doesNotMatch(decodeURIComponent(target.href), /合唱测试|#r=|ktvtower.huaweilin.dev/)
+    assert.equal(await popup.evaluate(() => document.referrer), '')
+    await popup.close()
+  }
+  await phone.click('#close')
+  assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
   await phone.click('[data-cmd=next]')
   await host.locator('#first:visible').waitFor()
   await phone.waitForSelector('#phoneTime', { state: 'hidden' })

@@ -11,13 +11,28 @@ export function phoneMemory(token) {
     const saved = JSON.parse(sessionStorage.getItem(key))
     if (saved?.scope === scope && saved.until > Date.now() && displayName(saved.name)) entry = saved
   } catch {}
+  let page = ['library', 'recommend', 'queue', 'history', 'lyrics'].includes(entry?.page)
+    ? entry.page
+    : 'library'
+  let filter = ['all', 'singer', 'mv', 'lyrics'].includes(entry?.filter) ? entry.filter : 'all'
   function save() {
     try {
-      if (entry) sessionStorage.setItem(key, JSON.stringify(entry))
+      if (entry) sessionStorage.setItem(key, JSON.stringify({ ...entry, page, filter }))
       else sessionStorage.removeItem(key)
     } catch {}
   }
   return {
+    get page() {
+      return page
+    },
+    get filter() {
+      return filter
+    },
+    visit(next, mode = 'all') {
+      page = next
+      filter = mode
+      if (entry) save()
+    },
     get previous() {
       return entry
     },

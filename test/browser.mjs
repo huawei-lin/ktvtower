@@ -89,6 +89,8 @@ try {
   assert.equal(await host.textContent('#roomNumber'), '')
   await host.click('#createRoom')
   await host.waitForSelector('#roomNumber:visible')
+  assert.equal(new URL(host.url()).pathname, '/screen')
+  assert.equal(new URL(host.url()).hash, '')
   assert.equal(startup.filter((v) => v === 'worker').length, 1)
   assert.equal(startup.filter((v) => v === 'room').length, 1)
   await host.unroute(legacy, stale)
@@ -114,7 +116,7 @@ try {
   }
   async function singleScan() {
     const shared = await decode(host, '#pinCode')
-    assert.ok(shared.startsWith(url + '#r='))
+    assert.ok(shared.startsWith(url + 'remote#r='))
     const group = await Promise.all([page(true), page(true)])
     const packets = [],
       sockets = []
@@ -171,6 +173,8 @@ try {
   await host.getByText('2 人在线').waitFor()
   for (const p of [phone, admin]) await p.locator('#phoneRoom').filter({ hasText: room }).waitFor()
   await identify(phone, '小林')
+  assert.equal(new URL(phone.url()).pathname, '/remote')
+  await stageRelease(phone, { auto: true })
   await identify(admin, '房主测试')
   await host.click('#settings')
   assert.equal(await host.locator('#admin').count(), 0)
@@ -246,7 +250,11 @@ try {
   await phone.waitForTimeout(2800)
   await phone.screenshot({ path: 'test-results/phone.png' })
   await phone.click('#pending')
-  assert.equal(await phone.locator('button[title="删除"]').count(), 0)
+  assert.equal(await phone.locator('button[title="删除"]').count(), 2)
+  await phone.getByRole('button', { name: '删除' }).last().click()
+  await phone.getByText('已点 1').waitFor()
+  await admin.getByRole('button', { name: '点歌 测试乙' }).click()
+  await phone.getByText('已点 2').waitFor()
   await phone.getByRole('button', { name: '置顶' }).click()
   await host
     .locator('#upNext')
@@ -288,6 +296,7 @@ try {
   await host.click('#settings')
   await host.uncheck('#shared')
   await phone.locator('#remote').waitFor({ state: 'hidden' })
+  assert.equal(await phone.locator('button[title="删除"]').count(), 0)
   await host.click('#close')
   await admin.getByText('继续', { exact: true }).waitFor()
   const pausedAt = await admin.textContent('#phoneElapsed')
@@ -367,20 +376,31 @@ try {
   for (const p of [phone, admin]) await p.context().browser().close()
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
+  await stageRelease(other)
   await otherPhone.locator('[data-cmd=next]').click()
   await other.waitForSelector('#first:visible')
+  await other.waitForSelector('#update', { state: 'hidden' })
+  assert.equal(
+    await other.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--test-release')
+    ),
+    'ready'
+  )
   console.log('Passed: separate random rooms, queues, controls, cancellation and room replacement')
   await otherPhone.getByRole('button', { name: '点歌 测试乙' }).click()
   await otherPhone.getByRole('button', { name: '点歌 测试甲' }).click()
   await other.locator('#upNext').filter({ hasText: '测试甲' }).waitFor()
+  await otherPhone.click('#pending')
   await otherPhone.reload()
   await otherPhone.locator('#nickname span').filter({ hasText: '小林' }).waitFor({ timeout: 22000 })
   assert.ok(!(await otherPhone.isVisible('#name')))
-  await otherPhone.click('#pending')
+  await otherPhone.waitForSelector('#pending[aria-current=page]')
+  await otherPhone.waitForSelector('#waiting[aria-pressed=true]')
   await otherPhone.getByRole('button', { name: '删除' }).waitFor()
   await otherPhone.click('#pick')
   await other.click('#settings')
   await other.click('#backHome')
+  assert.equal(new URL(other.url()).pathname, '/')
   await other.getByRole('button', { name: '回到房间' }).waitFor()
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), true)
   assert.equal(await other.isVisible('#pin'), false)
@@ -389,6 +409,7 @@ try {
   await otherPhone.getByText('已点 2').waitFor()
   await other.click('#createRoom')
   await other.waitForSelector('#hint:visible')
+  assert.equal(new URL(other.url()).pathname, '/screen')
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
   await otherPhone.locator('[data-cmd=play]').click()
   await other.waitForFunction(() => !document.querySelector('#audio').paused)
@@ -453,8 +474,8 @@ try {
   console.log(
     'Passed: host lock, resume after update and revisit, paused seek and explicit cleanup'
   )
-  await checkUpdate(host)
-  await Promise.all([host.waitForEvent('load'), host.click('#upgrade')])
+  assert.equal(new URL(host.url()).pathname, '/')
+  await Promise.all([host.waitForEvent('load'), checkUpdate(host)])
   await host.waitForSelector('#createRoom')
   assert.equal(await host.textContent('#roomNumber'), '')
   await host.click('#createRoom')
@@ -464,7 +485,7 @@ try {
   await host.waitForSelector('#createRoom')
   assert.ok(await host.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null))
   console.log(
-    'Passed: landing page, silent preview, update prompt, verified download and explicit reload'
+    'Passed: landing page, silent preview, update prompt, verified download and automatic reload'
   )
   // A sleeping host must discard the room before accepting input on wake.
   await host.click('#createRoom')

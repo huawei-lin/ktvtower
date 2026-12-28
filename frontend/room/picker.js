@@ -15,7 +15,7 @@ export async function lookup(path, signal) {
 }
 
 let serial = 0
-export function picker(root, render, send, recommend = false, enabled) {
+export function picker(root, render, send, recommend = false, enabled, memory) {
   if (recommend) {
     root.insertAdjacentHTML('beforebegin', '<h3>精选 MV</h3>')
     return (tracks, ready) =>
@@ -57,12 +57,14 @@ export function picker(root, render, send, recommend = false, enabled) {
     requestKey = '',
     searchedKey = '',
     deadline
-  function select(next) {
+  function select(next, restoring = false) {
     const prev = mode
     mode = next
+    memory?.visit('library', mode)
     for (const b of filters.children)
       b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
     artists.hidden = mode !== 'singer'
+    if (restoring) return
     if (mode === 'singer') {
       input.value = ''
       reset()
@@ -169,7 +171,14 @@ export function picker(root, render, send, recommend = false, enabled) {
     render()
   }
   function results(tracks, ready) {
-    filters.querySelector('[data-mode=lyrics]').hidden = !tracks.some((t) => t.lyrics)
+    const lyricsFilter = filters.querySelector('[data-mode=lyrics]')
+    lyricsFilter.hidden = !tracks.some((t) => t.lyrics)
+    if (ready && lyricsFilter.hidden && mode === 'lyrics') {
+      mode = 'all'
+      memory?.visit('library')
+      for (const b of filters.children)
+        b.setAttribute('aria-pressed', String(b.dataset.mode === mode))
+    }
 
     const browse = mode === 'singer'
     root.hidden = browse
@@ -208,5 +217,6 @@ export function picker(root, render, send, recommend = false, enabled) {
     }
     render()
   }
+  if (memory && memory.filter !== 'all') select(memory.filter, true)
   return results
 }

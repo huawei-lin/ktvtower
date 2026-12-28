@@ -75,7 +75,7 @@ try {
   const qr = await host.locator('#pinCode').evaluate((c) => c.toDataURL().split(',')[1])
   const png = PNG.sync.read(Buffer.from(qr, 'base64'))
   const code = jsQR(png.data, png.width, png.height).data
-  assert.ok(code.startsWith(site + '#r='))
+  assert.ok(code.startsWith(site + 'remote#r='))
   await phone.goto(code)
   await identify(phone, '封面验证')
   assert.equal(await host.locator('#try').count(), 0)

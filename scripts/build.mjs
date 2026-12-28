@@ -108,6 +108,8 @@ await writeFile(
   '\n<!--\n' + credits.join('\n\n').replaceAll('--', '- -') + '\n-->\n',
   { flag: 'a' }
 )
+// Serve the same shell on direct navigation or refresh of either clean URL.
+for (const route of ['screen', 'remote']) await cp('dist/index.html', 'dist/' + route + '.html')
 await writeFile('dist/_headers', await readFile('public/_headers'))
 
 await cp('public/music', 'dist/music', { recursive: true })

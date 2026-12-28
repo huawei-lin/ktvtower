@@ -23,7 +23,10 @@ function paint() {
   landscape(land)
 }
 const homePage = $('home')
+const homeTitle = document.title
 function enterStage() {
+  history.replaceState(null, '', guest ? '/remote' + location.hash : '/screen')
+  document.title = guest ? 'KTV Tower · 点歌台' : 'KTV Tower · 房间大屏'
   homePage.remove()
   if (guest) $('hostNav').before($('update'))
   else $('hostNav').prepend($('update'))
@@ -39,6 +42,8 @@ function enterStage() {
 }
 // Browsing the homepage keeps the same worker, invitation and peer connections.
 function browseHome() {
+  history.replaceState(null, '', '/')
+  document.title = homeTitle
   if (lx.active) lx.dispose()
   close()
   if (state.current) {
@@ -61,7 +66,6 @@ function browseHome() {
 }
 function resumeRoom() {
   if (!checkExpiry()) return
-  history.replaceState(null, '', location.pathname + location.search)
   enterStage()
   document.body.classList.add('hosting')
   wake()
@@ -380,8 +384,25 @@ async function loadCatalog() {
   library = await catalog().catch(() => new Map())
   publishLibrary()
 }
+const memory = guest ? phoneMemory(sharedCode) : null
 function phone() {
-  const memory = phoneMemory(sharedCode)
+  $('feedback').hidden = false
+  $('feedback').onclick = () => {
+    modal(
+      '意见反馈',
+      '<p class="help">通过 GitHub 提交，需登录。反馈内容公开可见，请勿附上邀请链接、二维码或个人信息。</p>' +
+        '<div class="feedbackLinks"><a id="featureLink" target="_blank" rel="noopener noreferrer">功能建议 ↗</a><a id="bugLink" target="_blank" rel="noopener noreferrer">报告问题 ↗</a></div>'
+    )
+    for (const [id, title, body] of [
+      ['featureLink', '功能建议', '希望增加什么功能？\n\n使用场景\n'],
+      ['bugLink', '问题反馈', '操作步骤\n\n实际结果\n\n预期结果\n\n设备及浏览器\n'],
+    ]) {
+      const url = new URL('https://github.com/huawei-lin/ktvtower/issues/new')
+      url.searchParams.set('title', '[' + title + '] ')
+      url.searchParams.set('body', body)
+      $(id).href = url.href
+    }
+  }
   let ended = false,
     replaced = false,
     ticket,
@@ -405,7 +426,7 @@ function phone() {
     ended = true
     clearTimeout(retryTimer)
     memory.clear()
-    history.replaceState(null, '', location.pathname)
+    history.replaceState(null, '', '/')
     location.reload()
   }
   $('checkRoom').onclick = () => check()
@@ -476,7 +497,7 @@ function phone() {
     if (!op || !state.current) return
     send(op === 'play' ? (playback.paused ? 'resume' : 'pause') : op, state.current.seq)
   }
-  show('library')
+  show(memory.page)
   const client = {
     open(peer) {
       joining = false
@@ -522,9 +543,7 @@ function phone() {
       if (msg.type === 'invitation' || msg.type === 'welcome') {
         const token = msg.url?.split('#r=')[1]
         if ($('shareText')?.value && msg.url !== shareUrl) close()
-        shareUrl = validInvitation(token)
-          ? location.origin + location.pathname + '#r=' + token
-          : null
+        shareUrl = validInvitation(token) ? location.origin + '/remote#r=' + token : null
         if ($('phoneCopy')) $('phoneCopy').disabled = !shareUrl
         if (shareUrl && token !== sharedCode) {
           memory.rotate(token)
@@ -718,7 +737,7 @@ function endRoom() {
   if (leaving) return
   leaving = true
   session?.remember(false)
-  history.replaceState({ ended: true }, '', location.pathname + location.search)
+  history.replaceState({ ended: true }, '', '/')
   if ($('returnHome')) $('returnHome').textContent = '正在解散…'
   stopSearches()
   admission?.stop()
@@ -750,6 +769,7 @@ function show(page) {
   findSongs?.dispose?.()
   findSongs = null
   view = page
+  if (memory.page !== page) memory.visit(page)
   const playing = page === 'queue' || page === 'history'
   $('mobile').dataset.view = playing ? 'queue' : page
   for (const [i, b] of [...$('mobile').querySelectorAll('.tabs button')].entries()) {
@@ -786,7 +806,8 @@ function show(page) {
       renderList,
       (cmd) => channel?.send(cmd),
       page === 'recommend',
-      () => enabled
+      () => enabled,
+      memory
     )
   renderList()
 }
@@ -906,7 +927,7 @@ function renderList() {
       const available = presentation.queueActions(
         item === state.queue[0],
         admin || state.sharedControls,
-        admin || item.peer === myId
+        admin || state.sharedControls || item.peer === myId
       )
       for (const [key, label, op] of available) actions.append(action(key, label, op, item.seq))
       if (actions.childElementCount) row.append(actions)
@@ -1313,7 +1334,7 @@ $('settings').onclick =
       shared.checked = state.sharedControls
       const explain = () => {
         $('permissionHint').textContent = shared.checked
-          ? '包括置顶、上移、暂停、切歌和重唱。'
+          ? '所有成员可调整顺序、删除任意待播歌曲及控制播放。'
           : '仅房主和管理员可控歌。成员仍可点歌和删除自己的待播歌曲。'
       }
       explain()
@@ -1357,11 +1378,11 @@ export function launch() {
     claimHost(
       () => {
         const saved = navigator.locks ? remembered() : null
-        history.replaceState(null, '', location.pathname + location.search)
         host(saved)
       },
       () => {
         opening = false
+        history.replaceState(null, '', '/')
         if ($('home').hidden) {
           $('home').hidden = false
           home(create)
@@ -1373,6 +1394,14 @@ export function launch() {
   }
   create()
 }
+export function canAutoUpdate() {
+  if (homePage.isConnected) return true
+  if (guest) return channel && state.ready && (!state.current || playback.paused)
+  return (
+    worker && state.ready && !lx.active && (!state.current || (paused() && !loading && !claiming))
+  )
+}
+
 export function upgrade(next) {
   const previous = presentation
   const scroll = window.scrollY

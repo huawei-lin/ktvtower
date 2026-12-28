@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 export const checkUpdate = (page) => page.evaluate(() => window.dispatchEvent(new Event('online')))
 
 // Simulate a second deployment, using the actual built scripts and a distinct CSS marker.
-export async function stageRelease(page, { interrupt = false } = {}) {
+export async function stageRelease(page, { interrupt = false, auto = false } = {}) {
   const current = JSON.parse(readFileSync('dist/version.json'))
   const version = 'ab'.repeat(10)
   const html = readFileSync('dist/index.html', 'utf8')
@@ -44,6 +44,14 @@ export async function stageRelease(page, { interrupt = false } = {}) {
   await Promise.all([page.waitForRequest('**/live-' + version + '.js'), checkUpdate(page)])
   assert.equal(await page.isVisible('#upgrade'), false)
   unblock()
+  if (auto) {
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.documentElement).getPropertyValue('--test-release') === 'ready'
+    )
+    assert.equal(await page.isVisible('#upgrade'), false)
+    return
+  }
   await page.waitForSelector('#upgrade:visible')
   assert.equal(await page.locator('#update button').count(), 1)
   assert.equal(await page.textContent('#upgrade'), '重新加载')

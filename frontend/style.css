@@ -1688,3 +1688,38 @@ body.video #presence {
   background: #e5ceff;
   border-radius: 8px;
 }
+
+.guest #feedback {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  flex-shrink: 0;
+  color: #e2d5fa;
+}
+.feedbackLinks {
+  display: grid;
+  gap: 10px;
+}
+.feedbackLinks a {
+  padding: 13px 16px;
+  text-decoration: none;
+  background: #cab1ff16;
+  border: 1px solid var(--rim);
+  color: var(--accent);
+  border-radius: 14px;
+}
+@media (max-width: 400px) {
+  .guest header {
+    padding-inline: 12px;
+    gap: 5px;
+  }
+  .guest .brand .brandName {
+    display: none;
+  }
+  .guest :is(#online, #nickname svg) {
+    flex: none;
+  }
+  .guest #nickname {
+    min-width: 0;
+  }
+}

@@ -196,7 +196,7 @@ try {
     )
     await p.click('#copyLink')
     await p.getByText(/复制失败/).waitFor()
-    assert.ok((await p.inputValue('#shareText')).startsWith(url + '#r='))
+    assert.ok((await p.inputValue('#shareText')).startsWith(url + 'remote#r='))
     await p.click('#close')
     await p.click('#pin')
     await p.waitForSelector('#roomLink:visible')

@@ -44,13 +44,19 @@ if (history.state?.ended && !invitation()) {
 if (invitation() || (!mobile && navigator.locks && remembered())) {
   $('home').hidden = true
   enter()
-} else home(enter)
+} else {
+  if (location.pathname !== '/') history.replaceState(null, '', '/')
+  home(enter)
+}
 window.addEventListener('hashchange', () => {
   if (invitation()) location.reload()
 })
-updates((next) => {
-  if (loading) return false
-  if (room) room.upgrade(next)
-  else location.reload()
-  return true
-})
+updates(
+  (next) => {
+    if (loading) return false
+    if (room) room.upgrade(next)
+    else location.reload()
+    return true
+  },
+  () => !loading && (!room || room.canAutoUpdate())
+)

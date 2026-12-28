@@ -41,7 +41,8 @@ async function prepare({ version, files }) {
   return { version, css, next }
 }
 
-export function updates(onAccept) {
+export function updates(onAccept, canAutoUpdate) {
+  let retry
   let current = document.documentElement.dataset.version,
     ready,
     checking = false
@@ -53,6 +54,7 @@ export function updates(onAccept) {
       const { version } = release
       if (release.schema !== 1 || !/^[a-f0-9]{20}$/.test(version)) return
       if (version === current) {
+        clearTimeout(retry)
         ready = undefined
         $('update').hidden = true
         return
@@ -61,7 +63,7 @@ export function updates(onAccept) {
       const staged = await prepare(release)
       if (staged) {
         ready = staged
-        $('update').hidden = false
+        tryAutoUpdate()
       }
     } catch {
       // A partial download never replaces a complete release or interrupts playback.
@@ -69,7 +71,18 @@ export function updates(onAccept) {
       checking = false
     }
   }
-  $('upgrade').onclick = () => {
+  // An open dialog or an active song can outlive the download.
+  function tryAutoUpdate() {
+    clearTimeout(retry)
+    if (!ready) return
+    if (!document.hidden && !$('panel').open && canAutoUpdate()) apply()
+    else {
+      $('update').hidden = false
+      retry = setTimeout(tryAutoUpdate, 1000)
+    }
+  }
+  function apply() {
+    clearTimeout(retry)
     if (!ready) return
     const style = document.querySelector('head style')
     const previous = style.textContent
@@ -77,6 +90,7 @@ export function updates(onAccept) {
       style.textContent = ready.css
       if (!onAccept(ready.next)) {
         style.textContent = previous
+        $('update').hidden = false
         return
       }
       current = ready.version
@@ -84,9 +98,11 @@ export function updates(onAccept) {
       ready = undefined
     } catch {
       style.textContent = previous
+      $('update').hidden = false
       toast('暂时无法更新，请稍后重试')
     }
   }
+  $('upgrade').onclick = apply
   setInterval(check, 180000)
   document.addEventListener('visibilitychange', check)
   window.addEventListener('online', check)

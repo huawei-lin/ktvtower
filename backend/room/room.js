@@ -44,7 +44,6 @@ export class Room {
   apply(peer, cmd) {
     const guest = this.guests.get(peer)
     if (peer !== 'host' && !guest) return '请重新连接'
-    const owner = !guest || guest.admin
     const { op, id } = cmd
     if (op === 'share' && peer === 'host') {
       this.sharedControls = !!cmd.value
@@ -74,7 +73,7 @@ export class Room {
       const i = this.queue.findIndex((item) => item.seq === id)
       if (i < 0) return '歌曲已不在队列'
       if (op === 'remove') {
-        if (!owner && this.queue[i].peer !== peer) return '只能删除自己点的歌曲'
+        if (!this.canControl(peer) && this.queue[i].peer !== peer) return '仅可删除自己的待播歌曲'
         this.queue.splice(i, 1)
       } else {
         if (!this.canControl(peer)) return '仅房主和管理员可调整顺序'

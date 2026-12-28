@@ -10,7 +10,7 @@ function socket(room, id) {
 
 export function listen(register, token, status) {
   const room = token.slice(0, 32)
-  const url = location.href.split('#')[0] + '#r=' + token + '.x'
+  const url = location.origin + '/remote#r=' + token + '.x'
   const cipher = box(token.slice(32))
   const pending = new Set()
   let ws,
