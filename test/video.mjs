@@ -105,6 +105,9 @@ try {
         this.previewOnly = window.__applePreviewOnly === true;
         return 'mock-user-token';
       },
+      async hasMusicSubscription() {
+        return this.isAuthorized && !this.previewOnly;
+      },
       async unauthorize() {
         this.isAuthorized = false;
         this.previewOnly = false;
@@ -568,12 +571,16 @@ try {
   await list.hover()
   await phone.mouse.wheel(0, 230)
   await phone.waitForTimeout(250)
+  const align = phone.getByRole('button', { name: '将歌词校准到这句' })
+  await align.waitFor()
   const manual = await list.evaluate((el) => el.scrollTop)
   await goTo(44)
   await live.filter({ hasText: '同步测试 · 13' }).waitFor()
   await phone.waitForTimeout(780)
   assert.equal(await list.evaluate((el) => el.scrollTop), manual)
   await centered()
+  assert.ok(await align.isHidden())
+  assert.equal(await phone.textContent('#timingHint'), '拖动歌词可校准本曲')
   for (const [width, height] of [
     [320, 568],
     [667, 375],
@@ -604,29 +611,63 @@ try {
   await live.filter({ hasText: '测试标记 B' }).waitFor()
   await phone.click('#delayLine')
   await live.filter({ hasText: '测试标记 A' }).waitFor()
-  assert.ok(await phone.isHidden('#resetLine'))
-  await phone.click('#pickLine')
-  await phone.click('#pickLine')
+  assert.equal(await phone.locator('#pickLine, #resetLine').count(), 0)
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
-  await phone.click('#pickLine')
+  await centered()
   await list.locator('[data-line="1"]').click()
+  assert.ok(await align.isHidden())
+  assert.equal(await live.textContent(), '测试标记 A')
+  async function scrollToLine(index) {
+    await list.hover()
+    const distance = await list.locator('[data-line="' + index + '"]').evaluate((row) => {
+      const box = row.parentElement
+      return row.offsetTop + (row.offsetHeight - box.clientHeight) / 2 - box.scrollTop
+    })
+    await phone.mouse.wheel(0, Math.round(distance) + 8)
+    await phone.waitForFunction((index) => {
+      const target = document.querySelector('#phoneLyrics [data-target]')
+      if (target?.dataset.line !== String(index)) return false
+      const row = target.getBoundingClientRect()
+      const icon = document.querySelector('#alignLine').getBoundingClientRect()
+      return Math.abs(row.y + row.height / 2 - icon.y - icon.height / 2) < 2
+    }, index)
+  }
+  await scrollToLine(1)
+  await phone.screenshot({path: 'test-results/phone-calibration.png'})
+  await align.click()
   await live.filter({ hasText: '测试标记 B' }).waitFor()
-  await phone.click('#resetLine')
+  await phone.click('#delayLine')
   await live.filter({ hasText: '测试标记 A' }).waitFor()
+  await centered()
   for (const accept of [false, true]) {
-    await phone.click('#pickLine')
+    await scrollToLine(13)
     const dialog = phone.waitForEvent('dialog').then(async (d) => {
       assert.match(d.message(), /所有手机/)
       if (accept) await d.accept()
       else await d.dismiss()
     })
-    await Promise.all([dialog, list.locator('[data-line="13"]').click()])
+    await Promise.all([dialog, align.click()])
     if (accept) {
       await live.filter({ hasText: '同步测试 · 12' }).waitFor()
-      await phone.click('#resetLine')
-    } else assert.ok(await phone.isHidden('#resetLine'))
+    } else {
+      await centered()
+      assert.equal(await live.textContent(), '测试标记 A')
+    }
+    assert.equal(await phone.textContent('#phoneElapsed'), '00:18')
   }
+  await centered()
+  await scrollToLine(81)
+  await host.mouse.move(200, 80)
+  await host.click('#settings')
+  await host.uncheck('#shared')
+  await phone.waitForSelector('#timingTools', {state:'hidden'})
+  assert.ok(await align.isHidden())
+  await host.check('#shared')
+  await host.click('#close')
+  await phone.waitForSelector('#timingTools:visible')
+  await centered()
+  await scrollToLine(0)
   await phone.click('[data-cmd=play]')
   await phone.getByText('正在播放', { exact: true }).first().waitFor()
   await host.click('#settings')
@@ -634,6 +675,7 @@ try {
   await host.uncheck('#lrclib')
   await live.filter({ hasText: '暂无同步歌词' }).waitFor()
   assert.ok(await phone.isHidden('#timingTools'))
+  assert.ok(await align.isHidden())
   await host.check('#lrclib')
   await phone.waitForSelector('#phoneLyrics.full')
   assert.equal(lyricQueries.length, 2)

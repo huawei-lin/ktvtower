@@ -89,7 +89,7 @@ export async function appleDeveloperToken(env, requestOrigin) {
     iss: teamId,
     iat: now,
     exp,
-    ...(origin ? { origin: [origin] } : {}),
+    ...(origin ? { origin: [origin, 'https://authorize.music.apple.com'] } : {}),
   })
   const signingInput = header + '.' + payload
   const signature = await crypto.subtle.sign(

@@ -90,7 +90,9 @@ export function createApple() {
       return Boolean(instance?.isAuthorized && !instance?.previewOnly)
     },
     get storefront() {
-      return storefront || normalizeStorefront(instance?.storefrontId)
+      return (
+        storefront || normalizeStorefront(instance?.storefrontCountryCode || instance?.storefrontId)
+      )
     },
     get busy() {
       return busy
@@ -102,12 +104,23 @@ export function createApple() {
         const { music } = await ensureConfigured()
         await music.authorize()
         if (!music.isAuthorized) throw Error('未完成 Apple Music 授权')
-        if (music.previewOnly === true || music.subscriptionStatus === 'inactive') {
+        const subscribed =
+          typeof music.hasMusicSubscription === 'function'
+            ? await music.hasMusicSubscription().catch(() => null)
+            : null
+        if (
+          subscribed === false ||
+          music.previewOnly === true ||
+          music.subscriptionStatus === 'inactive'
+        ) {
           await music.unauthorize?.().catch(() => {})
           throw Error('需要有效的 Apple Music 订阅才能完整播放，请先开通订阅后再登录。')
         }
-        storefront = normalizeStorefront(music.storefrontId)
+        storefront = normalizeStorefront(music.storefrontCountryCode || music.storefrontId)
         return { storefront }
+      } catch (err) {
+        tokenExpires = 0
+        throw err
       } finally {
         busy = false
       }

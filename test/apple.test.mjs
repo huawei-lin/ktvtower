@@ -76,7 +76,10 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
   const payload = JSON.parse(new TextDecoder().decode(decodeBase64Url(p)))
   assert.deepEqual(header, { alg: 'ES256', kid: 'TESTKEY001' })
   assert.equal(payload.iss, 'TESTTEAM01')
-  assert.deepEqual(payload.origin, ['https://ktvtower.huaweilin.dev'])
+  assert.deepEqual(payload.origin, [
+    'https://ktvtower.huaweilin.dev',
+    'https://authorize.music.apple.com',
+  ])
   const valid = await crypto.subtle.verify(
     { name: 'ECDSA', hash: 'SHA-256' },
     publicKey,
