@@ -1,4 +1,4 @@
-// The host selects the active line. Phones use timestamps only for tap-to-align.
+// The host selects the active line. Phones use timestamps only for timing calibration.
 // Use a new revision when switching editions or turning captions off and back on.
 export function lyricSource() {
   let rows,
@@ -84,13 +84,18 @@ export function lyricInbox() {
   }
 }
 
-// Changes apply to a single playback revision. Concurrent half-second taps are
-// relative to the latest host value, never to a stale copy on the phone.
+// Match LRC's millisecond precision for both the transmitted position and
+// line lookup. A paused player cannot advance past a rounding error.
+export const lyricSeconds = (time) => Math.round(time * 1000) / 1000
+
+// Compare the revision as well as the sheet. A second adjustment can restore
+// the same offset while an older phone command is still in flight.
 export function adjustTiming(cmd, playback, currentTime) {
   if (!playback.sheet || playback.sheet !== cmd.id || !Number.isFinite(playback.position)) return
+  if (cmd.timingVersion !== playback.timingVersion) return
   const value = cmd.value
   if (value === 'reset') return 0
-  if (value === 0.5 || value === -0.5) return Math.round((playback.offset + value) * 100) / 100
+  if (value === 0.5 || value === -0.5) return lyricSeconds(playback.offset + value)
   if (
     !Number.isFinite(value?.at) ||
     !Number.isFinite(value.position) ||
@@ -101,5 +106,5 @@ export function adjustTiming(cmd, playback, currentTime) {
     value.previous !== playback.offset
   )
     return
-  return Math.round((value.at - value.position) * 100) / 100
+  return lyricSeconds(value.at - value.position)
 }

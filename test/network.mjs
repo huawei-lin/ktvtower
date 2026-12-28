@@ -312,8 +312,66 @@ try {
   await a.click('[data-cmd=play]')
   await host.waitForFunction(() => document.querySelector('audio').paused)
   await b.getByText('已暂停', { exact: true }).waitFor()
+  await Promise.all(guests.map((p) => p.tap('#lyricsTab')))
+  const playbackPosition = () => host.locator('audio').evaluate((el) => el.currentTime)
+  const beforeAlign = await playbackPosition()
+  async function dragLyrics(p) {
+    await p.waitForSelector('#phoneLyrics.full [data-line="1"]')
+    const pane = await p.locator('#phoneLyrics').boundingBox()
+    const session = await p.context().newCDPSession(p)
+    const touch = (type, delta) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [{ x: pane.x + pane.width / 2, y: pane.y + pane.height / 2 + delta }],
+      })
+    await touch('touchStart', 70)
+    for (const dy of [45, 20, 0, -30]) await touch('touchMove', dy)
+    await touch('touchEnd')
+    await session.detach()
+    await p.waitForSelector('#phoneLyrics [data-line="1"][data-target]')
+    await p.waitForSelector('#alignLine:visible')
+  }
+  await Promise.all(guests.map(dragLyrics))
+  await a.tap('#alignLine')
+  await b.getByText('其他成员已校准歌词，请重新选句').waitFor()
+  for (const p of guests) {
+    await p.locator('#phoneLyrics strong').filter({ hasText: '标记 2' }).waitFor()
+    assert.ok(await p.isHidden('#alignLine'))
+    assert.equal(await p.locator('#phoneLyrics [data-target]').count(), 0)
+  }
+  assert.equal(await playbackPosition(), beforeAlign)
+  // Delay one phone's outbound command until the other phone's update arrives.
+  await b.evaluate(() => {
+    const send = WebSocket.prototype.send
+    const pending = []
+    WebSocket.prototype.send = function (data) {
+      pending.push(() => send.call(this, data))
+    }
+    window.deliverDelayed = () => {
+      WebSocket.prototype.send = send
+      for (const deliver of pending) deliver()
+    }
+  })
+  await b.tap('#advanceLine')
+  await a.tap('#delayLine')
+  await b.locator('#phoneLyrics strong').filter({ hasText: '标记 1' }).waitFor()
+  await b.evaluate(() => window.deliverDelayed())
+  await b.getByText('歌词已更新，本次调整未生效').waitFor()
+  assert.equal(await playbackPosition(), beforeAlign)
+  assert.equal(await b.textContent('#phoneLyrics strong'), '标记 1')
+  await b.tap('#advanceLine')
+  await a.locator('#phoneLyrics strong').filter({ hasText: '标记 2' }).waitFor()
+  await a.tap('#pending')
+  console.log(
+    'Passed: touch drag, shared calibration, stale preview and delayed adjustment rejection without seeking'
+  )
   await b.click('[data-cmd=next]')
   await host.waitForFunction(() => document.querySelector('#title').textContent === '测试乙')
+  await b.getByText('拖动歌词可校准本曲', { exact: true }).waitFor()
+  assert.ok(await b.isHidden('#alignLine'))
   await host.mouse.move(250, 80)
   await host.click('#settings')
   await host.check('#allowNew')

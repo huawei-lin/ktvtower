@@ -1,79 +1,67 @@
-import { $ } from '../ui.js'
+import { $, icon, toast } from '../ui.js'
 
 export function phoneLyrics(area, align) {
   area.innerHTML = `
     <section id="timingTools" hidden aria-label="本曲歌词校准">
       <div class="timingButtons">
-        <button id="pickLine" aria-pressed="false">校准</button>
         <button id="delayLine">延后 0.5 秒</button>
         <button id="advanceLine">提前 0.5 秒</button>
-        <button id="resetLine" hidden>重置</button>
       </div>
       <div id="timingHint"></div>
     </section>
-    <div id="phoneLyrics" role="region" aria-label="同步歌词" tabindex="0"></div>
+    <div class="lyricPane">
+      <div id="phoneLyrics" role="region" aria-label="同步歌词" tabindex="0"></div>
+      <div id="lineMarker" hidden>
+        <button id="alignLine" aria-describedby="lineTime"></button>
+        <span id="lineTime"></span>
+      </div>
+    </div>
 `
   const list = $('phoneLyrics')
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const tools = $('timingTools'),
-    pick = $('pickLine'),
+    marker = $('lineMarker'),
+    confirmLine = $('alignLine'),
     hint = $('timingHint')
-  let current,
-    times,
-    selecting = false,
-    timeout,
-    touch
+  icon(confirmLine, 'Check', '将歌词校准到这句')
+  let current, times, candidate, rows, settle
   function updateHint() {
     const value = current?.offset || 0
-    $('resetLine').hidden = !value
-    hint.textContent = selecting
-      ? '点正在唱的那一句，同步到所有手机'
+    hint.textContent = candidate
+      ? '点左侧 ✓ 校准到这句，所有手机同步'
       : (value ? (value > 0 ? '已提前 ' : '已延后 ') + Math.abs(value) + ' 秒 · ' : '') +
-        '仅本曲，所有手机同步'
+        '拖动歌词可校准本曲'
   }
-  function toggle(on) {
-    clearTimeout(timeout)
-    selecting = on
-    touch = null
-    pick.setAttribute('aria-pressed', String(on))
-    pick.textContent = on ? '取消' : '校准'
-    list.classList.toggle('selecting', on)
-    for (const row of list.querySelectorAll('[data-line]')) {
-      if (on) {
-        row.setAttribute('role', 'button')
-        row.tabIndex = 0
-      } else {
-        row.removeAttribute('role')
-        row.removeAttribute('tabindex')
-      }
+  function mark(row) {
+    if (row === candidate) return
+    candidate?.removeAttribute('data-target')
+    candidate = row
+    marker.hidden = !row
+    if (row) {
+      row.setAttribute('data-target', '')
+      const at = times[row.dataset.line]
+      $('lineTime').textContent =
+        Math.floor(at / 60) + ':' + String(Math.floor(at % 60)).padStart(2, '0')
     }
     updateHint()
-    if (on) {
-      cancelAnimationFrame(frame)
-      timeout = setTimeout(() => toggle(false), 15000)
-    } else follow()
   }
   function adjust(value) {
     if (tools.hidden) return
-    if (selecting) toggle(false)
+    follow()
     align(current.sheet, value)
   }
-  pick.onclick = () => toggle(!selecting)
   $('delayLine').onclick = () => adjust(-0.5)
   $('advanceLine').onclick = () => adjust(0.5)
-  $('resetLine').onclick = () => adjust('reset')
   function clock() {
     return (
       current.position +
       (current.paused ? 0 : Math.min(1, (performance.now() - current.receivedAt) / 1000))
     )
   }
-  function choose(row) {
-    if (!selecting || !row || tools.hidden) return
-    const at = times[Number(row.dataset.line)]
-    const position =
-      touch?.row === row && performance.now() - touch.time < 1500 ? touch.position : clock()
-    toggle(false)
+  confirmLine.onclick = () => {
+    if (!candidate || tools.hidden) return
+    const at = times[candidate.dataset.line]
+    const position = clock()
     const previous = current.offset
     const delta = at - position - previous
     if (
@@ -85,19 +73,19 @@ export function phoneLyrics(area, align) {
           ' 秒。确认这是正在唱的那一句吗？'
       )
     )
-      return
+      return follow()
     adjust({ at, position, previous })
   }
-  list.onclick = (e) => choose(e.target.closest('[data-line]'))
   let active,
     sheet,
     selected,
     frame,
     resume,
+    browsing = false,
     holding = false
   function center(instant = false) {
     cancelAnimationFrame(frame)
-    if (!active || holding || resume || selecting) return
+    if (!active || holding || browsing) return
     const start = list.scrollTop
     const distance = active.offsetTop + (active.offsetHeight - list.clientHeight) / 2 - start
     if (instant || motion.matches || Math.abs(distance) > list.clientHeight) {
@@ -112,55 +100,103 @@ export function phoneLyrics(area, align) {
     }
     frame = requestAnimationFrame(step)
   }
-  function follow() {
+  function clearPreview() {
     clearTimeout(resume)
-    resume = undefined
-    holding = false
+    clearTimeout(settle)
+    browsing = holding = false
+    mark()
+  }
+  function follow() {
+    clearPreview()
     center()
+  }
+  // Real row heights vary with line wrapping. Ignore blank time markers and
+  // the intro placeholder when locating the lyric closest to the guide.
+  function nearest() {
+    const middle = list.scrollTop + list.clientHeight / 2
+    const y = (i) => rows[i].offsetTop + rows[i].offsetHeight / 2
+    let lo = 0,
+      hi = rows.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((y(mid) + y(mid + 1)) / 2 < middle) lo = mid + 1
+      else hi = mid
+    }
+    return rows[lo]
   }
   function browse() {
     cancelAnimationFrame(frame)
+    browsing = true
     clearTimeout(resume)
-    resume = setTimeout(follow, 4000)
+    clearTimeout(settle)
+    if (!holding) resume = setTimeout(follow, 4000)
+  }
+  function preview() {
+    if (!browsing || tools.hidden || !rows?.length) return
+    mark(nearest())
+    if (holding) return
+    // Wait for native momentum to stop before snapping to the line.
+    settle = setTimeout(() => {
+      if (!candidate) return
+      const target = candidate.offsetTop + (candidate.offsetHeight - list.clientHeight) / 2
+      if (Math.abs(target - list.scrollTop) > 1) list.scrollTop = target
+    }, 140)
   }
   list.onwheel = browse
   list.onkeydown = (e) => {
-    if (selecting && ['Enter', ' '].includes(e.key)) {
-      e.preventDefault()
-      choose(e.target.closest('[data-line]'))
-    }
     if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) browse()
   }
-  list.onpointerdown = (e) => {
-    if (selecting)
-      touch = { row: e.target.closest('[data-line]'), position: clock(), time: performance.now() }
-    browse()
-    holding = true
-  }
-  list.onpointercancel = list.onpointerup = () => {
+  // Touch scrolling cancels pointer events before the finger is lifted.
+  list.addEventListener(
+    'touchstart',
+    () => {
+      holding = true
+      browse()
+    },
+    { passive: true }
+  )
+  function release(e) {
+    if (!holding || e.touches.length) return
     holding = false
+    if (!candidate && !tools.hidden) return follow()
     browse()
+    preview()
   }
+  list.addEventListener('touchend', release)
+  list.addEventListener('touchcancel', release)
   list.onscroll = () => {
-    if (resume && !holding) browse()
+    if (!browsing) return
+    browse()
+    preview()
   }
-  const observer = new ResizeObserver(() => center(true))
+  const observer = new ResizeObserver(() => {
+    if (candidate) {
+      clearTimeout(settle)
+      preview()
+    } else center(true)
+  })
   observer.observe(list)
 
   function render(text, playback, fallback, stamps, canControl) {
     const changed = sheet !== text
+    const superseded = candidate && !changed && current.timingVersion !== playback.timingVersion
     times = stamps
     current = playback
     tools.hidden = !text || !times || !canControl || !Number.isFinite(playback.position)
-    if (selecting && (tools.hidden || changed)) toggle(false)
+    if (superseded) {
+      follow()
+      toast('其他成员已校准歌词，请重新选句')
+    }
+    if (changed || (candidate && tools.hidden)) {
+      clearPreview()
+      cancelAnimationFrame(frame)
+    }
     updateHint()
-    if (selecting) return
-    if (changed) follow()
     if (!text) {
       if (sheet || !list.childElementCount) {
         list.innerHTML = '<span></span><strong></strong><span></span>'
         list.classList.remove('full')
-        sheet = active = selected = undefined
+        sheet = rows = active = selected = undefined
       }
       for (const [i, node] of [...list.children].entries()) node.textContent = fallback[i]
       return
@@ -178,6 +214,7 @@ export function phoneLyrics(area, align) {
           return row
         })
       )
+      rows = list.querySelectorAll('[data-line]')
     }
     const index = playback.lineIndex
     if (index === selected) {
@@ -203,7 +240,7 @@ export function phoneLyrics(area, align) {
   return {
     render,
     dispose() {
-      clearTimeout(timeout)
+      clearTimeout(settle)
       clearTimeout(resume)
       cancelAnimationFrame(frame)
       observer.disconnect()

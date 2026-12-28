@@ -1,5 +1,5 @@
 import { bindFeedback } from './feedback.js'
-import { lyricSource, lyricInbox, adjustTiming } from './song-sheet.js'
+import { lyricSource, lyricInbox, adjustTiming, lyricSeconds } from './song-sheet.js'
 import { phoneLyrics } from './phone-lyrics.js'
 import { synchronizedLyrics } from './lrclib.js'
 import { random } from '../../shared/sealed.js'
@@ -90,7 +90,8 @@ const apple = createApple()
 const sheets = lyricSource(),
   inbox = lyricInbox()
 const peers = new Map()
-let manualOffset = 0
+let manualOffset = 0,
+  timingVersion = 0
 let shareUrl
 let sharedCode = location.hash.startsWith('#r=') ? location.hash.slice(3) : ''
 const guest = location.hash.startsWith('#r=')
@@ -118,6 +119,7 @@ const send = (op, id, value) => {
     value,
     control: state.control,
     order: state.order,
+    timingVersion: op === 'align' ? playback.timingVersion : undefined,
   }
   if (guest) {
     if (!channel?.send(cmd)) toast('请重新连接')
@@ -218,10 +220,19 @@ function register(id, peer) {
       if (cmd.op === 'align') {
         if (!member.name || (!member.admin && !state.sharedControls))
           return peer.send({ type: 'notice', message: '仅管理员可校准歌词' })
+        if (cmd.timingVersion == null)
+          return peer.send({ type: 'notice', message: '请刷新手机页面后再校准歌词' })
         const offset = adjustTiming(cmd, playback, position())
         if (offset == null)
-          return peer.send({ type: 'notice', message: '播放进度已变化，请重新校准' })
+          return peer.send({
+            type: 'notice',
+            message:
+              cmd.timingVersion !== timingVersion
+                ? '歌词已更新，本次调整未生效'
+                : '播放进度已变化，请重新校准',
+          })
         manualOffset = offset
+        timingVersion++
         session.touch()
         tick(true)
         return peer.send({
@@ -1049,7 +1060,8 @@ function tick(force = false) {
       ? captions.read(track, duration)
       : []
   const offset = manualOffset
-  const lyricTime = pos + offset
+  const lyricPosition = lyricSeconds(pos)
+  const lyricTime = lyricSeconds(lyricPosition + offset)
   const sheet = sheets.update(current ? rows : [])
   const line = current
     ? presentation.lines(rows, lyricTime, track.title)
@@ -1088,8 +1100,9 @@ function tick(force = false) {
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
     platform: { yt: 'YouTube', qq: 'QQ 音乐', am: 'Apple Music' }[track?.provider],
     sheet,
-    position: sheet && timed ? Math.round(pos * 100) / 100 : undefined,
+    position: sheet && timed ? lyricPosition : undefined,
     offset,
+    timingVersion: sheet ? timingVersion : undefined,
     lineIndex: sheet ? rows.findLastIndex((row) => row.at <= lyricTime) : undefined,
     lines: sheet ? line : null,
     browsing: homePage.isConnected,

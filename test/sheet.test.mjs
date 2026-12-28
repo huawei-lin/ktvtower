@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { lyricInbox, lyricSource, adjustTiming } from '../frontend/room/song-sheet.js'
+import { lyricInbox, lyricSource, adjustTiming, lyricSeconds } from '../frontend/room/song-sheet.js'
 
 test('request one full lyric sheet, split to fit encrypted transport, ignore obsolete replies', () => {
   const source = lyricSource(),
@@ -57,4 +57,33 @@ test('phone taps use the latest shared offset and stale song or seek corrections
     { ...tap, at: 500 },
   ])
     assert.equal(shift(value), undefined)
+})
+
+test('only one calibration or fine adjustment can win per playback revision', () => {
+  const playback = { sheet: 2, position: 10, duration: 100, offset: 0, timingVersion: 3 }
+  const align = (value, timingVersion) =>
+    adjustTiming({ id: 2, value, timingVersion }, playback, 10)
+  const picked = { at: 11, previous: 0, position: 10 }
+  assert.equal(align(picked, 3), 1)
+  playback.timingVersion++
+  playback.offset = 1
+  assert.equal(align(-0.5, 3), undefined)
+  assert.equal(align(-0.5, 4), 0.5)
+  playback.timingVersion += 2
+  playback.offset = 0
+  assert.equal(align(picked, 3), undefined)
+  assert.equal(align(0.5, 3), undefined)
+  assert.equal(align(picked, 6), 1)
+})
+
+test('paused calibration reaches the chosen line even at fractional player positions', () => {
+  for (const raw of [0.089941, 4.7875, 13.45718]) {
+    const position = lyricSeconds(raw)
+    const playback = { sheet: 4, position, duration: 50, offset: 0, timingVersion: 1 }
+    for (const at of [4.8, 4.801]) {
+      const value = { at, position, previous: 0 }
+      const offset = adjustTiming({ id: 4, value, timingVersion: 1 }, playback, raw)
+      assert.equal(lyricSeconds(position + offset), at)
+    }
+  }
 })
