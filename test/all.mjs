@@ -13,6 +13,7 @@ try {
 process.env.KTV_CONTROL_AUDIT = '1'
 await import('./capacity.mjs')
 await import('./room-capacity.mjs')
+await import('./branding.mjs')
 delete process.env.TEST_SITE
 await import('./browser.mjs')
 process.env.TEST_SITE = site

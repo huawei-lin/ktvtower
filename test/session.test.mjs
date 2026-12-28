@@ -99,6 +99,7 @@ test('foreground probes leave a healthy link alone and replace a silent one only
     delete globalThis.window
     delete navigator.onLine
   })
+  let streaming = false
   let calls = 0,
     drops = 0,
     checks = 0
@@ -117,10 +118,18 @@ test('foreground probes leave a healthy link alone and replace a silent one only
     () => current,
     () => {
       checks++
-    }
+    },
+    () => streaming
   )
-  t.mock.timers.tick(15000)
+  t.mock.timers.tick(24 * 60 * 60 * 1000)
+  assert.equal(calls, 0)
+  document.dispatchEvent(new Event('click'))
+  document.dispatchEvent(new Event('keydown'))
   assert.equal(calls, 1)
+  alive()
+  streaming = true
+  t.mock.timers.tick(15000)
+  assert.equal(calls, 2)
   alive()
   document.hidden = true
   document.dispatchEvent(new Event('visibilitychange'))
@@ -128,7 +137,7 @@ test('foreground probes leave a healthy link alone and replace a silent one only
   assert.equal(drops, 0)
   document.hidden = false
   document.dispatchEvent(new Event('visibilitychange'))
-  assert.equal(calls, 2)
+  assert.equal(calls, 3)
   t.mock.timers.tick(9999)
   assert.equal(drops, 0)
   t.mock.timers.tick(1)

@@ -1,4 +1,10 @@
 import {
+  progressSubscription,
+  publishPlayback,
+  watchProgress,
+  queuePublisher,
+} from './playback-sync.js'
+import {
   range,
   renderControls,
   renderPhoneTime,
@@ -175,8 +181,7 @@ function kick(id, actor = 'host') {
   peer.send({ type: 'kicked' })
   setTimeout(() => peer.stop(), 500)
   session.touch()
-  admission.configure(session.data.locked)
-  notify('已移除成员，旧邀请已失效')
+  notify('已移除成员，二维码不变')
 }
 function setManager(id, value) {
   const member = members.get(id)
@@ -208,6 +213,7 @@ function register(id, peer) {
   const welcome = () =>
     peer.send({
       type: 'welcome',
+      progressSubscriptions: true,
       ticket: member.ticket,
       id,
       admin: member.admin,
@@ -222,6 +228,7 @@ function register(id, peer) {
   return {
     message(cmd) {
       if (peers.get(id) !== peer || !cmd || !checkExpiry() || !allow(cmd)) return
+      if (cmd.op === 'watchProgress') return watchProgress(member, cmd.value, peer, playback)
       if (cmd.op === 'react') {
         if (!member.name || !state.current || cmd.id !== state.current.seq || homePage.isConnected)
           return
@@ -425,6 +432,7 @@ function host(saved) {
   $('roomNumber').textContent = $('pinRoom').textContent = '房间 ' + roomNumber
   document.title = 'KTV Tower · 房间 ' + roomNumber
   worker = new Worker(URL.createObjectURL(new Blob([ROOM_WORKER], { type: 'text/javascript' })))
+  const publishQueue = queuePublisher()
   worker.onmessage = ({ data: msg }) => {
     if (!checkExpiry()) return
     if (msg.activity || msg.type === 'control') session.touch()
@@ -466,7 +474,7 @@ function host(saved) {
           ? '暂无待播歌曲'
           : '用手机扫码选歌'
       document.body.classList.toggle('performing', !!state.current)
-      broadcast(msg)
+      publishQueue(peers, state, changed ? null : playback)
       if (changed) {
         if (restoring) {
           const pos = restoring.current?.id === state.current?.id ? restoring.position : 0
@@ -480,7 +488,7 @@ function host(saved) {
         restoring = null
         savePlayback()
       }
-      tick(true)
+      tick(changed)
     }
   }
   loadCatalog()
@@ -514,6 +522,15 @@ function startPhoneAtTop() {
 
 const phoneTabs = { pending: 'queue', lyricsTab: 'lyrics', pick: 'library', recommend: 'recommend' }
 
+const progress = progressSubscription()
+function progressMode() {
+  if (document.hidden) return 'off'
+  if (view === 'lyrics') return 'lyrics'
+  return $('playbackCard').hidden ? 'off' : 'card'
+}
+function syncProgress() {
+  progress.update(progressMode())
+}
 function phone(resumingUpdate) {
   bindFeedback()
   let ended = false,
@@ -549,11 +566,13 @@ function phone(resumingUpdate) {
       card.hidden = true
       $('mobile').prepend(card)
       now.setAttribute('aria-expanded', 'false')
+      syncProgress()
     })
     $('body').append(card)
     card.hidden = false
     refreshCover()
     now.setAttribute('aria-expanded', 'true')
+    syncProgress()
   }
   function controls(connected) {
     card.hidden = connected
@@ -579,8 +598,14 @@ function phone(resumingUpdate) {
         retries = 0
         check()
       }
-    }
+    },
+    () =>
+      progressMode() !== 'off' &&
+      !playback.browsing &&
+      !playback.paused &&
+      Number.isFinite(playback.elapsed)
   )
+  document.addEventListener('visibilitychange', syncProgress)
   function retry(action) {
     if (!joined || ended || document.hidden || !navigator.onLine || retries >= retryLimit) return
     retryTimer = setTimeout(action, Math.min(12000, 800 * 2 ** retries++))
@@ -604,9 +629,7 @@ function phone(resumingUpdate) {
       $('mobileSong').textContent = full
         ? '房间已满 · ' + phoneLimit + ' / ' + phoneLimit
         : '加入过于频繁'
-      $('mobileLine').textContent = full
-        ? '有人离开后可重试。若房主移除了成员，请扫描最新二维码。'
-        : '请稍后重试。'
+      $('mobileLine').textContent = full ? '有人离开后，可用原邀请重试。' : '请稍后重试。'
       $('retry').textContent = '重新加入'
       $('retry').hidden = false
     } else if (result === 'available') {
@@ -708,6 +731,8 @@ function phone(resumingUpdate) {
   }
   function welcome(msg) {
     if (myId === msg.id) return
+    progress.connect(channel, msg.progressSubscriptions)
+    syncProgress()
     const label = /^[1-9]\d{5}$/.test(msg.roomNumber) ? '房间 ' + msg.roomNumber : ''
     $('phoneRoom').textContent = label
     if (label) document.title = 'KTV Tower · ' + label
@@ -801,6 +826,7 @@ function phone(resumingUpdate) {
       }
     },
     leave() {
+      progress.disconnect()
       alive()
       close()
       controls(false)
@@ -840,7 +866,9 @@ function phone(resumingUpdate) {
           : kicked
             ? '已被房主移出房间'
             : '房间已结束'
-        $('mobileLine').textContent = kicked ? '请联系房主获取新邀请。' : '扫描新码可加入其他房间。'
+        $('mobileLine').textContent = kicked
+          ? '如需重新加入，请联系房主。'
+          : '扫描新码可加入其他房间。'
         $('nickname').hidden = true
         $('online').disabled = true
         lyricView?.dispose()
@@ -960,6 +988,7 @@ function show(page, query = '') {
   findSongs?.dispose?.()
   findSongs = null
   view = page
+  syncProgress()
   if (memory.page !== page) memory.visit(page)
   const playing = page === 'queue' || page === 'history'
   $('mobile').dataset.view = playing ? 'queue' : page
@@ -1097,7 +1126,7 @@ function tick(force = false) {
     paused: isPaused,
     idle: !current,
   }
-  if (force || JSON.stringify(playback) !== JSON.stringify(msg)) broadcast(msg)
+  publishPlayback(peers, members, playback, msg, force)
   playback = msg
 }
 function setVolume(value) {
@@ -1564,12 +1593,12 @@ $('settings').onclick =
       function showNetwork() {
         allowNew.checked = !session.data.locked
         $('networkHint').textContent = session.data.locked
-          ? '重新开放时将生成新邀请。'
+          ? '重新开放后，原邀请仍然有效。'
           : '关闭后已连接的成员仍可点歌。'
       }
       showNetwork()
       allowNew.onchange = () => {
-        admission.configure(!allowNew.checked)
+        admission.setLocked(!allowNew.checked)
         showNetwork()
       }
       $('volume').oninput = (e) => setVolume(Number(e.target.value))

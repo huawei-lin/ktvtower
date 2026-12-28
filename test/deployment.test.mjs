@@ -21,6 +21,12 @@ test('only the intended branch can generate each private deployment file', () =>
     assert.equal(filename, 'wrangler.' + target + '.jsonc')
     assert.equal(hostname, input.hostname)
     assert.equal(config.name, input.name)
+    assert.deepEqual(config.observability, {
+      enabled: true,
+      redact_query_string: true,
+      logs: { enabled: true, invocation_logs: false },
+      traces: { enabled: false },
+    })
     assert.equal(config.vars.FEEDBACK_FROM, input.sender)
     assert.equal(config.ratelimits[0].namespace_id, input.namespace)
     assert.equal(config.durable_objects.bindings[0].name, 'PAIRING')

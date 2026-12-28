@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
+import { phoneLimit } from '../shared/limits.js'
 import { quickJoin } from '../frontend/room/quick.js'
 import { WebSocket } from 'ws'
 import jsQR from 'jsqr'
@@ -98,16 +99,16 @@ try {
   await limited.click('#phoneHome')
   await limited.waitForSelector('#createRoom:visible')
   await limited.close()
-  const first = await Promise.all(Array.from({ length: 24 }, () => join(t)))
+  const first = await Promise.all(Array.from({ length: phoneLimit }, () => join(t)))
   assert.ok(first.every(Boolean))
   const count = async (n) =>
     host
       .locator('#presence')
       .filter({ hasText: n + ' 人在线' })
       .waitFor()
-  await count(24)
+  await count(phoneLimit)
   const full = async () => {
-    await phone.getByText('房间已满 · 24 / 24').waitFor()
+    await phone.getByText('房间已满 · 12 / 12').waitFor()
     assert.ok(await phone.isHidden('#nickname'))
     assert.ok(await phone.isHidden('#phoneList'))
     assert.ok(await phone.isHidden('#nowPlaying'))
@@ -135,28 +136,30 @@ try {
   await full()
   await host.click('#settings')
   await host.click('#manage')
-  await host.getByText(/24 \/ 24 人在线，房间已满/).waitFor()
+  await host.getByText(/12 \/ 12 人在线，房间已满/).waitFor()
   await host.locator('[data-action=kick]').first().click()
   await host.click('#cancelKick')
   assert.equal(await join(rot), false)
   await host.locator('[data-action=kick]').first().click()
   await host.click('#confirmKick')
-  await count(23)
+  await count(phoneLimit - 1)
   await host.waitForSelector('#pinCode:visible')
   const fresh = await token()
-  assert.ok(fresh !== rot)
-  await phone.tap('#retry')
-  await phone.getByText('房间不存在或邀请已失效').waitFor()
+  assert.ok(fresh === rot, 'removal must preserve the current invitation')
   const won = await Promise.all([join(fresh), join(fresh), join(fresh)])
   assert.equal(won.filter(Boolean).length, 1)
-  await count(24)
-  await phone.goto(location.href + 'remote#r=' + fresh)
+  await count(phoneLimit)
+  await phone.tap('#retry')
   await full()
   peers.at(-1).stop()
-  await count(23)
+  await count(phoneLimit - 1)
   await phone.tap('#retry')
   await identify(phone, '补位成员')
-  await count(24)
+  await count(phoneLimit)
+  const changed = await rotate()
+  assert.ok(changed !== fresh)
+  await phone.waitForFunction((token) => location.hash === '#r=' + token, changed)
+  assert.equal(await join(fresh), false)
   await phone.fill('#search', '容量')
   await phone.tap('#onlineSearch')
   await phone.getByText('搜索繁忙，请稍后再试。').waitFor()
@@ -166,10 +169,10 @@ try {
   await phone.getByText('已点 7').waitFor()
   assert.equal(await host.textContent('#title'), '容量0')
   assert.equal(await host.textContent('#upNext'), '容量1')
-  await count(24)
-  assert.equal(active, 23)
+  await count(phoneLimit)
+  assert.equal(active, phoneLimit - 1)
   console.log(
-    'Passed: encrypted room-wide 24-phone cap, rotation, concurrent admission, removal and retry'
+    'Passed: encrypted room-wide 12-phone cap, rotation, concurrent admission, removal and retry'
   )
 } finally {
   for (const c of clients) c.close()

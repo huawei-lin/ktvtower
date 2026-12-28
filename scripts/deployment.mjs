@@ -37,6 +37,13 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
     ...example,
     name,
     workers_dev: false,
+    // Avoid a request log per WebSocket message and strip search parameters.
+    observability: {
+      enabled: true,
+      redact_query_string: true,
+      logs: { enabled: true, invocation_logs: false },
+      traces: { enabled: false },
+    },
     routes: [{ pattern: hostname, custom_domain: true }],
     vars: { FEEDBACK_FROM: sender, FEEDBACK_TEST: test ? '1' : '0' },
     send_email: [{ name: 'FEEDBACK_MAIL', allowed_sender_addresses: [sender] }],

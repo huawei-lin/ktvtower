@@ -21,7 +21,7 @@ function renderMembers() {
     phoneLimit +
     ' 人在线' +
     (list.length >= phoneLimit ? '，房间已满。' : '。') +
-    '移除成员后将自动换码。'
+    '移除成员后二维码不变。'
   root.replaceChildren()
   for (const member of list) {
     const row = document.createElement('div')
@@ -46,7 +46,7 @@ function renderMembers() {
       button.onclick = () => {
         modal(
           '移除成员？',
-          '<p id="targetMember"></p><p class="help">已点歌曲保留，旧邀请失效。对方可凭新邀请重新加入。</p><div class="actions"><button id="cancelKick">取消</button><button class="primary" id="confirmKick">确认移除</button></div>'
+          '<p id="targetMember"></p><p class="help">已点歌曲保留。对方仍可凭原邀请重新加入。需要让原邀请失效，请房主更换二维码。</p><div class="actions"><button id="cancelKick">取消</button><button class="primary" id="confirmKick">确认移除</button></div>'
         )
         $('targetMember').textContent = name
         $('cancelKick').onclick = () => openMembers(remove, changeRole)

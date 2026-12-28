@@ -11,6 +11,17 @@ import { reactions } from '../frontend/room/reactions.js'
 const url = process.env.TEST_SITE || 'https://127.0.0.1:8848/'
 const browser = await chromium.launch()
 const errors = []
+// Count encrypted frames only. Do not retain invitations or message contents.
+const traffic = new WeakMap()
+function watchFrames(page) {
+  const counts = { sent: 0, received: 0 }
+  traffic.set(page, counts)
+  page.on('websocket', (socket) => {
+    socket.on('framesent', () => counts.sent++)
+    socket.on('framereceived', () => counts.received++)
+  })
+}
+
 async function device(mobile = false) {
   const p = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
@@ -20,6 +31,7 @@ async function device(mobile = false) {
   })
   p.setDefaultTimeout(12000)
   p.on('pageerror', (e) => errors.push(e.message))
+  watchFrames(p)
   await observe(p)
   await mockArt(p)
   await mockCatalog(p)
@@ -62,6 +74,15 @@ try {
   const { host, connect } = await room()
   const phone = await connect('互动甲')
   const second = await connect('互动乙')
+  // Observe a full former heartbeat interval after pairing and nickname updates settle.
+  await phone.waitForTimeout(500)
+  const before = [host, phone, second].map((p) => ({ ...traffic.get(p) }))
+  await phone.waitForTimeout(21000)
+  assert.deepEqual(
+    [host, phone, second].map((p) => traffic.get(p)),
+    before,
+    'idle room must stay silent'
+  )
   const other = await room()
   assert.ok(await phone.isHidden('#playbackCard'))
   await openPlayer(phone)
@@ -74,6 +95,41 @@ try {
   await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
   await phone.getByRole('button', { name: '点歌 测试乙' }).tap()
   await phone.getByText('已点 1').waitFor()
+  await second.getByText('已点 1').waitFor()
+  await phone.waitForTimeout(500)
+  const baseline = traffic.get(second).received
+  await openPlayer(phone)
+  await phone.waitForFunction(() => document.querySelector('#phoneProgress').value >= 2)
+  assert.equal(traffic.get(second).received, baseline, 'a phone browsing songs needs no clock')
+  await phone.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await phone.waitForTimeout(400)
+  const hiddenFrames = traffic.get(phone).received
+  const hiddenTime = await phone.textContent('#phoneElapsed')
+  await phone.waitForTimeout(1400)
+  assert.equal(traffic.get(phone).received, hiddenFrames, 'a background player must unsubscribe')
+  await phone.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await phone.waitForFunction(
+    (time) => document.querySelector('#phoneElapsed').textContent !== time,
+    hiddenTime
+  )
+  await closePlayer(phone)
+  await phone.waitForTimeout(400)
+  const quiet = { ...traffic.get(host) }
+  await phone.waitForTimeout(1300)
+  assert.deepEqual(
+    traffic.get(host),
+    quiet,
+    'playback alone must not send progress without viewers'
+  )
+  console.log(
+    'Passed: 21 s idle without WebSocket traffic, demand-only playback and foreground resume'
+  )
   await phone.fill('#search', '周杰伦')
   const scroll = await phone.evaluate(() => {
     window.scrollTo(0, 220)

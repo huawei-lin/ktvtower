@@ -77,8 +77,8 @@ export function forward(ctx, socket, message) {
       for (const side of [up, guest]) side.serializeAttachment({ paired: true, count: 0 })
     }
     guest.send(packet.slice(24))
-    if (!relay) close(guest)
-    return
+    if (relay) return 'paired'
+    return close(guest)
   }
   if (role.startsWith('up-') || socket.deserializeAttachment()) return close(socket, 1008)
   const host = find('host')

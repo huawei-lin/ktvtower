@@ -528,6 +528,39 @@ textarea {
 }
 .guest header {
   position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: 1fr 1fr;
+  row-gap: 0;
+  align-items: center;
+  box-shadow: inset 0 -1px #ffffff0b;
+  height: 62px;
+}
+.guest header .brand {
+  display: contents;
+  font-size: 18px;
+  letter-spacing: -0.6px;
+}
+.guest header .mark {
+  grid-row: 1 / 3;
+}
+.guest header .brandName {
+  grid-area: 1 / 2;
+  align-self: end;
+}
+.guest header #online {
+  grid-area: 2 / 2;
+  justify-self: start;
+  align-self: start;
+  min-height: 24px;
+  padding: 0;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+}
+.guest header #feedback {
+  grid-area: 1 / 4 / 3;
 }
 .guest footer,
 .guest #stage,
@@ -546,11 +579,10 @@ body.guest {
 .guest #land {
   opacity: 0.11;
 }
-.guest header {
-  box-shadow: inset 0 -1px #ffffff0b;
-}
 .guest #nickname {
-  max-width: 35%;
+  grid-area: 1 / 3 / 3;
+  min-width: 0;
+  max-width: 100%;
   font-size: 14px;
   gap: 6px;
 }
@@ -574,7 +606,7 @@ body.guest {
   }
   header,
   nav {
-    gap: 6px;
+    column-gap: 6px;
   }
   #online {
     font-size: 12px;
@@ -651,15 +683,7 @@ body.guest {
     padding: 19px;
   }
   .guest header {
-    gap: 4px;
-  }
-  .guest .brand {
-    font-size: 17px;
-  }
-  .guest #online {
-    border: none;
-    padding: 4px;
-    font-size: 11px;
+    column-gap: 4px;
   }
 }
 @media (max-height: 530px) {
@@ -806,14 +830,11 @@ body.guest {
   #first button {
     padding: 8px 13px;
   }
-  .guest .brand {
-    gap: 7px;
-  }
   .guest #nickname {
     padding: 4px;
   }
   .guest header {
-    gap: 9px;
+    column-gap: 9px;
   }
 }
 @media (max-width: 370px) {
@@ -1662,9 +1683,6 @@ body.theater #presence {
 #mobile {
   padding: 0 clamp(14px, 4vw, 22px) calc(100px + env(safe-area-inset-bottom));
 }
-.guest header {
-  height: 62px;
-}
 #mobile .mini {
   padding: 14px 16px;
   border-radius: 16px;
@@ -1976,15 +1994,6 @@ html:has(#panel[open] #playbackCard) {
   .guest header {
     padding-inline: 12px;
     gap: 5px;
-  }
-  .guest .brand .brandName {
-    display: none;
-  }
-  .guest :is(#online, #nickname svg) {
-    flex: none;
-  }
-  .guest #nickname {
-    min-width: 0;
   }
 }
 

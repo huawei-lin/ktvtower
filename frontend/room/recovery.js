@@ -83,7 +83,7 @@ export function phoneMemory(token) {
 
 // On resume, give a suspended transport time to respond before replacing it.
 // Heartbeats never go to the queue worker and never extend the room lifetime.
-export function monitorConnection(current, recover) {
+export function monitorConnection(current, recover, expectingProgress = () => true) {
   let deadline,
     lastSeen = 0
   function alive() {
@@ -112,8 +112,15 @@ export function monitorConnection(current, recover) {
   })
   window.addEventListener('online', wake)
   navigator.connection?.addEventListener('change', wake)
-  setInterval(() => {
+  // An idle socket needs no traffic. Recheck on the next interaction or
+  // when a stream that should be advancing has gone silent.
+  function checkSilence() {
     if (Date.now() - lastSeen >= 15000) probe()
+  }
+  document.addEventListener('click', checkSilence, true)
+  document.addEventListener('keydown', checkSilence, true)
+  setInterval(() => {
+    if (expectingProgress()) checkSilence()
   }, 5000)
   return alive
 }

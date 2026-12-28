@@ -2,7 +2,7 @@
 
 [中文](README.md) · **English**
 
-**No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 24 phones in addition to the host screen.
+**No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 12 phones in addition to the host screen.
 
 [Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#local-development) · [MIT License](LICENSE)
 
@@ -60,7 +60,7 @@ Online search merges candidates from multiple public catalogs and cannot guarant
 
 - **Playback Permissions** The computer that created the room is always the host. In **Room Settings → Manage Members**, the host can grant or revoke admin privileges for multiple phones at any time. Admin status is cleared if a phone disconnects. When **Allow everyone to control playback** is turned off, only the host and admins can control playback, while regular members can still add songs and delete their own queued tracks.
 - **Queue Reordering** In the phone's **Playing → Up Next** list, the arrow-to-bar icon moves a song to the top, and the up arrow moves it up one slot. The first upcoming song only keeps the remove button. By default, anyone can tap the trash icon to remove any queued track; when shared controls are turned off, regular members can only remove their own requests.
-- **Member Management** Both the big screen and admin phones' **Playing** tab can remove regular members. Removal requires confirmation, immediately invalidates the old invitation, and keeps all other connected members and the queue intact. Anyone given the new invitation can rejoin. Turn off **Allow new members** to lock the room.
+- **Member Management** Both the big screen and admin phones' **Playing** tab can remove regular members. Confirm removal to free the slot and keep the queue. The removed member can rejoin with the same invitation. Turning off **Allow new members** suspends admission. Reopening keeps the same code. To invalidate the invitation, click the QR code on the host screen, expand **Invitation settings and privacy** and select **Change QR code**. Connected members stay online.
 - **Back to Homepage** Pauses playback while keeping connections open—click **Return to room** to resume. To start fresh with a new group, dissolve the current room first.
 - **Room Recovery** In browsers supporting Web Locks and local storage, rooms recover in the original browser by default. Rooms expire **72 hours** after the last user action; autoplay and page refreshes do not extend the expiry. Records that expire while closed are cleaned up the next time you open the site. On shared computers, dissolve the room before leaving.
 - **Updates** The page checks for updates every 30 seconds and when it returns to the foreground. The homepage and regular guest phones update automatically. Editing or calibrating lyrics delays a phone reload. During playback, the big screen offers **Reload**. Full page updates wait until both the current song and queue are empty. Reloading the host manually can pause playback. Full reloads briefly reconnect devices and drop administrator privileges. The host defers automatic reloads while administrators are connected or joining is locked with guests still present.
@@ -70,17 +70,21 @@ Online search merges candidates from multiple public catalogs and cannot guarant
 
 Invitation links contain encryption keys—do not share screenshots or links publicly. Both the phone and computer need internet access, and do not need to be on the same Wi-Fi network. Pairing, song requests, and sync messages are relayed with end-to-end encryption, while audio and video play directly on the big screen. Returning a phone to the foreground checks the active connection; after a disconnect, the phone verifies the invitation and reconnects automatically if the room is still open, or you can tap **Reconnect**. Phones that have already joined keep checking while the host reloads. If the QR code disappears, the host retries automatically. Use **Invite members → Retry now** to try again immediately without changing the invitation or queue.
 
+**On-demand sync** Phones stop receiving continuous progress while browsing songs, recommendations or the queue, and while in the background. Opening the player immediately fetches the latest reported position. Updates then follow whole seconds or lyric changes. The lyrics tab keeps fine-grained timing for calibration. Playback transitions, permissions and queue changes still reach everyone. A change in attendance alone no longer resends the queue to existing phones.
+
+Idle rooms stop periodic heartbeats. A phone checks the connection on resume, on interaction after a long silence or when expected progress stops. The relay uses [WebSocket Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). Cloudflare schedules hibernation. Version checks fetch static files outside the relay.
+
 Your phone browser remembers your last accepted nickname locally. It tries that name when you reopen the browser, scan again, or join another room. Tap your nickname at the top to change it. A name conflict, clearing site data, or switching browsers may require entering it again. The reconnect token, current view and search category stay in the current tab and are cleared when the room ends, you are removed, or you return home. The nickname stays on this device. Search terms and administrator permissions are never restored.
 
 **Zero room data retention** means our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. Members can see the queue and nicknames. The host browser saves the room key, queue and playback position locally.
 
 Typing filters songs on your phone. Tapping Search or pressing Enter sends keywords to search providers through the host, either directly or through this site’s API. Our shared cache uses normalized keywords without linking them to a person or room. YouTube API results have a 24-hour cache lifetime and Apple Music results have a 6-hour lifetime. Empty results expire after one hour and 30 minutes respectively. With synced lyrics enabled, the host may send song titles and artists to LRCLIB.
 
-Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses and connection times. Artwork and playback providers can receive content IDs and IP addresses. We briefly count requests by IP address to limit abuse. Feedback and optional contact details stay in the developer’s inbox. The form does not attach your nickname or invitation.
+We count connections, search requests, rate limits and errors. These counters exclude room numbers, nicknames, queries and invitations. Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses and connection times. Artwork and playback providers can receive content IDs and IP addresses. We briefly count requests by IP address to limit abuse. Feedback and optional contact details stay in the developer’s inbox. The form does not attach your nickname or invitation.
 
 ## Room and request limits
 
-- All invitations share the same 24 phone slots, including admins and phones awaiting a nickname. Rotating the code or reopening a room does not add slots. Retry after someone leaves. Scan the updated QR code after a member is removed.
+- All invitations share the same 12 phone slots, including admins and phones awaiting a nickname. Rotating the code or reopening a room does not add slots. Retry after someone leaves. Get a new invitation only if the host has changed the QR code.
 - The queue holds up to 100 upcoming tracks including up to 24 online tracks. The current song and history do not count. Remove a queued track or wait for the next song to start to free a slot.
 - Each connected phone can request 8 songs and make 16 combined queue edits and playback commands per 10 seconds, plus 30 online searches per minute. A room can process 6 searches at once. Retry later if you reach these limits.
 
@@ -90,7 +94,7 @@ Maintainers can edit the positive integers in [shared/limits.js](shared/limits.j
 
 | Setting | Default | Scope and units |
 | --- | ---: | --- |
-| `phoneLimit` | 24 | Connected phones per room, excluding the host screen |
+| `phoneLimit` | 12 | Connected phones per room, excluding the host screen |
 | `queueLimit` | 100 | Upcoming songs per room, including online tracks |
 | `onlineQueueLimit` | 24 | Online tracks within the total queue limit |
 | `addLimit` | 8 | Song requests per phone per action window |
@@ -159,6 +163,24 @@ Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For 
 To check staged files and commit emails locally, configure a GitHub noreply email and run `git config --local core.hooksPath .githooks` in your clone.
 
 The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. IP limits are approximate and counted at each edge location. See [Adjusting limits](#adjusting-limits) for defaults. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
+
+### Viewing usage on Cloudflare
+
+The test site displays a badge on the homepage, on the host screen and beside the phone connection status. Select the corresponding Worker in **Workers & Pages** to view each environment separately.
+
+- **Metrics** shows requests, errors and CPU time. Production serves static pages directly, so Worker requests do not measure homepage visits. Filter the domain’s HTTP traffic analytics by hostname for broader traffic data.
+- **Durable Objects → Pairing → Metrics** shows relay requests and duration. WebSocket metrics can lag. See the [metrics guide](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/).
+- In **Observability → Logs**, open [Query Builder](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), filter for the presence of `ktv`, select Count and group by `ktv`. Filter by `status = 429` for rate limits, or filter by `ktv = search` and group by `status` for search responses.
+
+| `ktv` | When an event is counted |
+| --- | --- |
+| `screen` | A host opens an invitation channel, including reconnects, code rotation and reopening |
+| `phone` | A phone establishes an encrypted relay, including reconnects and excluding invitation checks |
+| `search` | A response from `/api/search`, including empty results and errors |
+| `pair` | Pairing is rejected or rate limited. A 404 can also mean the screen is offline |
+| `api`, `feedback`, `socket_error` | An error response from another API or feedback, or a relay socket error |
+
+These counts cannot identify unique users or determine live room totals. Deployment disables invocation logs and tracing and redacts URL queries. Custom events contain only fixed categories and numeric status codes. Message bodies and individual progress updates are excluded. Cloudflare can attach request metadata and exception details. [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) includes 200,000 log events per day with three days of retention. Adjust `observability` in the [deployment configuration](scripts/deployment.mjs). The local example disables cloud logs by default.
 
 ### Verifying Changes
 

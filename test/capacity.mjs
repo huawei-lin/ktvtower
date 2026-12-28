@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { localPair } from '../scripts/local-pair.mjs'
 import { listen, quickJoin, checkRoom } from '../frontend/room/quick.js'
+import { phoneLimit } from '../shared/limits.js'
 import { random } from '../shared/sealed.js'
 
 const server = localPair(createServer()).listen(0, '127.0.0.1')
@@ -50,12 +51,13 @@ try {
   await new Promise((resolve) => {
     listener = listen(register, token, (url) => url && resolve())
   })
-  const numbers = Array.from({ length: 24 }, (_, i) => i + 1)
+  assert.equal(phoneLimit, 12)
+  const numbers = Array.from({ length: phoneLimit }, (_, i) => i + 1)
   assert.deepEqual(await Promise.all(numbers.map(join)), numbers)
-  assert.equal(connected.size, 24)
-  assert.equal(clients.size, 49)
+  assert.equal(connected.size, phoneLimit)
+  assert.equal(clients.size, 1 + 2 * phoneLimit)
   assert.deepEqual(errors, [])
-  await assert.rejects(join(25), /Join failed: full/)
+  await assert.rejects(join(phoneLimit + 1), /Join failed: full/)
   assert.equal(await checkRoom(token + '.x'), 'full')
   assert.equal(await checkRoom(token.slice(0, 32) + random(32) + '.x'), 'invalid')
   assert.deepEqual(errors, [])
@@ -66,10 +68,10 @@ try {
     )
     await once(ws, 'open')
   }
-  await assert.rejects(join(26), /Join failed/)
+  await assert.rejects(join(phoneLimit + 2), /Join failed/)
   assert.deepEqual(errors, ['ECONNRESET'])
-  assert.equal(connected.size, 24)
-  console.log('Passed: one invitation, 24 simultaneous encrypted clients, 25th refused')
+  assert.equal(connected.size, phoneLimit)
+  console.log('Passed: one invitation, 12 simultaneous encrypted clients, 13th refused')
 } finally {
   listener?.stop()
   for (const ws of clients) ws.close()

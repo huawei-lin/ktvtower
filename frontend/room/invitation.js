@@ -70,13 +70,20 @@ export function invitations(register, session, changed) {
       seats
     )
   }
-  function configure(locked) {
+  function setLocked(locked) {
+    if (locked === session.data.locked) return
     listener?.stop()
     listener = null
     session.data.locked = locked
+    session.save()
+    start()
+    toast(locked ? '已暂停加入' : '已重新开放加入')
+  }
+  function rotate() {
+    listener?.stop()
     session.rotate()
     start()
-    toast(locked ? '已暂停加入' : '二维码已更换，旧邀请失效')
+    toast('二维码已更换，旧邀请失效')
   }
   function open() {
     if (session.data.locked) {
@@ -89,12 +96,13 @@ export function invitations(register, session, changed) {
       '<p id="summary" role="status" class="help"></p><canvas id="roomLink" hidden aria-label="共享点歌码"></canvas>' +
         '<div class="actions"><button hidden id="retryInvite">立即重试</button><button class="primary" id="copyLink">复制邀请链接</button></div>' +
         '<details><summary>邀请设置与隐私</summary><p class="help">点歌指令、歌单和歌词经网络加密转发。音视频由大屏直接播放。服务商可见 IP 和连接时间。</p>' +
-        '<div class="actions"><button id="rotate">更换共享码</button></div></details>'
+        '<p class="help">更换后，原二维码和邀请链接失效，已连接的成员不受影响。</p>' +
+        '<div class="actions"><button id="rotate">更换二维码</button></div></details>'
     )
     update(url)
     $('retryInvite').onclick = () => listener?.retry()
     $('copyLink').onclick = () => copyInvite(() => url)
-    $('rotate').onclick = () => configure(false)
+    $('rotate').onclick = rotate
   }
   pin.onclick = $('invite').onclick = open
   $('dialogQR').onclick = open
@@ -113,7 +121,7 @@ export function invitations(register, session, changed) {
     resume() {
       if (!listener) start()
     },
-    configure,
+    setLocked,
     url: () => url,
   }
 }
