@@ -1146,6 +1146,9 @@ async function start() {
       }
       const source = await loading
       if (attempt !== playAttempt) return
+      // A settled download must not keep blocking idle updates on pause.
+      loading = null
+      download = null
       bufferUrl = track.provider === 'jm' ? source : URL.createObjectURL(source)
       audio.src = bufferUrl
       audio.currentTime = pendingSeek
@@ -1178,6 +1181,8 @@ function run(op) {
   }
   if (op === 'pause') {
     playAttempt++
+    download?.abort()
+    loading = null
     return audio.pause()
   }
   if (op === 'restart') {

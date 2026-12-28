@@ -377,8 +377,24 @@ try {
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
   await stageRelease(other)
+  await otherPhone.locator('[data-cmd=play]').click()
+  await other.waitForFunction(() => document.querySelector('audio').paused)
+  await other.waitForSelector('#update', { state: 'hidden', timeout: 5000 })
+  assert.equal(await other.textContent('#title'), '测试丙')
+  assert.equal(await otherPhone.textContent('#presence'), '已连接')
+  await otherPhone.getByText('继续', { exact: true }).waitFor()
+  await otherPhone.locator('[data-cmd=play]').click()
+  await other.waitForFunction(() => !document.querySelector('audio').paused)
+  await stageRelease(otherPhone)
   await otherPhone.locator('[data-cmd=next]').click()
   await other.waitForSelector('#first:visible')
+  await otherPhone.waitForSelector('#update', { state: 'hidden' })
+  assert.equal(
+    await otherPhone.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--test-release')
+    ),
+    'ready'
+  )
   await other.waitForSelector('#update', { state: 'hidden' })
   assert.equal(
     await other.evaluate(() =>
