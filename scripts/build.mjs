@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
+import { japaneseDictionary } from './japanese.mjs'
 import { deployment } from './deployment.mjs'
 import { routes } from '../frontend/routes.js'
 import { renderHome } from '../frontend/home/copy.js'
@@ -37,7 +38,12 @@ const samples = {
 }
 const client = await build({
   entryPoints: ['frontend/main.js'],
-  define: { ROOM_WORKER: JSON.stringify(worker), PREVIEW_SONGS: JSON.stringify(samples) },
+  charset: 'utf8',
+  define: {
+    JAPANESE_READINGS: JSON.stringify(japaneseDictionary()),
+    ROOM_WORKER: JSON.stringify(worker),
+    PREVIEW_SONGS: JSON.stringify(samples),
+  },
   bundle: true,
   splitting: true,
   metafile: true,
@@ -136,6 +142,10 @@ const licenses = [
   'chinese-conv/LICENSE-tongwen-dict',
   'qrcode/license',
   'dijkstrajs/LICENSE.md',
+  'to-jyutping/LICENSE',
+  'wanakana/LICENSE',
+  'mecab-ipadic-seed/LICENSE.txt',
+  'mecab-ipadic-seed/NOTICE.md',
 ]
 const credits = await Promise.all(
   licenses.map(async (path) => path + '\n' + (await readFile('node_modules/' + path, 'utf8')))

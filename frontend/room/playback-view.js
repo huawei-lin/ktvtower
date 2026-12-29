@@ -1,3 +1,4 @@
+import { annotate, loadReadings } from './lyric-readings.js'
 import { tr, label } from './language.js'
 import { $, icon } from '../ui.js'
 
@@ -19,7 +20,7 @@ export function range(el, value) {
   el.style.setProperty('--percent', (100 * el.value) / el.max + '%')
 }
 let stageSheet, stageIndex
-function showNearbyLyrics(rows, sheet, index) {
+function showNearbyLyrics(rows, sheet, index, language) {
   if (sheet === stageSheet && index === stageIndex) return
   stageSheet = sheet
   stageIndex = index
@@ -34,17 +35,39 @@ function showNearbyLyrics(rows, sheet, index) {
     if (direction < 0) lines.reverse()
     $(direction < 0 ? 'before' : 'after').replaceChildren(...lines)
   }
+  if (language)
+    loadReadings(language).then((read) => {
+      if (!read || sheet !== stageSheet || index !== stageIndex) return
+      for (const node of $('lyricBox').querySelectorAll('#before span, #after span'))
+        annotate(node, read)
+      if (rows[index]?.text) annotate($('line'), read)
+    })
 }
 
-export function renderStage({ track, current, video, browsing, sheet, rows, line, lineIndex }) {
+export function renderStage({
+  track,
+  current,
+  video,
+  browsing,
+  sheet,
+  rows,
+  line,
+  lineIndex,
+  language,
+}) {
   const lyricStage = track?.provider === 'am' && !browsing
   document.body.classList.toggle('theater', video || lyricStage)
   const headline = current ? (lyricStage ? line[1] : track.title) : tr('等待点歌')
-  if ($('line').textContent !== headline) {
+  const timedLine = lyricStage && sheet && rows[lineIndex]?.text
+  if (
+    timedLine
+      ? stageSheet !== sheet || stageIndex !== lineIndex
+      : $('line').textContent !== headline
+  ) {
     $('line').textContent = headline
     $('line').classList.toggle('long', headline.length > 16)
   }
-  if (lyricStage && sheet) showNearbyLyrics(rows, sheet, lineIndex)
+  if (lyricStage && sheet) showNearbyLyrics(rows, sheet, lineIndex, language)
   else {
     stageSheet = undefined
     $('before').textContent = current ? track.artist : ''

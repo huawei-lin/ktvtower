@@ -18,6 +18,7 @@ delete process.env.TEST_SITE
 await import('./browser.mjs')
 process.env.TEST_SITE = site
 await import('./network.mjs')
+await import('./readings.mjs')
 await import('./reactions.mjs')
 await import('./nickname.mjs')
 await import('./updates.mjs')

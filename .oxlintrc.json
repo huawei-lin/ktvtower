@@ -11,7 +11,7 @@
     {
       "files": ["frontend/**/*.js"],
       "env": { "browser": true },
-      "globals": { "ROOM_WORKER": "readonly", "PREVIEW_SONGS": "readonly" }
+      "globals": { "ROOM_WORKER": "readonly", "PREVIEW_SONGS": "readonly", "JAPANESE_READINGS": "readonly" }
     },
     {
       "files": ["backend/**/*.js", "shared/**/*.js"],

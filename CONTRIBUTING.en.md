@@ -42,7 +42,7 @@ Use [shared routes](frontend/routes.js) on the current origin. Direct entry, ref
 
 Only computers create rooms. Phones and tablets explain the big-screen requirement when tapped. Keep the full KTV Tower name above the connection status. Only the test Worker injects the test badge on all three views. Keep the phone header and central playback entry visible on first use and after name entry. Restore the view and category without old scroll offsets. Respect intentional input and scrolling during keyboard dismissal. Explain important consequences and align settings checkboxes to the right of labels.
 
-Only the host can switch the room language in screen settings. Update connected phones and apply the choice to new and reconnecting phones. Test room isolation, uninterrupted playback and open dialogs with unsaved input. Translate only interface copy. Keep song titles, names and lyrics intact. See the [multi-device](test/browser.mjs) and [video](test/video.mjs) tests.
+Only the host can switch the room language in screen settings. Update connected phones and apply the choice to new and reconnecting phones. Test room isolation, uninterrupted playback and open dialogs with unsaved input. Translate only interface copy. Do not translate song titles, names or lyrics when switching the UI language. See the [multi-device](test/browser.mjs) and [video](test/video.mjs) tests.
 
 ### ROOM · Invites and permissions
 
@@ -93,6 +93,8 @@ Load MusicKit on demand after explicit host login. Require an active subscriptio
 ### SYNC · Traffic and lyric calibration
 
 Only the host queries LRCLIB when enabled and lyrics are missing. Send title and artist without cookies, referrer or cache. Verify title, artist and duration within two seconds. Accept timed lyrics only. Cancel on track change, disable or exit. Never persist lyrics, overlay extra lyrics on MVs or use screen capture.
+
+Simplify Chinese for display and preserve Japanese text. Generate Jyutping tones and romaji on the device without sending lyrics to third parties. Run [language tests](test/lyric-script.test.mjs) and [reading tests](test/readings.mjs) for mixed scripts, slow or unavailable dictionaries, track changes, wrapping and two-phone alignment.
 
 Send full lyrics in chunks on demand. Keep the phone lyric pane vertical and disable pinch zoom inside the lyric pane. Test horizontal and diagonal swipes, wrapped lines and gentle centering. Scroll by host line number and discard stale sheets on close, disconnect or track change. Send line changes immediately and use `lyricSyncSeconds` for long lines. The open playback sheet receives second or line changes. Stop continuous updates on other pages and in the background. Avoid periodic idle heartbeats. Test repeated lines, seeking, resume, older clients and message counts.
 

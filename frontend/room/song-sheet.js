@@ -1,22 +1,30 @@
+import { displayLyrics } from './lyric-script.js'
+
 // The host selects the active line. Phones use timestamps only for timing calibration.
 // Use a new revision when switching editions or turning captions off and back on.
 export function lyricSource() {
-  let rows,
+  let source,
+    display,
     revision = 0
   return {
-    update(next) {
+    get display() {
+      return display
+    },
+    update(next, track) {
       if (!next.length) {
-        rows = null
+        source = display = undefined
         return
       }
-      if (rows !== next) {
-        rows = next
+      if (source !== next) {
+        source = next
+        display = displayLyrics(next, track)
         revision++
       }
       return revision
     },
     send(peer, id) {
-      if (!rows || id !== revision) return
+      if (!display || id !== revision) return
+      const { rows, language } = display
       // 32 × 200 UTF-16 units, even fully JSON-escaped, fit a 64 KiB sealed frame.
       for (let start = 0; start < rows.length; start += 32) {
         const part = rows.slice(start, start + 32)
@@ -27,6 +35,7 @@ export function lyricSource() {
             type: 'sheet',
             id,
             start,
+            language: start === 0 ? language : undefined,
             text,
             at,
             last: start + text.length === rows.length,
@@ -41,8 +50,11 @@ export function lyricSource() {
 // One request per revision, only on the lyrics tab. Drop old data immediately
 // on disconnect, on song change, or when the host turns captions off.
 export function lyricInbox() {
-  let id, text, times, complete
+  let id, text, times, language, complete
   return {
+    get language() {
+      return complete ? language : undefined
+    },
     get times() {
       return complete ? times : undefined
     },
@@ -50,7 +62,7 @@ export function lyricInbox() {
       if (next === id) return
       id = next
       times = []
-      text = undefined
+      text = language = undefined
       complete = false
     },
     read(request) {
@@ -77,6 +89,7 @@ export function lyricInbox() {
       )
         times.push(...msg.at)
       else times = undefined
+      if (msg.start === 0 && ['ja', 'yue'].includes(msg.language)) language = msg.language
       text.push(...msg.text)
       complete = msg.last === true
       return complete

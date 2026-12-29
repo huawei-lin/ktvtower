@@ -15,7 +15,7 @@
 3. **Enter a nickname and queue songs.** Online nicknames must be unique within a room. Type a song title or artist and tap **+** next to a track. It plays immediately when idle; otherwise it queues in order. Duplicate requests for the same version are added only once.
 4. **Dissolve the room when finished.** On the big screen, open **Room settings → End room** and confirm. Connected phones exit and the local room record is deleted. Return to the homepage to start a new room.
 
-**Change the room language.** A new room starts in the language of the homepage. On the host screen, open **Room settings → Room language** and choose **中文** or **English**. All phones in the room switch together, including those joining or reconnecting later. Playback continues and the queue and input stay intact. Titles, nicknames and lyrics keep their original text. The host browser saves the selection with the room and clears it when the room ends. Changing the homepage language while paused affects only the homepage.
+**Change the room language.** A new room starts in the language of the homepage. On the host screen, open **Room settings → Room language** and choose **中文** or **English**. All phones in the room switch together, including those joining or reconnecting later. Playback continues and the queue and input stay intact. Changing the interface language does not translate titles, nicknames or lyrics. The host browser saves the selection with the room and clears it when the room ends. Changing the homepage language while paused affects only the homepage.
 
 | Phone Tab | Actions |
 | --- | --- |
@@ -35,6 +35,10 @@ While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickn
 ## Synced Lyrics
 
 Open **Lyrics** on your phone. The host browser uses embedded track lyrics first. With **Synced lyrics via LRCLIB** enabled in Room Settings (the default), it sends the song title and artist to [LRCLIB](https://lrclib.net/docs) and checks the duration. MVs keep their own captions on the big screen. For Apple Music, the same area shows the current line highlighted in the center, with up to five lines above and below. In Room Settings, the host can use A− and A+ to adjust the big-screen lyrics from 80% to 140%. The room remembers the setting without changing text on phones.
+
+**Simplified Chinese and pronunciation** The phone Lyrics tab and the Apple Music stage show Chinese lyrics in simplified characters. Cantonese adds Jyutping with tone numbers above each character. Japanese keeps the original text with romaji above words. The room language does not change these readings. Captions embedded in MVs stay as supplied.
+
+The browser checks version labels, title and artist matches in Picks, and the writing in the lyrics. It loads dictionaries from this site on demand and generates readings locally without sending lyrics to another service. Written Cantonese, mixed languages, ambiguous characters and creative pronunciations may be misread. Timing and plain lyrics still work if a dictionary is unavailable. For sheets over 16,000 UTF-16 code units, phones keep plain text to protect scrolling performance.
 
 **Adjust timing** Drag the lyrics until the line you want is centered. Tap the checkmark on the left as that line starts. Scrolling or tapping the words alone never changes timing. After about 4 seconds of inactivity, the lyrics follow playback again. The checkmark applies the adjustment immediately. You can also adjust the timing in 0.5-second steps. Changes apply to all phones for the current song only and never seek the player. When shared controls are off, only administrators can adjust timing. If several phones adjust the same timing, the first valid change received by the host wins. Other phones follow the new timing and can select a line again.
 
