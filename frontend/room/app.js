@@ -1,4 +1,5 @@
 import { roomSettings } from './settings.js'
+import { createOnboarding } from './onboarding.js'
 import { tr, label, setLanguage, bindTemplate, attribute } from './language.js'
 import {
   progressSubscription,
@@ -150,6 +151,7 @@ let roomNumber,
 let state = { tracks: [], queue: [], history: [], count: 0 }
 let worker,
   admission,
+  onboarding,
   channel,
   myId = 'host',
   admin = !guest,
@@ -501,6 +503,7 @@ function host(saved) {
       if (next) $('upNext').textContent = song(next.id).title
       else label($('upNext'), state.current ? '暂无待播歌曲' : '用手机扫码选歌')
       document.body.classList.toggle('performing', !!state.current)
+      onboarding?.sync({ members: state.count, playing: !!state.current })
       publishQueue(peers, state, changed ? null : playback)
       if (changed) {
         if (restoring) {
@@ -520,6 +523,17 @@ function host(saved) {
   }
   loadCatalog()
   admission = invitations(register, session, (url) => broadcast({ type: 'invitation', url }))
+  onboarding = createOnboarding({
+    onCopy: () => admission?.copy(),
+    onSettings: () => $('settings').click(),
+    onFullscreen: toggleFullscreen,
+    hasCurrent: () => !!state.current,
+  })
+  onboarding.sync({
+    members: peers.size,
+    playing: !!state.current,
+    restored: Boolean(restoring?.current || restoring?.queue?.length || restoring?.history?.length),
+  })
   setVolume(0.8)
   tick()
 }
@@ -982,6 +996,7 @@ function endRoom() {
   clearReaction()
   if (leaving) return
   leaving = true
+  onboarding?.reset()
   captions.clear()
   session?.end()
   history.replaceState({ ended: true }, '', homeCopy[pageLang()].path)
@@ -1116,7 +1131,8 @@ function tick(force = false) {
     current &&
     !homePage.isConnected &&
     (video ? video.timed : applePlayer ? applePlayer.timed : !!bufferUrl)
-  $('first').hidden = !!current
+  if (onboarding) onboarding.sync({ members: state.count, playing: !!current })
+  else $('first').hidden = !!current
   const sourceRows = track?.rows?.length
     ? track.rows
     : timed && !leaving && session?.data.lrclib !== false
@@ -1434,6 +1450,7 @@ function updateFullscreen() {
 }
 document.onfullscreenchange = () => {
   updateFullscreen()
+  onboarding?.sync()
   wake()
 }
 let quietTimer
@@ -1467,6 +1484,7 @@ $('settings').onclick =
         if ($('panel').contains($('timeline')))
           document.querySelector('footer').prepend($('timeline'))
       })
+      onboarding?.markSettingsVisited()
       label($('heading'), '房间设置 · {0}', roomNumber)
       label($('memberCount'), '房间成员 · {0} 人在线', peers.size)
       const languages = { zh: $('roomZh'), en: $('roomEn') }
@@ -1654,6 +1672,7 @@ $('settings').onclick =
       }
       tick()
       $('manage').onclick = () => openMembers((id) => kick(id), setManager)
+      $('openGuide').onclick = () => onboarding?.openFromSettings()
       $('end').onclick = () => {
         modal(
           tr('解散房间 {0}？', roomNumber),

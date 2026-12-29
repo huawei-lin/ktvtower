@@ -54,6 +54,57 @@
     <div id="after"></div>
   </section>
   <button id="hint" hidden></button>
+  <section id="onboarding" hidden aria-labelledby="guideHeading">
+    <div class="guideHead">
+      <div class="guideTitle">
+        <span class="guideBadge">开唱引导</span>
+        <h2 id="guideHeading">3 步开始唱歌</h2>
+      </div>
+      <div class="guideControls">
+        <span class="guideAuto">点歌开始播放后自动收起</span>
+        <button id="collapseGuide" class="secondary">收起</button>
+      </div>
+    </div>
+    <ol class="guideSteps">
+      <li class="guideStep" id="guideStepSettings">
+        <div class="guideStepTop">
+          <span class="guideNum" aria-hidden="true"><span>1</span><i data-lucide="check"></i></span>
+          <span class="guideChip" id="guideSettingsChip">推荐先设置</span>
+        </div>
+        <h3>设置音源与权限</h3>
+        <p>
+          默认已开启 YouTube；可在设置中登录 Apple Music、切换房间语言、开关同步歌词或指定管理员。
+        </p>
+        <button id="guideSettings"><i data-lucide="sliders-horizontal"></i>打开房间设置</button>
+      </li>
+      <li class="guideStep" id="guideStepScan">
+        <div class="guideStepTop">
+          <span class="guideNum" aria-hidden="true"><span>2</span><i data-lucide="check"></i></span>
+          <span class="guideChip" id="guideScanChip">等待扫码</span>
+        </div>
+        <h3>邀请朋友扫码</h3>
+        <p id="guideScanText">
+          用手机扫右侧二维码，或复制邀请链接发到群里。输入昵称即可点歌，免安装、免注册。
+        </p>
+        <button id="guideCopy"><i data-lucide="copy"></i>复制邀请链接</button>
+      </li>
+      <li class="guideStep" id="guideStepScreen">
+        <div class="guideStepTop">
+          <span class="guideNum" aria-hidden="true"><span>3</span><i data-lucide="check"></i></span>
+          <span class="guideChip" id="guideScreenChip">推荐投屏</span>
+        </div>
+        <h3>全屏投到电视</h3>
+        <p>通过 HDMI 或屏幕镜像连到电视，点击全屏获得最佳舞台效果。唱歌期间保持本页打开。</p>
+        <button id="guideFullscreen">
+          <i data-lucide="maximize"></i><span id="guideFullscreenText">进入全屏</span>
+        </button>
+      </li>
+    </ol>
+    <div class="guideFoot">
+      <span id="guideCapacity"></span>
+      <span>以后可随时在「房间设置 → 使用引导」重新打开</span>
+    </div>
+  </section>
   <div id="first">
     <button id="enlarge"><i data-lucide="qr-code"></i>扫码点歌</button>
   </div>

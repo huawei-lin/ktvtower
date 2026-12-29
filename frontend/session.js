@@ -1,7 +1,7 @@
 import { random } from '../shared/sealed.js'
 
 const storageKey = 'ktvtower.host.v1'
-export const lifetime = 72 * 60 * 60 * 1000
+export const lifetime = 60 * 60 * 1000
 export function forget() {
   try {
     localStorage.removeItem(storageKey)

@@ -4,9 +4,9 @@ export const homeCopy = {
   zh: {
     htmlLang: 'zh-CN',
     path: routes.home,
-    title: 'KTV Tower · 手机点歌，大屏开唱',
+    title: 'KTV Tower · 免费网页 KTV — 手机扫码点歌，大屏投屏开唱',
     description:
-      '在电脑浏览器创建 KTV 房间，用手机扫码点歌，投屏到电视跟着同步歌词一起唱。开源、免安装、无需注册。',
+      '在电脑浏览器创建免费 KTV 房间，用手机扫码点歌、看同步歌词，投屏到电视和朋友一起唱。开源、免安装、无需注册。',
     updateReady: '新版本已就绪',
     reload: '重新加载',
     reloadTitle: '重新加载 KTV Tower',
@@ -77,7 +77,7 @@ export const homeCopy = {
       {
         summary: '房间保留多久？',
         paragraphs: [
-          '最后一次操作后保留 72 小时。使用原浏览器可恢复房间，自动播放和刷新不会续期。解散时立即删除本机记录。浏览器关闭期间过期的记录在下次打开时清除。',
+          '最后一次操作后保留 1 小时。使用原浏览器可恢复房间，自动播放和刷新不会续期。解散时立即删除本机记录。浏览器关闭期间过期的记录在下次打开时清除。',
         ],
       },
       {
@@ -92,7 +92,7 @@ export const homeCopy = {
         headings: ['房间里的信息', '你的浏览器', '在线搜索与缓存', '第三方服务', '主动提交的反馈'],
         paragraphs: [
           '房间消息经加密转发。本站服务器不保存昵称、歌单、点歌历史或互动内容，也不建立用户档案。同一房间的成员能看到昵称和歌单。邀请链接含有房间密钥，请勿公开。',
-          '房主的浏览器在本机保存房间密钥、歌单和播放进度。解散即清除，最后一次操作后 72 小时过期。手机会记住昵称，重连凭据只在当前标签页暂存，收到解散或移除通知后清除。',
+          '房主的浏览器在本机保存房间密钥、歌单和播放进度。解散即清除，最后一次操作后 1 小时过期。手机会记住昵称，重连凭据只在当前标签页暂存，收到解散或移除通知后清除。',
           '输入时只在本机筛选。点推荐、点「搜索」或按回车，大屏会直接或经本站接口将关键词发给搜索服务。固定推荐的结果可在大屏内存中复用一小时。推荐图片由 QQ 音乐提供，浏览器可缓存。本站临时缓存部分搜索的关键词和结果，供所有房间共用，不关联用户或房间。YouTube 搜索缓存有效期为 24 小时，Apple Music 为 6 小时，空结果的有效期更短。',
           '我们统计连接次数、搜索请求量、限流和错误。统计项不含房间号、昵称、搜索词或邀请链接。Cloudflare 托管本站并中转加密消息，可能记录 IP 地址和连接时间。为防止滥用，本站按 IP 地址短时统计请求次数。封面和播放平台可收到内容编号和 IP 地址。开启同步歌词后，大屏可能向 LRCLIB 发送歌名和歌手名。',
           '提交反馈后，正文和你选填的姓名、邮箱会保留在开发者邮箱中。反馈表单不会自动附上昵称或邀请链接。',
@@ -104,9 +104,9 @@ export const homeCopy = {
   en: {
     htmlLang: 'en',
     path: routes.english,
-    title: 'KTV Tower · Queue on phone, sing on the big screen',
+    title: 'KTV Tower · Free Browser Karaoke — Queue on Phone, Sing on TV',
     description:
-      'Create a KTV room in your desktop browser, queue songs from phones via QR code, and sing along on your TV with synced lyrics. Open source, no install, no sign-up.',
+      'Free browser karaoke party in one click. Create a room on your computer or TV, scan a QR code to queue songs and follow synced lyrics on phones. Open source, no install, no sign-up.',
     updateReady: 'Update ready',
     reload: 'Reload',
     reloadTitle: 'Reload KTV Tower',
@@ -177,7 +177,7 @@ export const homeCopy = {
       {
         summary: 'How long is a room kept?',
         paragraphs: [
-          'Rooms are kept for 72 hours after the last user action. You can resume in the same browser; autoplay and page refreshes do not extend the expiry. Dissolving a room immediately deletes the local record. Rooms that expire while the browser is closed are cleared on the next visit.',
+          'Rooms are kept for 1 hour after the last user action. You can resume in the same browser; autoplay and page refreshes do not extend the expiry. Dissolving a room immediately deletes the local record. Rooms that expire while the browser is closed are cleared on the next visit.',
         ],
       },
       {
@@ -198,7 +198,7 @@ export const homeCopy = {
         ],
         paragraphs: [
           'Our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. People in your room can see nicknames and the queue. Keep invite links private because they contain the room key.',
-          'The host browser saves the room key, queue and playback position locally. Dissolving the room clears this record. It expires 72 hours after the last user action. Your phone remembers your nickname. The reconnect token stays in the current tab and is cleared when the phone receives a room closure or removal notice.',
+          'The host browser saves the room key, queue and playback position locally. Dissolving the room clears this record. It expires 1 hour after the last user action. Your phone remembers your nickname. The reconnect token stays in the current tab and is cleared when the phone receives a room closure or removal notice.',
           'Typing filters songs locally. When you select a recommendation, tap Search or press Enter, the big screen sends keywords to search providers directly or through our API. The host can reuse results for preset recommendations in memory for one hour. Your browser can cache recommendation images from QQ Music. Our shared cache stores keywords and some search results without linking them to a person or room. YouTube results are cached for 24 hours and Apple Music results for 6 hours. Empty results expire sooner.',
           'We count connections, search requests, rate limits and errors. These counters exclude room numbers, nicknames, queries and invitations. Cloudflare hosts the site and relays encrypted messages. It may log IP addresses and connection times. We briefly count requests by IP address to limit abuse. Cover and playback providers can receive content IDs and IP addresses. With synced lyrics enabled, the big screen may send the song title and artist to LRCLIB.',
           'The developer’s inbox keeps the message and any name or email address you choose to include. The form does not automatically attach your nickname or invite link.',

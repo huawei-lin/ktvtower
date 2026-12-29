@@ -172,6 +172,8 @@ try {
   const phone = process.env.TEST_SITE ? await singleScan() : await pair(host)
   const admin = await pair(host)
   await host.getByText('2 人在线', { exact: true }).waitFor()
+  assert.ok(await host.locator('#guideStepScan').evaluate((el) => el.classList.contains('done')))
+  assert.equal(await host.textContent('#guideScanChip'), '已完成')
   for (const p of [phone, admin])
     await p.locator('#phoneRoom').filter({ hasText: room }).waitFor({ state: 'attached' })
   await identify(phone, '小林')
@@ -372,6 +374,9 @@ try {
   await admin.waitForTimeout(1000)
   await admin.locator('[data-cmd=next]').click()
   await host.waitForSelector('#first:visible')
+  await host.click('#enlarge')
+  await host.waitForSelector('#roomLink:visible')
+  await host.click('#close')
   await closePlayer(admin)
   await extra.waitForFunction(
     async () =>
@@ -545,12 +550,12 @@ try {
   assert.equal(await expiry(), deadline)
   await other.addInitScript(() => {
     const now = Date.now()
-    Date.now = () => now + 73 * 3600000
+    Date.now = () => now + 61 * 60000
   })
   await other.reload()
   await other.waitForSelector('#createRoom')
   assert.ok(await other.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null))
-  console.log('Passed: real queue restoration and expiry after 73 simulated hours')
+  console.log('Passed: real queue restoration and expiry after 61 simulated minutes')
   for (const p of [other, otherPhone]) await p.context().browser().close()
   const newRoom = await host.textContent('#roomNumber')
   const newCode = process.env.TEST_SITE ? await decode(host, '#pinCode') : null
@@ -627,15 +632,15 @@ try {
   await leaseGuest.waitForSelector('#songs .row')
   await host.evaluate(() => {
     const now = Date.now
-    Date.now = () => now() + 71 * 3600000
+    Date.now = () => now() + 55 * 60000
   })
   await leaseGuest.getByRole('button', { name: '点歌 测试乙' }).click()
   await host.waitForFunction(
-    () => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires > Date.now() + 71 * 3600000
+    () => JSON.parse(localStorage.getItem('ktvtower.host.v1')).expires > Date.now() + 55 * 60000
   )
   await host.evaluate(() => {
     const now = Date.now
-    Date.now = () => now() + 73 * 3600000
+    Date.now = () => now() + 61 * 60000
     window.dispatchEvent(new Event('focus'))
   })
   await host.waitForSelector('#createRoom')

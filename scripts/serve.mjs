@@ -16,15 +16,26 @@ export function server() {
       const path =
         req.url === '/en'
           ? '/en.html'
-          : ['/', '/screen', '/remote'].includes(req.url)
+          : req.url === '/'
             ? '/index.html'
-            : req.url
+            : req.url === '/screen'
+              ? '/screen.html'
+              : req.url === '/remote'
+                ? '/remote.html'
+                : req.url
       if (path === '/api/sources')
         return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
       if (
         path !== '/index.html' &&
         path !== '/en.html' &&
+        path !== '/screen.html' &&
+        path !== '/remote.html' &&
         path !== '/version.json' &&
+        path !== '/LICENSE.txt' &&
+        path !== '/robots.txt' &&
+        path !== '/sitemap.xml' &&
+        path !== '/og-zh.png' &&
+        path !== '/og-en.png' &&
         !music.has(path) &&
         !effects.has(path) &&
         !modules.has(path)
@@ -37,9 +48,15 @@ export function server() {
           ? 'audio/wav'
           : path.endsWith('.mp3')
             ? 'audio/mpeg'
-            : path.endsWith('.json')
-              ? 'application/json'
-              : 'text/html; charset=utf-8'
+            : path.endsWith('.png')
+              ? 'image/png'
+              : path.endsWith('.json')
+                ? 'application/json'
+                : path.endsWith('.xml')
+                  ? 'application/xml; charset=utf-8'
+                  : path.endsWith('.txt')
+                    ? 'text/plain; charset=utf-8'
+                    : 'text/html; charset=utf-8'
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '')
       const start = range ? Number(range[1]) : 0
       const end = range?.[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1

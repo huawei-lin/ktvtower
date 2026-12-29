@@ -33,6 +33,7 @@ import {
   ArrowUp,
   Trash2,
   Check,
+  Copy,
 } from 'lucide'
 
 const icons = {
@@ -67,6 +68,7 @@ const icons = {
   ArrowUp,
   Trash2,
   Check,
+  Copy,
 }
 createIcons({ icons })
 export const $ = (id) => document.getElementById(id)

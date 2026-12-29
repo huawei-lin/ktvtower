@@ -4,13 +4,13 @@
 
 **No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 12 phones in addition to the host screen.
 
-[Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#local-development) · [Contributing](CONTRIBUTING.en.md) · [MIT License](LICENSE)
+[Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#local-development) · [Contributing](CONTRIBUTING.en.md) · [AGPL-3.0 License](LICENSE)
 
 ![KTV Tower homepage and interactive preview](docs/home-en.png)
 
 ## Quick Start
 
-1. **Create a room on a computer.** Open the homepage (`/` in Chinese, `/en` in English) and click **Create Room** to open the big screen (`/screen`). Click the fullscreen icon next to Settings to mirror your screen or connect to a TV via HDMI. Keep the big-screen page open while singing.
+1. **Create a room on a computer.** Open the homepage (`/` in Chinese, `/en` in English) and click **Create Room** to open the big screen (`/screen`). A new idle room shows a 3-step quick guide (settings, copy invite link, fullscreen) that hides automatically once a song starts, can be minimized anytime, and can be reopened from **Room settings → Quick guide**. Click the fullscreen icon next to Settings to mirror your screen or connect to a TV via HDMI. Keep the big-screen page open while singing.
 2. **Join from phones via QR code.** Scan the QR code on the big screen or open the full invitation link to open the mobile remote (`/remote`). Entering the path directly will not join a room. Tap **Share invite** in the upper right of any phone tab to display the same QR code as the screen or use **Copy invite**. The dialog closes when the room locks, the connection drops or the host replaces the code. Works over both Wi-Fi and cellular networks. The six-digit room number is for verification only and cannot be used to join.
 3. **Enter a nickname and queue songs.** Online nicknames must be unique within a room. Type a song title or artist and tap **+** next to a track. It plays immediately when idle; otherwise it queues in order. Duplicate requests for the same version are added only once.
 4. **Dissolve the room when finished.** On the big screen, open **Room settings → End room** and confirm. Connected phones exit and the local room record is deleted. Return to the homepage to start a new room.
@@ -68,7 +68,7 @@ Online search merges candidates from multiple public catalogs and cannot guarant
 - **Queue Reordering** In the phone's **Queue** tab, the arrow-to-bar icon moves a song to the top, and the up arrow moves it up one slot. The first upcoming song only keeps the remove button. By default, anyone can tap the trash icon to remove any queued track; when shared controls are turned off, regular members can only remove their own requests.
 - **Member Management** Both the big screen and admin phones' **Queue** tab can remove regular members. Confirm removal to free the slot and keep the queue. The removed member can rejoin with the same invitation. Turning off **Allow new members** suspends admission. Reopening keeps the same code. To invalidate the invitation, click the QR code on the host screen, expand **Invites and privacy** and select **Replace QR code**. Connected members stay online.
 - **Back to Homepage** Pauses playback while keeping connections open—click **Return to room** to resume. To start fresh with a new group, dissolve the current room first.
-- **Room Recovery** In browsers supporting Web Locks and local storage, rooms recover in the original browser by default. Rooms expire **72 hours** after the last user action; autoplay and page refreshes do not extend the expiry. Records that expire while closed are cleaned up the next time you open the site. On shared computers, dissolve the room before leaving. Restoring an older queue skips tracks from retired sources and preserves the order of the remaining tracks.
+- **Room Recovery** In browsers supporting Web Locks and local storage, rooms recover in the original browser by default. Rooms expire **1 hour** after the last user action; autoplay and page refreshes do not extend the expiry. Records that expire while closed are cleaned up the next time you open the site. On shared computers, dissolve the room before leaving. Restoring an older queue skips tracks from retired sources and preserves the order of the remaining tracks.
 - **Updates** The page checks for updates every 30 seconds and when it returns to the foreground. The homepage and regular guest phones update automatically. Editing or calibrating lyrics delays a phone reload. During playback, the big screen offers **Reload**. Full page updates wait until both the current song and queue are empty. Reloading the host manually can pause playback. Full reloads briefly reconnect devices and drop administrator privileges. The host defers automatic reloads while administrators are connected or joining is locked with guests still present.
 - **Feedback** Tap the speech bubble on your phone, choose a feature request or bug report, then enter a message. Name and email are optional. Your message and any contact details you enter go to the developer’s inbox. Include an email if you’d like a reply. Leave out invitation links and QR codes.
 
@@ -206,4 +206,4 @@ In the second terminal, run `npm run test:all`. Tests create temporary rooms cov
 
 ## License
 
-Code is licensed under the [MIT License](LICENSE). Third-party cover art, videos, and music remain the property of their respective rights holders.
+Code is licensed under the [GNU AGPL-3.0 License](LICENSE) (Copyright © 2026 Huawei Lin). Third-party cover art, videos, and music remain the property of their respective rights holders.

@@ -144,6 +144,7 @@ export function invitations(register, session, changed) {
       if (!listener) start()
     },
     setLocked,
+    copy: () => copyInvite(() => url),
     url: () => url,
   }
 }

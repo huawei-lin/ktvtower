@@ -58,7 +58,7 @@ Probe existing connections on foregrounding. Rejoining requires an encrypted hos
 
 ### LIFE · Exit and recovery
 
-Returning home pauses playback and preserves connections. Allow cancellation before dissolving. Confirmation clears local room data and disconnects phones without restoring on refresh. Isolate new rooms. Where supported, remember the room in the host browser for 72 hours after the latest valid action. Background saves, automatic playback, probes and progress must never renew the deadline.
+Returning home pauses playback and preserves connections. Allow cancellation before dissolving. Confirmation clears local room data and disconnects phones without restoring on refresh. Isolate new rooms. Where supported, remember the room in the host browser for 1 hour after the latest valid action. Background saves, automatic playback, probes and progress must never renew the deadline.
 
 Only confirmed nicknames persist as a phone preference. Revalidate on every join. Scope view, category, page and queue ownership tickets to this invitation and tab. Clear them on exit, dissolution or removal. Never store search text or administrative permission.
 

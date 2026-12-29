@@ -3,7 +3,7 @@ import { phoneMemory, monitorConnection } from '../frontend/room/recovery.js'
 import assert from 'node:assert/strict'
 import { hostSession, remembered, lifetime } from '../frontend/session.js'
 
-test('72h local host lease, code rotation and expiry', (t) => {
+test('1h local host lease, code rotation and expiry', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 123456 })
   const map = new Map()
   Object.defineProperty(navigator, 'locks', { configurable: true, value: {} })
@@ -25,7 +25,7 @@ test('72h local host lease, code rotation and expiry', (t) => {
   session.rotate()
   assert.ok(first.token !== remembered().token)
   assert.equal(first.number, remembered().number)
-  assert.equal(lifetime, 72 * 3600000)
+  assert.equal(lifetime, 3600000)
   t.mock.timers.tick(lifetime - 1)
   assert.equal(remembered().number, first.number)
   session.save()
