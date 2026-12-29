@@ -2792,3 +2792,289 @@ html:has(#panel[open] #playbackCard) {
   max-height: 76cqh;
   font-size: calc(var(--lyric-scale) * clamp(18px, min(2.8vw, 5cqh), 90px));
 }
+
+/* Host room onboarding guide */
+body.guided #stage {
+  top: clamp(82px, 12vh, 128px);
+  bottom: 24px;
+  left: var(--pad);
+  right: var(--pad);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.6vh, 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  padding: 6px 0 12px;
+}
+body.guided:has(> #update:not([hidden])) #stage {
+  top: calc(clamp(82px, 12vh, 128px) + 52px);
+}
+body.guided:has(> #pin:not([hidden])) #stage {
+  right: calc(var(--pad) + clamp(135px, 11.8vw, 230px) + 28px);
+}
+body.guided .lyrics {
+  position: static;
+  transform: none;
+  width: min(820px, 100%);
+  gap: 8px;
+  flex-shrink: 0;
+}
+body.guided .lyrics #before:empty {
+  display: none;
+}
+body.guided .lyrics h1 {
+  font-size: clamp(26px, 3.6vw, 52px);
+  line-height: 1.2;
+}
+body.guided .lyrics #after {
+  font-size: clamp(14px, 1.35vw, 19px);
+  min-height: 0;
+  color: rgba(240, 234, 250, 0.74);
+}
+#onboarding {
+  width: min(820px, 100%);
+  text-align: left;
+  background: linear-gradient(145deg, rgba(35, 30, 66, 0.78), rgba(18, 16, 38, 0.86));
+  border: 1px solid rgba(223, 218, 255, 0.22);
+  border-radius: 24px;
+  padding: 20px 22px 22px;
+  box-shadow:
+    0 24px 70px rgba(4, 3, 18, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+  flex-shrink: 0;
+}
+.guideHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.guideTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.guideBadge {
+  font-size: 12px;
+  font-weight: 700;
+  color: #211731;
+  background: var(--accent);
+  padding: 2px 9px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.guideTitle h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: #f6f1ff;
+}
+.guideControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guideAuto {
+  font-size: 13px;
+  color: var(--soft);
+}
+#collapseGuide {
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+}
+.guideSteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.guideStep {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 15px 15px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.guideStep.active {
+  background: linear-gradient(155deg, rgba(213, 196, 255, 0.14), rgba(213, 196, 255, 0.04));
+  border-color: rgba(213, 196, 255, 0.45);
+}
+.guideStep.done {
+  background: linear-gradient(155deg, rgba(118, 235, 198, 0.11), rgba(118, 235, 198, 0.03));
+  border-color: rgba(118, 235, 198, 0.38);
+}
+.guideStepTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guideNum {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(213, 196, 255, 0.18);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.guideNum svg {
+  display: none;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}
+.guideStep.done .guideNum {
+  background: rgba(118, 235, 198, 0.22);
+  color: #76ebc6;
+}
+.guideStep.done .guideNum span {
+  display: none;
+}
+.guideStep.done .guideNum svg {
+  display: block;
+}
+.guideChip {
+  font-size: 12px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.guideStep.done .guideChip {
+  color: #76ebc6;
+  font-weight: 600;
+}
+.guideStep h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: #ffffff;
+}
+.guideStep p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c7c3dc;
+  flex: 1;
+}
+.guideStep button {
+  margin-top: 4px;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: normal;
+  text-align: left;
+}
+.guideStep button svg {
+  width: 15px;
+  height: 15px;
+}
+.guideStep.active button {
+  background: var(--accent);
+  color: #211731;
+  border-color: transparent;
+}
+.guideFoot {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: rgba(193, 191, 215, 0.85);
+}
+.guideDialogList {
+  margin: 8px 0 14px;
+  padding-left: 20px;
+  display: grid;
+  gap: 12px;
+}
+.guideDialogList li strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.guideDialogList li p {
+  margin: 0;
+}
+@media (max-width: 1060px), (max-height: 660px) {
+  body.guided #stage {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .guideSteps {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .guideStep {
+    padding: 12px 14px;
+    gap: 6px;
+  }
+  .guideAuto {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  body.guided:has(> #pin:not([hidden])) #stage {
+    right: calc(22px + clamp(135px, 11.8vw, 230px) + 20px);
+  }
+}
+@media (max-width: 740px), (max-height: 475px) {
+  body.guided:has(> #pin:not([hidden])) #stage {
+    right: var(--pad);
+  }
+}
+@media (max-width: 640px), (max-height: 540px) {
+  body.guided #stage {
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+  }
+  body.guided .lyrics {
+    display: none;
+  }
+  #onboarding {
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .guideHead {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+  .guideFoot {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  body.guided #stage {
+    top: 108px;
+  }
+  body.guided:has(> #update:not([hidden])) #stage {
+    top: 160px;
+  }
+}

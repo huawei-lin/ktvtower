@@ -269,14 +269,15 @@ try {
   await p.setViewportSize({ width: 320, height: 568 })
   await p.click('#createRoom')
   await p.waitForSelector('#roomNumber:visible')
+  await p.waitForSelector('#onboarding:visible')
   for (const [width, height] of sizes) {
     await p.setViewportSize({ width, height })
     await p.mouse.move(20, 12)
-    await inspect('body', 'header button,#first button,#hint,#info')
+    await inspect('body', 'header button,#onboarding button,#hint,#info')
     await p.evaluate(() => (document.querySelector('#update').hidden = false))
-    await inspect('body', 'header button,#first button,#hint,#info')
+    await inspect('body', 'header button,#onboarding button,#hint,#info')
     await p.evaluate(() => (document.querySelector('#update').hidden = true))
-    if ([320, 667].includes(width)) await snap('stage-' + width)
+    if ([320, 667, 1440].includes(width)) await snap('stage-' + width)
     await p.click('#settings')
     await p.click('#platforms summary')
     await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary')
@@ -349,6 +350,38 @@ try {
   assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(), 0)
   assert.doesNotMatch(await p.textContent('#panel'), /大屏显示|在本机记住房间|LX Music/)
   await p.click('#close')
+  await p.setViewportSize({ width: 1280, height: 720 })
+  await p.waitForSelector('#onboarding:visible')
+  await p.click('#guideSettings')
+  await p.waitForSelector('#platforms')
+  await p.click('#close')
+  assert.ok(await p.locator('#guideStepSettings').evaluate((el) => el.classList.contains('done')))
+  await p.click('#guideFullscreen')
+  await p.waitForSelector('#screenMode[aria-label="退出全屏"]')
+  assert.ok(await p.locator('#guideStepScreen').evaluate((el) => el.classList.contains('done')))
+  await p.click('#guideFullscreen')
+  await p.waitForSelector('#screenMode[aria-label="全屏"]')
+  await p.evaluate(() => {
+    window.__copiedInvite = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.__copiedInvite = text
+        },
+      },
+    })
+  })
+  await p.click('#guideCopy')
+  await p.waitForFunction(() => window.__copiedInvite.includes('#r='))
+  await p.click('#collapseGuide')
+  await p.waitForSelector('#onboarding', { state: 'hidden' })
+  await p.waitForSelector('#first:visible')
+  await p.click('#settings')
+  await p.click('#openGuide')
+  await p.waitForSelector('#onboarding:visible')
+  await p.click('#collapseGuide')
+  await p.waitForSelector('#first:visible')
   await p.click('#enlarge')
   if (process.env.TEST_SITE) {
     await p.waitForSelector('#roomLink:visible')
@@ -390,6 +423,11 @@ try {
   await p.waitForFunction(() => !document.querySelector('audio').paused)
   await p.click('#seek')
   await p.waitForFunction(() => document.querySelector('audio').currentTime > 10)
+  await p.click('#info')
+  await p.click('#openGuide')
+  await p.waitForSelector('#guideDialogCapacity:visible')
+  assert.ok(await p.locator('audio').evaluate((a) => !a.paused))
+  await p.click('#close')
   await p.click('#info')
   await p.click('#volume')
   assert.ok(await p.evaluate(() => document.querySelector('audio').volume < 0.7))

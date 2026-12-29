@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { build } from 'esbuild'
-import { mkdir, readFile, writeFile, cp } from 'node:fs/promises'
+import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises'
 import { japaneseDictionary } from './japanese.mjs'
 import { deployment } from './deployment.mjs'
+import { seoTags, robotsTxt, sitemapXml } from './seo.mjs'
 import { routes } from '../frontend/routes.js'
-import { renderHome } from '../frontend/home/copy.js'
+import { homeCopy, renderHome } from '../frontend/home/copy.js'
 
 const bundle = async (entry, define = {}) =>
   (
@@ -99,11 +100,14 @@ for (const input of Object.keys(client.metafile.inputs).sort()) {
 }
 const runtime = runtimeHash.digest('hex').slice(0, 20)
 
-function buildPage(lang) {
+function buildPage(lang, indexable = true) {
   return renderHome(
     shell.replace('<!--HOME-->', () => homeTemplate),
     lang
   )
+    .replace('<!--SEO-->', () =>
+      seoTags({ lang, copy: homeCopy[lang] || homeCopy.zh, site, indexable })
+    )
     .replace('./main.js', './' + main)
     .replace('<!--ROOM-->', () => stage)
     .replace('/*STYLE*/', () => css)
@@ -111,6 +115,7 @@ function buildPage(lang) {
 
 const zhPage = buildPage('zh')
 const enPage = buildPage('en')
+const roomPage = buildPage('zh', false)
 const hash = createHash('sha256').update(zhPage).update(enPage).update(runtime)
 for (const file of client.outputFiles) hash.update(file.contents)
 const live = (
@@ -135,8 +140,14 @@ await writeFile(
   'dist/live-' + version + '.js',
   'export const release = "' + version + '";\n' + new TextDecoder().decode(live)
 )
+const ownLicense = [
+  'KTV Tower',
+  'Copyright (c) 2026 Huawei Lin',
+  'Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only).',
+  'Full license text: /LICENSE.txt',
+  'Source code: https://github.com/huawei-lin/ktvtower',
+].join('\n')
 const licenses = [
-  '../LICENSE',
   'lucide/LICENSE',
   'chinese-conv/LICENSE',
   'chinese-conv/LICENSE-tongwen-dict',
@@ -147,9 +158,12 @@ const licenses = [
   'mecab-ipadic-seed/LICENSE.txt',
   'mecab-ipadic-seed/NOTICE.md',
 ]
-const credits = await Promise.all(
-  licenses.map(async (path) => path + '\n' + (await readFile('node_modules/' + path, 'utf8')))
-)
+const credits = [
+  ownLicense,
+  ...(await Promise.all(
+    licenses.map(async (path) => path + '\n' + (await readFile('node_modules/' + path, 'utf8')))
+  )),
+]
 const creditComment = '\n<!--\n' + credits.join('\n\n').replaceAll('--', '- -') + '\n-->\n'
 await writeFile(
   'dist/index.html',
@@ -168,11 +182,24 @@ await writeFile(
 if (site)
   await writeFile(site.filename, JSON.stringify(site.config, null, 2) + '\n', { mode: 0o600 })
 
-// Serve the same shell on direct navigation or refresh of either clean URL.
+// Serve the same shell on direct navigation or refresh of either clean URL,
+// marked noindex so room paths never compete with the landing pages.
+const roomDoc =
+  roomPage.replace(
+    '<html lang="zh-CN">',
+    '<html lang="zh-CN" data-version="' + version + '" data-runtime="' + runtime + '">'
+  ) + creditComment
 for (const route of [routes.screen, routes.remote])
-  await cp('dist/index.html', 'dist' + route + '.html')
+  await writeFile('dist' + route + '.html', roomDoc)
 await writeFile('dist/_headers', await readFile('public/_headers'))
+await writeFile('dist/robots.txt', robotsTxt(site))
+const sitemap = sitemapXml(site)
+if (sitemap) await writeFile('dist/sitemap.xml', sitemap)
+else await rm('dist/sitemap.xml', { force: true })
+await cp('docs/home.png', 'dist/og-zh.png')
+await cp('docs/home-en.png', 'dist/og-en.png')
 
+await cp('LICENSE', 'dist/LICENSE.txt')
 await cp('public/music', 'dist/music', { recursive: true })
 await cp('public/effects', 'dist/effects', { recursive: true })
 

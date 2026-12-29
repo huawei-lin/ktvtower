@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { providers } from '../shared/media.js'
 import { roomSettings } from '../frontend/room/settings.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
+import { seoTags, robotsTxt, sitemapXml } from '../scripts/seo.mjs'
 
 test('bilingual homepage copy renders cleanly without missing tokens', () => {
   const template = readFileSync('frontend/home/index.html', 'utf8')
@@ -71,7 +72,7 @@ test('homepage explains room retention and search caches in both languages', () 
       '房间数据零留存 · 隐私说明',
       [
         /加密.*昵称.*歌单.*互动/,
-        /72 小时.*昵称.*当前标签页/,
+        /1 小时.*昵称.*当前标签页/,
         /关键词.*不关联.*24 小时.*6 小时/,
         /统计.*限流.*不含房间号、昵称、搜索词或邀请链接.*Cloudflare.*IP.*LRCLIB/,
         /选填.*开发者邮箱.*邀请链接/,
@@ -83,7 +84,7 @@ test('homepage explains room retention and search caches in both languages', () 
       'Zero Room Data Retention · Privacy',
       [
         /encrypted.*nicknames.*queues.*reactions/,
-        /72 hours.*nickname.*current tab/,
+        /1 hour.*nickname.*current tab/,
         /keyword.*without linking.*24 hours.*6 hours/,
         /count connections.*exclude.*queries and invitations.*Cloudflare.*IP.*LRCLIB/,
         /choose.*nickname.*invite link/,
@@ -140,4 +141,57 @@ test('both source guides and FAQs match the providers selectable on the screen',
     assert.doesNotMatch(readme, /WebRTC/i)
     assert.match(readme, /y\.gtimg\.cn/)
   }
+})
+
+test('license metadata and bilingual docs stay aligned on AGPL-3.0', () => {
+  const license = readFileSync('LICENSE', 'utf8')
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+  const zhReadme = readFileSync('README.md', 'utf8')
+  const enReadme = readFileSync('README.en.md', 'utf8')
+  assert.match(license, /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3, 19 November 2007/)
+  assert.equal(pkg.license, 'AGPL-3.0-only')
+  assert.equal(lock.packages[''].license, 'AGPL-3.0-only')
+  assert.match(zhReadme, /AGPL-3\.0 许可/)
+  assert.match(enReadme, /AGPL-3\.0 License/)
+  assert.doesNotMatch(zhReadme, /MIT 许可/)
+  assert.doesNotMatch(enReadme, /MIT License/)
+})
+
+test('SEO metadata indexes production homepages, hides room routes and blocks test-site indexing', () => {
+  assert.match(homeCopy.en.title, /Karaoke/i)
+  assert.match(homeCopy.en.description, /karaoke/i)
+  assert.match(homeCopy.zh.title, /KTV/)
+  const prod = {
+    hostname: 'ktvtower.example.org',
+    config: { vars: { FEEDBACK_TEST: '0' } },
+  }
+  const stage = {
+    hostname: 'test.ktvtower.example.org',
+    config: { vars: { FEEDBACK_TEST: '1' } },
+  }
+  const zhProd = seoTags({ lang: 'zh', copy: homeCopy.zh, site: prod, indexable: true })
+  const enProd = seoTags({ lang: 'en', copy: homeCopy.en, site: prod, indexable: true })
+  assert.match(zhProd, /rel="canonical" href="https:\/\/ktvtower\.example\.org\/"/)
+  assert.match(enProd, /rel="canonical" href="https:\/\/ktvtower\.example\.org\/en"/)
+  assert.match(zhProd, /hreflang="zh-CN" href="https:\/\/ktvtower\.example\.org\/"/)
+  assert.match(zhProd, /hreflang="en" href="https:\/\/ktvtower\.example\.org\/en"/)
+  assert.match(zhProd, /property="og:image" content="https:\/\/ktvtower\.example\.org\/og-zh\.png"/)
+  assert.match(enProd, /property="og:image" content="https:\/\/ktvtower\.example\.org\/og-en\.png"/)
+  assert.match(enProd, /application\/ld\+json.*"@type":"WebApplication"/)
+  assert.equal(
+    seoTags({ lang: 'zh', copy: homeCopy.zh, site: prod, indexable: false }),
+    '<meta name="robots" content="noindex, nofollow" />'
+  )
+  assert.equal(
+    seoTags({ lang: 'zh', copy: homeCopy.zh, site: stage, indexable: true }),
+    '<meta name="robots" content="noindex, nofollow" />'
+  )
+  assert.match(robotsTxt(prod), /Disallow: \/screen\nDisallow: \/remote/)
+  assert.match(robotsTxt(prod), /Sitemap: https:\/\/ktvtower\.example\.org\/sitemap\.xml/)
+  assert.equal(robotsTxt(stage), 'User-agent: *\nDisallow: /\n')
+  assert.match(sitemapXml(prod), /<loc>https:\/\/ktvtower\.example\.org\/<\/loc>/)
+  assert.match(sitemapXml(prod), /<loc>https:\/\/ktvtower\.example\.org\/en<\/loc>/)
+  assert.equal(sitemapXml(stage), null)
+  assert.equal(sitemapXml(null), null)
 })

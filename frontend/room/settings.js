@@ -95,5 +95,7 @@ export function roomSettings(hasTrack) {
       <div class="actions"><button id="manage">管理成员</button></div>
     </section>
     <h3>管理房间</h3>
-    <div class="actions"><button id="end">解散房间</button></div>`
+    <div class="actions">
+      <button id="openGuide" class="secondary">使用引导</button><button id="end">解散房间</button>
+    </div>`
 }
