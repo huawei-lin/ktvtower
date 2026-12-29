@@ -36,6 +36,8 @@ See the [user guide](README.en.md) for behavior and [shared limits](shared/limit
 
 Separate state, transport and rendering. Keep the homepage in `frontend/home`, the controller in `frontend/room`, the host’s queue worker in `backend/room` and online services in `backend/services`. Share code through `shared`. Avoid duplicated validation and import cycles. Include repeatable tests, update [Chinese](README.md) and [English](README.en.md) documentation and keep both contribution guides aligned. Update both settings tables and boundary tests with changes to limits.
 
+When adding, changing or retiring a feature, update both READMEs, the homepage FAQ, configuration notes, affected screenshots and tests in the same PR. Match the [provider list](shared/media.js) and document artwork services and legacy queue behavior separately. Maintainers also check the GitHub description and homepage link.
+
 ### HOME · Routes and devices
 
 Use [shared routes](frontend/routes.js) on the current origin. Direct entry, refresh, return and dissolution must work on `/`, `/en`, `/screen` and `/remote`. Support complete legacy homepage invites. Switching languages while paused on the homepage preserves the room and connections.

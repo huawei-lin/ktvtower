@@ -36,6 +36,7 @@ PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.git
 
 - 按职责分开状态、通信和渲染。首页在 `frontend/home`，点歌台在 `frontend/room`，房主浏览器中的队列 Worker 在 `backend/room`，在线服务在 `backend/services`。跨层复用放在 `shared`。保持改动聚焦，避免复制校验和引入循环依赖。
 - 新行为要有可重复的测试。使用方式和开发步骤同步更新 [中文 README](README.md) 与 [英文 README](README.en.md)。调整贡献要求时同步两份贡献指南。限额集中在 [shared/limits.js](shared/limits.js)，同步两份参数表和边界测试。
+- 新增、变更或停用功能时，同一 PR 更新中英文 README、首页常见问题、配置说明、相关截图及测试。音源以 [平台清单](shared/media.js) 为准，单独说明图片服务和旧歌单兼容行为。维护者同步核对 GitHub 仓库简介及官网链接。
 
 ### HOME · 路由和设备
 

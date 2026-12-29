@@ -59,7 +59,7 @@ export const homeCopy = {
       {
         summary: '支持哪些音乐平台？',
         paragraphs: [
-          '支持 YouTube MV。点「搜索」在线查找，只显示支持自动接歌的版本，匹配度相同时优先高清。启用 Apple Music 的站点还支持房主登录订阅账号。',
+          'YouTube 提供可自动接歌的 MV。部分站点还支持 Jamendo 音频和 Apple Music。使用 Apple Music 时，房主需登录订阅仍有效的账号。大屏「房间设置 → 音乐来源」会列出可用平台。',
         ],
       },
       {
@@ -159,7 +159,7 @@ export const homeCopy = {
       {
         summary: 'Which music platforms are supported?',
         paragraphs: [
-          'Supports YouTube MVs. Tap "Search" to look up tracks online—only versions that support automatic next-song playback are shown, prioritizing HD when relevance ties. On sites with Apple Music enabled, the host can sign in with an active subscription.',
+          'YouTube provides MVs that advance the queue automatically. Some sites also offer Jamendo audio and Apple Music. Apple Music requires the host to sign in with an active subscription. Check Room Settings → Music Sources on the big screen for available platforms.',
         ],
       },
       {

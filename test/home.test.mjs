@@ -3,6 +3,8 @@ import test from 'node:test'
 import { routes, invitationUrl } from '../frontend/routes.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { providers } from '../shared/media.js'
+import { roomSettings } from '../frontend/room/settings.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
 
 test('bilingual homepage copy renders cleanly without missing tokens', () => {
@@ -108,5 +110,34 @@ test('both shell languages render metadata and update controls directly from cop
     assert.ok(html.includes(`<title>${copy.title}</title>`))
     assert.ok(html.includes(`<span>${copy.updateReady}</span>`))
     assert.ok(html.includes(`title="${copy.reloadTitle}">${copy.reload}</button>`))
+  }
+})
+
+test('both source guides and FAQs match the providers selectable on the screen', () => {
+  const controls = [
+    ...roomSettings(true).matchAll(
+      />([^<>]+)<input type="checkbox" id="source[A-Z]+" value="(\w+)"/g
+    ),
+  ]
+  const names = new Map(controls.map(([, name, id]) => [id, name.trim()]))
+  assert.deepEqual([...names.keys()].sort(), [...providers].sort())
+  for (const [file, heading, faq] of [
+    ['README.md', '音乐来源', homeCopy.zh.faq],
+    ['README.en.md', 'Music Sources', homeCopy.en.faq],
+  ]) {
+    const readme = readFileSync(file, 'utf8')
+    const sources = readme.split('## ' + heading + '\n')[1].split('\n## ')[0]
+    const listed = [...sources.matchAll(/^- \*\*([^*]+)\*\*/gm)].map(([, label]) =>
+      label.split(/[（(]/)[0].trim()
+    )
+    assert.deepEqual(listed.sort(), [...names.values()].sort(), file)
+    const answer = faq
+      .find((item) => /音乐平台|music platforms/i.test(item.summary))
+      .paragraphs.join(' ')
+    for (const name of names.values()) assert.ok(answer.includes(name), name)
+    assert.doesNotMatch(sources + answer, /QQ\s*(?:音乐|Music)|腾讯视频|v\.qq\.com/i)
+    assert.match(readme, /WebSocket/)
+    assert.doesNotMatch(readme, /WebRTC/i)
+    assert.match(readme, /y\.gtimg\.cn/)
   }
 })

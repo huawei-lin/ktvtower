@@ -22,7 +22,7 @@ Never include room links, QR codes, real identities, secrets or raw logs. -->
 ## Changes
 
 <!-- Explain how the change addresses the cause, any tradeoffs and what stays unchanged.
-For UI work, reference the prior mockups and redacted results. Check all repository screenshots, including both READMEs, and refresh affected images in this PR. For a rule change, explain migration. -->
+For UI work, reference the prior mockups and redacted results. Check all repository screenshots, including both READMEs, and refresh affected images in this PR. For a rule change, explain migration. Check both READMEs, the FAQ, configuration notes and repository description for stale features. Separate active providers from artwork and legacy data. -->
 
 ## Test evidence
 
