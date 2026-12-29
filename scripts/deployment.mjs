@@ -59,6 +59,9 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
         simple: { limit: trafficPerMinute, period: 60 },
       },
     ],
+    analytics_engine_datasets: [
+      { binding: 'METRICS', dataset: name.replaceAll('-', '_') + '_metrics' },
+    ],
   }
   if (test) {
     config.main = 'backend/test-site.js'

@@ -87,6 +87,13 @@ export function forward(ctx, socket, message) {
   host.send(role + message)
 }
 
+export function occupancy(ctx) {
+  const sockets = ctx.getWebSockets().filter(open)
+  const screens = sockets.some((s) => ctx.getTags(s)[0] === 'host') ? 1 : 0
+  const phones = sockets.filter((s) => ctx.getTags(s)[0].startsWith('up-') && active(s)).length
+  return { screens, phones }
+}
+
 export function disconnected(ctx, socket) {
   const [role] = ctx.getTags(socket)
   // A delayed close from a previous generation must not affect a new connection.

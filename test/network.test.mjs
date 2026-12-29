@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { route, admit, forward, disconnected } from '../backend/pairing.js'
+import { route, admit, forward, disconnected, occupancy } from '../backend/pairing.js'
 import { listen, validInvitation } from '../frontend/room/quick.js'
 import { random } from '../shared/sealed.js'
 
@@ -53,6 +53,7 @@ test('the host has to promote each pair, rotating the invite leaves accepted cha
   const id = random(12)
   assert.equal(admit(ctx, id), 404)
   const host = connect('host')
+  assert.deepEqual(occupancy(ctx), { screens: 1, phones: 0 })
   const guest = connect(id)
   assert.equal(admit(ctx, 'up-' + id), 404)
   forward(ctx, guest, 'offer')
@@ -60,9 +61,12 @@ test('the host has to promote each pair, rotating the invite leaves accepted cha
   assert.deepEqual(host.packets, [id + 'offer'])
   assert.equal(guest.deserializeAttachment(), true)
   assert.equal(forward(ctx, host, '+' + id + 'answer'), 'paired')
+  assert.deepEqual(occupancy(ctx), { screens: 1, phones: 1 })
   const pending = connect(random(12))
+  assert.deepEqual(occupancy(ctx), { screens: 1, phones: 1 })
   host.close()
   disconnected(ctx, host)
+  assert.deepEqual(occupancy(ctx), { screens: 0, phones: 1 })
   assert.equal(pending.readyState, 3)
   assert.equal(admit(ctx, random(12)), 404)
   assert.equal(forward(ctx, guest, 'command'), undefined)

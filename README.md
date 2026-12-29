@@ -180,6 +180,7 @@ PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.git
 - **Metrics** 可查看请求、错误和 CPU 时间。正式站直接分发静态页面，Worker 请求数不能当作首页访问量。网站整体流量可在域名的 HTTP 流量分析中按主机名查看。
 - **Durable Objects → Pairing → Metrics** 可查看中转请求和执行时长。WebSocket 指标可能延迟，详见[指标说明](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/)。
 - **Observability → Logs** 中打开 [Query Builder](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)，过滤存在 `ktv` 字段的记录，选择 Count 并按 `ktv` 分组。筛选 `status = 429` 查看限流，筛选 `ktv = search` 后按 `status` 分组查看搜索接口的响应分布。
+- **Workers Analytics Engine 与 Grafana**：部署配置会自动绑定 `METRICS`（数据集为 `<worker_name>_metrics`，保留 90 天且不占用每日日志额度），记录匿名事件、状态码、国家代码以及匿名房间的大屏/手机在线数变化。可在 Grafana Cloud 中配置 Altinity ClickHouse 数据源（指向 Cloudflare Analytics Engine SQL 接口并使用只读 Account Analytics API Token），直接导入 [Grafana 看板模板](docs/grafana-dashboard.json) 查看实时在线大屏数、手机数、QPS 和报错趋势，站点本身不暴露任何运维后台页面。
 
 | `ktv` | 计数时机 |
 | --- | --- |

@@ -180,6 +180,7 @@ The test site displays a badge on the homepage, on the host screen and beside th
 - **Metrics** shows requests, errors and CPU time. Production serves static pages directly, so Worker requests do not measure homepage visits. Filter the domain’s HTTP traffic analytics by hostname for broader traffic data.
 - **Durable Objects → Pairing → Metrics** shows relay requests and duration. WebSocket metrics can lag. See the [metrics guide](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/).
 - In **Observability → Logs**, open [Query Builder](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), filter for the presence of `ktv`, select Count and group by `ktv`. Filter by `status = 429` for rate limits, or filter by `ktv = search` and group by `status` for search responses.
+- **Workers Analytics Engine & Grafana**: Deployment configs automatically bind `METRICS` (dataset `<worker_name>_metrics`, 90-day retention outside the daily log quota), recording anonymous events, status codes, country codes, and anonymous room screen/phone occupancy changes. Point Grafana Cloud's Altinity ClickHouse data source at Cloudflare's Analytics Engine SQL endpoint with a read-only Account Analytics API token and import [docs/grafana-dashboard.json](docs/grafana-dashboard.json) to monitor live screens, phones, QPS, and errors without exposing any admin route on the site.
 
 | `ktv` | When an event is counted |
 | --- | --- |
