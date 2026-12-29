@@ -1,3 +1,4 @@
+import { annotate, loadReadings } from './lyric-readings.js'
 import { bindTemplate, tr } from './language.js'
 import { $, icon, toast } from '../ui.js'
 
@@ -96,8 +97,16 @@ export function phoneLyrics(area, align) {
     browsing = holding = false
     mark()
   }
+  let pendingReadings
+  function applyReadings() {
+    if (!pendingReadings || browsing || holding) return
+    for (const row of rows) annotate(row.querySelector('strong') || row, pendingReadings)
+    pendingReadings = undefined
+    center(true)
+  }
   function follow() {
     clearPreview()
+    applyReadings()
     center()
   }
   // Real row heights vary with line wrapping. Ignore blank time markers and
@@ -170,7 +179,7 @@ export function phoneLyrics(area, align) {
   })
   observer.observe(list)
 
-  function render(text, playback, fallback, stamps, canControl) {
+  function render(text, playback, fallback, stamps, canControl, language) {
     const changed = sheet !== text
     const superseded = candidate && !changed && current.timingVersion !== playback.timingVersion
     times = stamps
@@ -182,6 +191,7 @@ export function phoneLyrics(area, align) {
     }
     if (changed || (candidate && tools.hidden)) {
       clearPreview()
+      pendingReadings = undefined
       cancelAnimationFrame(frame)
     }
     updateHint()
@@ -208,6 +218,14 @@ export function phoneLyrics(area, align) {
         })
       )
       rows = list.querySelectorAll('[data-line]')
+      // A pathological sheet can contain 300,000 characters. Keep scrolling
+      // and timing usable instead of allocating a million ruby/text nodes.
+      if (language && text.reduce((n, line) => n + line.length, 0) <= 16000)
+        loadReadings(language).then((read) => {
+          if (sheet !== text || !list.isConnected) return
+          pendingReadings = read
+          applyReadings()
+        })
     }
     const index = playback.lineIndex
     if (index === selected) {
@@ -216,7 +234,8 @@ export function phoneLyrics(area, align) {
     }
     if (active) {
       active.removeAttribute('aria-current')
-      active.textContent = text[selected] || ''
+      if (text[selected]) active.replaceChildren(...active.firstChild.childNodes)
+      else active.textContent = ''
       active.hidden = !text[selected]
     }
     const jump = changed || Math.abs(index - selected) > 2
@@ -226,13 +245,15 @@ export function phoneLyrics(area, align) {
     active.hidden = false
     active.setAttribute('aria-current', 'true')
     const highlight = document.createElement('strong')
-    highlight.textContent = text[index] || fallback[1]
+    if (text[index]) highlight.append(...active.childNodes)
+    else highlight.textContent = fallback[1]
     active.replaceChildren(highlight)
     center(jump)
   }
   return {
     render,
     dispose() {
+      sheet = pendingReadings = undefined
       clearTimeout(settle)
       clearTimeout(resume)
       cancelAnimationFrame(frame)

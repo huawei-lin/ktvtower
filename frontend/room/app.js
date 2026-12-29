@@ -1008,7 +1008,14 @@ function renderPhoneLyrics() {
     tr(playback.idle || !state.current ? '暂无播放' : '暂无同步歌词'),
     '',
   ]
-  lyricView.render(text, playback, lines, inbox.times, admin || state.sharedControls)
+  lyricView.render(
+    text,
+    playback,
+    lines,
+    inbox.times,
+    admin || state.sharedControls,
+    inbox.language
+  )
 }
 function openSearch(name) {
   show('library', name)
@@ -1110,7 +1117,7 @@ function tick(force = false) {
     !homePage.isConnected &&
     (video ? video.timed : applePlayer ? applePlayer.timed : !!bufferUrl)
   $('first').hidden = !!current
-  const rows = track?.rows?.length
+  const sourceRows = track?.rows?.length
     ? track.rows
     : timed && !leaving && session?.data.lrclib !== false
       ? captions.read(track, duration)
@@ -1118,7 +1125,8 @@ function tick(force = false) {
   const offset = manualOffset
   const lyricPosition = lyricSeconds(pos)
   const lyricTime = lyricSeconds(lyricPosition + offset)
-  const sheet = sheets.update(current ? rows : [])
+  const sheet = sheets.update(current ? sourceRows : [], track)
+  const { rows, language } = sheets.display || { rows: [] }
   const line = current
     ? presentation.lines(rows, lyricTime, track.title)
     : ['', '等待点歌', '请用手机扫码或打开邀请链接']
@@ -1130,7 +1138,7 @@ function tick(force = false) {
   }
   const isPaused = paused()
   const browsing = homePage.isConnected
-  renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex })
+  renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex, language })
   renderTimeline({ track, current, pos, duration, scrubbing, paused: isPaused })
   renderHint({
     video: !!video,

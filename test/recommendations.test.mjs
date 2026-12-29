@@ -1,4 +1,5 @@
 import portraits from '../frontend/room/recommendation-art.json' with { type: 'json' }
+import { readFileSync } from 'node:fs'
 import { sify } from 'chinese-conv'
 import { searchFor, stopSearches } from '../frontend/room/online.js'
 import { test } from 'node:test'
@@ -142,4 +143,14 @@ test('failed, partial, cancelled and empty searches never replace a later succes
   for (let i = 0; i < 2; i++) await sender().run(request, ['jm'])
   assert.equal(calls, 6)
   assert.equal(replies.at(-1).partial, false)
+})
+
+test('both READMEs report the current distinct song and artist counts', () => {
+  const songs = Object.values(groups.歌曲).flat()
+  const artists = new Set(Object.values(groups.歌手).flat())
+  for (const file of ['README.md', 'README.en.md']) {
+    const text = readFileSync(file, 'utf8')
+    for (const n of [songs.length, artists.size])
+      assert.ok(text.includes(n.toLocaleString('en-US')), file)
+  }
 })

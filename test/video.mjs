@@ -74,7 +74,7 @@ try {
   const queries = [],
     appleLangs = [],
     lyricQueries = []
-  let resumeSearch, holdSearch
+  let resumeSearch, holdSearch, appleLyrics
   const recommendations = ['晴天', 'Love Story', '跳楼机', '周杰伦']
   let simulateMissing = false
   const mockMusicKit = `(() => {
@@ -197,9 +197,10 @@ try {
                     artistName: '测试歌手',
                     duration: 240,
                     syncedLyrics:
+                      appleLyrics ??
                       '[00:01]第一行\n[00:02]第二行\n[00:04]第三行\n[00:06]第四行\n[00:08]第五行\n[00:09]\n' +
-                      '[00:12]苹果歌词 A\n[00:18.50]苹果歌词 B\n[00:30]苹果歌词 C\n' +
-                      '[00:32]第八行\n[00:34]第九行\n[00:36]第十行\n[00:38]第十一行',
+                        '[00:12]苹果歌词 A\n[00:18.50]苹果歌词 B\n[00:30]苹果歌词 C\n' +
+                        '[00:32]第八行\n[00:34]第九行\n[00:36]第十行\n[00:38]第十一行',
                   },
                 ]
               : []
@@ -1528,6 +1529,65 @@ try {
   await phone.locator('#phoneLyrics strong').filter({ hasText: '苹果歌词 B' }).waitFor()
   assert.equal(await host.textContent('#before span:last-child'), '苹果歌词 A')
   assert.equal(await host.textContent('#after span:first-child'), '苹果歌词 C')
+  // Replacing the sheet must clear old readings on the host and on the phone.
+  for (const [language, lines, sounds] of [
+    [
+      'yue',
+      [
+        '月光照住我',
+        '我哋慢慢行',
+        '你望住個天',
+        '星光跟住我哋',
+        '一齊行到海邊',
+        '聽住海浪聲',
+        '海風吹過',
+      ],
+      ['sing1', 'gwong1', 'gan1', 'zyu6', 'ngo5', 'dei6'],
+    ],
+    [
+      'ja',
+      [
+        '君と二人で',
+        '雨がやんだ',
+        '白い雲が',
+        '夜風と歩こう',
+        '小さな橋を',
+        '明日の空に',
+        '光を描く',
+      ],
+      ['yokaze', 'to', 'arukō'],
+    ],
+  ]) {
+    appleLyrics = lines.map((text, i) => '[00:' + String(12 + 2 * i) + ']' + text).join('\n')
+    await host.click('#settings')
+    await host.uncheck('#lrclib')
+    await host.waitForSelector('#lyricBox ruby', { state: 'detached' })
+    await phone.waitForSelector('#phoneLyrics ruby', { state: 'detached' })
+    await host.check('#lrclib')
+    await host.click('#close')
+    for (const [p, selector] of [
+      [host, '#line'],
+      [phone, '#phoneLyrics strong'],
+    ]) {
+      const readings = p.locator(selector + ' rt')
+      await readings.first().waitFor()
+      assert.deepEqual(await readings.allTextContents(), sounds)
+    }
+    await host.waitForSelector('#toast', { state: 'hidden' })
+    assert(
+      await host.evaluate(() => {
+        const rect = (s) => document.querySelector(s).getBoundingClientRect()
+        return (
+          rect('#before span:last-child').bottom < rect('#line').top &&
+          rect('#after span:first-child').top > rect('#line').bottom
+        )
+      })
+    )
+    await host.screenshot({
+      path: 'test-results/stage-' + language + '.png',
+      mask: [host.locator('#pinCode')],
+    })
+  }
   await openPlayer(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()

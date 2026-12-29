@@ -2744,3 +2744,51 @@ html:has(#panel[open] #playbackCard) {
     padding-inline: 10px;
   }
 }
+
+/* Keep a reading and its base together when a lyric wraps. */
+:is(#phoneLyrics, #lyricBox) ruby {
+  display: inline-flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  vertical-align: bottom;
+  line-height: 1.25;
+  margin-inline: 0.13em;
+  min-width: 1.15em;
+  max-width: 96%;
+  overflow-wrap: anywhere;
+}
+:is(#phoneLyrics, #lyricBox) rt {
+  display: block;
+  font: 500 max(12px, 0.6em)/1.35 var(--ui);
+  letter-spacing: 0.01em;
+  color: #b7add4;
+  -webkit-text-stroke: 0;
+  margin-bottom: 0.11em;
+  text-align: center;
+}
+:is(#phoneLyrics, #lyricBox) rt sup {
+  font-size: 0.74em;
+  line-height: 0;
+}
+#phoneLyrics.full div[aria-current] rt,
+#phoneLyrics.full div[data-target] rt,
+#lyricBox #line rt {
+  color: #e1baff;
+  font-weight: 500;
+}
+#phoneLyrics.full div:has(ruby) {
+  padding-block: 0.66em;
+}
+.theater #lyricBox:has(ruby) div {
+  gap: 3.2cqh;
+  overflow: hidden;
+}
+.theater #lyricBox span:has(ruby) {
+  display: block;
+  overflow: visible;
+}
+
+.theater #lyricBox #line.long:has(ruby) {
+  max-height: 76cqh;
+  font-size: calc(var(--lyric-scale) * clamp(18px, min(2.8vw, 5cqh), 90px));
+}
