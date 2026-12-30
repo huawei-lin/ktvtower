@@ -95,7 +95,8 @@ async function addQuality(tracks, options) {
   }
 }
 
-export async function youtubeTracks(q, key) {
+export async function youtubeTracks(q, key, observe) {
+  const started = Date.now()
   const options = {
     redirect: 'manual',
     signal: AbortSignal.timeout(5500),
@@ -103,8 +104,14 @@ export async function youtubeTracks(q, key) {
   }
   const cacheKey = normalizeYouTubeQuery(q)
   const cached = await readYouTubeCache(cacheKey)
-  if (cached) return cached
-  if (Date.now() < youtubeCooldownUntil) throw Error('YouTube search unavailable')
+  if (cached) {
+    observe?.('yt_hit', cached.length, Date.now() - started)
+    return cached
+  }
+  if (Date.now() < youtubeCooldownUntil) {
+    observe?.('yt_quota', 0, Date.now() - started)
+    throw Error('YouTube search unavailable')
+  }
   const params = new URLSearchParams({
     part: 'snippet',
     type: 'video',
@@ -116,15 +123,26 @@ export async function youtubeTracks(q, key) {
     q,
     fields: 'items(id/videoId,snippet/title)',
   })
-  const result = await fetch('https://www.googleapis.com/youtube/v3/search?' + params, options)
+  let result
+  try {
+    result = await fetch('https://www.googleapis.com/youtube/v3/search?' + params, options)
+  } catch (err) {
+    observe?.('yt_err', 0, Date.now() - started)
+    throw err
+  }
   if (!result.ok) {
+    let quota = false
     if (result.status === 429) {
+      quota = true
       youtubeCooldownUntil = Date.now() + YOUTUBE_COOLDOWN_MS
     } else if (result.status === 403) {
       const text = await result.text().catch(() => '')
-      if (/quotaExceeded|dailyLimitExceeded|rateLimitExceeded/i.test(text))
+      if (/quotaExceeded|dailyLimitExceeded|rateLimitExceeded/i.test(text)) {
+        quota = true
         youtubeCooldownUntil = Date.now() + YOUTUBE_COOLDOWN_MS
+      }
     }
+    observe?.(quota ? 'yt_quota' : 'yt_err', 0, Date.now() - started)
     throw Error('YouTube search unavailable')
   }
   const tracks = []
@@ -139,5 +157,6 @@ export async function youtubeTracks(q, key) {
 
   if (tracks.length) await addQuality(tracks, options)
   await writeYouTubeCache(cacheKey, tracks)
+  observe?.('yt_miss', tracks.length, Date.now() - started)
   return tracks
 }

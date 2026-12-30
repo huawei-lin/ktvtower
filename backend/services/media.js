@@ -11,6 +11,7 @@ import {
 import { media, parseShare, validQuery } from '../../shared/media.js'
 import { youtubeTracks } from './youtube.js'
 import { jamendoTracks } from './jamendo.js'
+import { recordProvider } from '../usage.js'
 export { resetYouTubeCache } from './youtube.js'
 
 function json(body, status = 200) {
@@ -51,30 +52,49 @@ async function search(request, env) {
     preference === 'karaoke'
       ? query
       : title + (/\p{Script=Han}/u.test(title) ? ' 伴奏' : ' karaoke')
+  const started = Date.now()
+  const country = request.cf?.country
+  const observe = (outcome, items, ms) => recordProvider(env, outcome, items, ms, country)
+  const tracked = async (okLabel, errLabel, task) => {
+    const t0 = Date.now()
+    try {
+      const list = await task()
+      observe(okLabel, list.length, Date.now() - t0)
+      return list
+    } catch (err) {
+      observe(errLabel, 0, Date.now() - t0)
+      throw err
+    }
+  }
   const terms = [...new Set([title, backing].filter(validQuery))]
-  if (enabled.includes('yt')) queries.push(karaoke(title, options))
+  if (enabled.includes('yt'))
+    queries.push(tracked('kn_ok', 'kn_err', () => karaoke(title, options)))
   if (enabled.includes('am') && hasApple(env) && !body.mv) {
     const storefront = validStorefront(body.storefront) ? body.storefront : undefined
     const lang = validAppleLang(body.lang) ? body.lang : undefined
-    for (const term of terms) queries.push(appleTracks(term, storefront, lang, env, options))
+    for (const term of terms)
+      queries.push(appleTracks(term, storefront, lang, env, options, observe))
   }
   if (env.YOUTUBE_API_KEY && enabled.includes('yt'))
-    for (const term of terms) queries.push(youtubeTracks(term, env.YOUTUBE_API_KEY))
+    for (const term of terms) queries.push(youtubeTracks(term, env.YOUTUBE_API_KEY, observe))
   if (env.JAMENDO_CLIENT_ID && enabled.includes('jm') && !body.mv)
-    for (const term of terms) queries.push(jamendoTracks(env.JAMENDO_CLIENT_ID, { search: term }))
+    for (const term of terms)
+      queries.push(
+        tracked('jm_ok', 'jm_err', () => jamendoTracks(env.JAMENDO_CLIENT_ID, { search: term }))
+      )
 
   const results = await Promise.allSettled(queries)
-  return json(
-    {
-      tracks: [
-        ...new Map(
-          results.flatMap((x) => x.value || []).map((track) => [track.id, track])
-        ).values(),
-      ],
-      partial: results.some((x) => x.status === 'rejected'),
-    },
-    results.length && results.every((x) => x.status === 'rejected') ? 502 : 200
+  const tracks = [
+    ...new Map(results.flatMap((x) => x.value || []).map((track) => [track.id, track])).values(),
+  ]
+  const partial = results.some((x) => x.status === 'rejected')
+  const failedAll = results.length && results.every((x) => x.status === 'rejected')
+  observe(
+    !tracks.length ? 'search_empty' : partial ? 'search_partial' : 'search_ok',
+    tracks.length,
+    Date.now() - started
   )
+  return json({ tracks, partial }, failedAll ? 502 : 200)
 }
 
 // Lookup is deliberately separate from room signaling. No room parameters or cookies

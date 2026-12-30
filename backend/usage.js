@@ -20,6 +20,24 @@ const details = new Set([
   'relay',
   'rate_limit',
 ])
+const providers = new Set([
+  'yt_hit',
+  'yt_miss',
+  'yt_quota',
+  'yt_err',
+  'am_hit',
+  'am_miss',
+  'am_429',
+  'am_err',
+  'kn_ok',
+  'kn_err',
+  'jm_ok',
+  'jm_err',
+  'search_ok',
+  'search_partial',
+  'search_empty',
+])
+const roles = new Set(['host', 'guest', 'relay'])
 const routeLabels = new Map([
   ['/api/search', 'search'],
   ['/api/sources', 'sources'],
@@ -68,6 +86,25 @@ export function countApi(path, response, env, country, durationMs = 0) {
       indexes: [event],
     })
   return response
+}
+
+export function recordProvider(env, outcome, items = 0, durationMs = 0, country) {
+  if (!providers.has(outcome)) return
+  const tracks = Number.isInteger(items) && items >= 0 ? items : 0
+  writePoint(env, {
+    blobs: ['provider', countryCode(country), outcome],
+    doubles: [tracks, 1, latencyMs(durationMs)],
+    indexes: ['provider'],
+  })
+}
+
+export function recordClose(env, role, code, country) {
+  if (!roles.has(role) || !Number.isInteger(code) || code < 1000 || code > 4999) return
+  writePoint(env, {
+    blobs: ['ws_close', countryCode(country), role],
+    doubles: [code, 1, 0],
+    indexes: ['ws_close'],
+  })
 }
 
 export function recordRoom(env, roomId, { screens, phones }, country) {
