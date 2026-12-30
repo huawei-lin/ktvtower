@@ -48,6 +48,7 @@ async function prepare({ version, runtime, files }) {
 }
 
 export function updates(onAccept, canAutoUpdate, prepareReload) {
+  const schema = document.body.hasAttribute('data-host-check') ? 4 : 3
   let retry,
     poll,
     ready,
@@ -67,7 +68,7 @@ export function updates(onAccept, canAutoUpdate, prepareReload) {
       const release = await manifest()
       if (navigating) return
       const { version } = release
-      if (release.schema !== 3 || !/^[a-f0-9]{20}$/.test(version)) return
+      if (release.schema !== schema || !/^[a-f0-9]{20}$/.test(version)) return
       if (version === document.documentElement.dataset.version) return clear()
       if (version === ready?.version) return tryAutoUpdate()
       clear()

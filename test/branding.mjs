@@ -77,6 +77,7 @@ async function check(page, mobile) {
 }
 
 try {
+  let verificationRequests = 0
   const host = await browser.newPage({ ignoreHTTPSErrors: local })
   const phone = await browser.newPage({
     isMobile: true,
@@ -85,6 +86,11 @@ try {
     viewport: { width: 320, height: 568 },
   })
   for (const page of [host, phone]) {
+    page.on('request', (request) => {
+      const { hostname, pathname } = new URL(request.url())
+      if (hostname === 'challenges.cloudflare.com' || pathname === '/api/host-access')
+        verificationRequests++
+    })
     page.setDefaultTimeout(15000)
     await mockArt(page)
     await mockCatalog(page)
@@ -117,6 +123,8 @@ try {
   await phone.getByText('房间已结束').waitFor()
   assert.equal(await host.isVisible('#testSite'), testSite)
   assert.equal(await host.isVisible('#roomTestSite'), false)
+  if (local && !(await host.locator('body[data-host-check]').count()))
+    assert.equal(verificationRequests, 0)
   console.log(
     'Passed: room badge, mobile brand, status and controls across six sizes, reload & dissolve'
   )

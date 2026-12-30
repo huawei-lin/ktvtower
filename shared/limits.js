@@ -24,6 +24,12 @@ export const lyricSyncSeconds = 8
 export const trafficPerMinute = 120
 export const feedbackPerMinute = 3
 
+// Optional Worker protection for new public room routes, per IP.
+export const hostWindowMs = 10 * 60 * 1000
+export const hostFreeLimit = 5
+export const hostAttemptLimit = 10
+export const hostPassSeconds = 24 * 60 * 60
+
 // Transport safeguards, separate from the user action limits above.
 export const commandBurst = 12
 export const burstWindowMs = 500

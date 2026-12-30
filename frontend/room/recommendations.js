@@ -60,7 +60,7 @@ function thumbnail(name, album) {
   return frame
 }
 
-export function recommendations(root, memory, search, render) {
+export function recommendations(root, memory, search) {
   const section = document.createElement('section')
   section.className = 'picks'
   section.innerHTML = `
@@ -74,14 +74,13 @@ export function recommendations(root, memory, search, render) {
     </div></div>
     <div class="pickNames"></div>`
   bindTemplate(section)
-  root.before(section)
+  root.replaceChildren(section)
   const [tabs, categories, toolbar, names] = section.children
   const [hint, pager] = toolbar.children
   const [previous, counter, next] = pager.children
   const pageSize = 12
-  const featured = '精选 MV'
-  const types = [featured, ...Object.keys(groups)]
-  const active = Object.keys(groups).find((type) => Object.hasOwn(groups[type], memory.collection))
+  const types = Object.keys(groups)
+  const active = types.find((type) => Object.hasOwn(groups[type], memory.collection))
   const last = new Map()
   if (active) last.set(active, memory.collection)
 
@@ -120,16 +119,7 @@ export function recommendations(root, memory, search, render) {
   }
   function select(type) {
     for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.value === type))
-    root.hidden = type !== featured
-    categories.hidden = names.hidden = !root.hidden
     categories.replaceChildren()
-    names.replaceChildren()
-    if (type === featured) {
-      pager.hidden = true
-      memory.collection = ''
-      setLabel(hint, '点歌名查看其他版本，点「＋」直接点歌')
-      return
-    }
     const songs = type === '歌曲'
     categories.classList.toggle('songGroups', songs)
     const rows = songs ? songCategories : [Object.keys(groups[type])]
@@ -140,14 +130,7 @@ export function recommendations(root, memory, search, render) {
     }
     choose(type, last.get(type) || Object.keys(groups[type])[0])
   }
-  for (const type of types) {
-    tabs.append(
-      button('pickTab', type, () => {
-        select(type)
-        render()
-      })
-    )
-  }
+  for (const type of types) tabs.append(button('pickTab', type, () => select(type)))
   // On short screens the fixed navigation can hide the entire first row.
   // Only reveal it on an explicit choice, never on refresh or reconnect.
   tabs.onclick =
@@ -156,5 +139,5 @@ export function recommendations(root, memory, search, render) {
       () => {
         names.firstElementChild?.scrollIntoView({ block: 'nearest' })
       }
-  select(active || featured)
+  select(active || '歌曲')
 }

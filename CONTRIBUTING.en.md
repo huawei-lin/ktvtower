@@ -25,7 +25,7 @@ See the [user guide](README.en.md) for behavior and [shared limits](shared/limit
 | ROOM | Invites and permissions | [network.mjs](test/network.mjs), [nickname.mjs](test/nickname.mjs), [network.test.mjs](test/network.test.mjs) |
 | LIFE | Lifecycle | [session.test.mjs](test/session.test.mjs), [browser.mjs](test/browser.mjs) |
 | QUEUE | Queue | [room.test.mjs](test/room.test.mjs), [browser.mjs](test/browser.mjs) |
-| LIMIT | Capacity and throttling | [capacity.mjs](test/capacity.mjs), [room-capacity.mjs](test/room-capacity.mjs), [limits.test.mjs](test/limits.test.mjs) |
+| LIMIT | Capacity and throttling | [capacity.mjs](test/capacity.mjs), [room-capacity.mjs](test/room-capacity.mjs), [limits.test.mjs](test/limits.test.mjs), [host-access.test.mjs](test/host-access.test.mjs), [host-access.mjs](test/host-access.mjs) |
 | FIND | Catalog and search | [recommendations.test.mjs](test/recommendations.test.mjs), [search.test.mjs](test/search.test.mjs), [media.test.mjs](test/media.test.mjs) |
 | PLAY | Players and reactions | [video.mjs](test/video.mjs), [apple.test.mjs](test/apple.test.mjs), [reactions.mjs](test/reactions.mjs), [danmaku.mjs](test/danmaku.mjs), [danmaku.test.mjs](test/danmaku.test.mjs) |
 | SYNC | Lyrics and traffic | [playback-sync.test.mjs](test/playback-sync.test.mjs), [sheet.test.mjs](test/sheet.test.mjs), [lrclib.test.mjs](test/lrclib.test.mjs), [network.mjs](test/network.mjs) |
@@ -70,13 +70,15 @@ Use accessible icon buttons for pinning, moving and deleting. The first item onl
 
 ### LIMIT · Capacity and throttling
 
+Keep room protection off by default. Self-hosted sites should load no Turnstile script. When enabled, test concurrent limits, grant expiry, cancelled code changes, missing configuration and service errors. Mock verification and never log credentials or invitations.
+
 Allow 12 phones including administrators and unnamed connections, plus the host. Reject phone 13. Race for the last seat, reuse a released seat and keep one limit across invite rotation and reopening.
 
 Allow 100 pending tracks including up to 24 online tracks. Exclude the current track and history. Test overflow, restore truncation, large packets and repeated input. Verify limits, recovery and continuity for pairing, APIs, feedback and room messages. Run stress checks only in isolated local environments.
 
 ### FIND · Recommendations and search
 
-Group matching videos by artist and title while preserving access to editions. Keep over 200 entries per song and artist category. Group all decades in chronological order in one row. Browse artists in Picks and support direct artist searches. Check every page, page restoration, lazy artwork without referrers and missing-image fallback. Typing filters locally. Choosing a featured title, song or artist performs the same online search as pressing Enter. Query enabled sources for regular and accompaniment versions concurrently, sending only needed keywords. Never crawl the catalog in the background.
+Group matching videos by artist and title when the search box is empty. Picks contains only Songs and Artists and defaults to Classics under Songs. Keep over 200 entries per song and artist category. Group all decades in chronological order in one row. Browse artists in Picks and support direct artist searches. Check every page, page restoration, lazy artwork without referrers and missing-image fallback. Typing filters locally. Choosing a song or artist in Picks performs the same online search as pressing Enter. Query enabled sources for regular and accompaniment versions concurrently, sending only needed keywords. Never crawl the catalog in the background.
 
 Keep complete nonempty preset searches in host memory, separated by sources, mode, storefront and language. Clear on source change or dissolution. Deduplicate platform IDs, preserve versions and avoid repeated queries across filters. Classify accompaniment by public titles and catalogs. Check Chinese and English, duplicates, empty and partial responses, reload and 彩虹 伴奏. Cache normalized YouTube queries with a short cooldown on 403/429. Follow the [privacy disclosure](README.en.md#connection--privacy).
 

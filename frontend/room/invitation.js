@@ -1,3 +1,5 @@
+import { authorizeHost, hostCheckEnabled } from './host-access.js'
+import { random } from '../../shared/sealed.js'
 import { label, tr } from './language.js'
 import QRCode from 'qrcode'
 import { listen } from './quick.js'
@@ -49,7 +51,7 @@ async function copyInvite(current) {
 export function invitations(register, session, changed) {
   const pin = $('pin')
   const seats = new Set()
-  let url, listener, problem
+  let url, listener, problem, checking
   function update(address) {
     if (url !== address) {
       if ($('shareText')?.value) close()
@@ -98,9 +100,24 @@ export function invitations(register, session, changed) {
     start()
     toast(locked ? '已暂停加入' : '已重新开放加入')
   }
-  function rotate() {
+  async function checkAccess(token, rotating) {
+    if (checking) return false
+    const buttons = [$('rotate'), $('retryInvite')]
+    checking = true
+    for (const button of buttons) button.disabled = true
+    try {
+      const allowed = await authorizeHost(token.slice(0, 32), rotating)
+      return allowed && buttons[0].isConnected && $('panel').open
+    } finally {
+      checking = false
+      for (const button of buttons) button.disabled = false
+    }
+  }
+  async function rotate() {
+    const token = random(48)
+    if (hostCheckEnabled() && !(await checkAccess(token, true))) return
     listener?.stop()
-    session.rotate()
+    session.rotate(token)
     start()
     toast('二维码已更换，旧邀请失效')
   }
@@ -119,7 +136,11 @@ export function invitations(register, session, changed) {
         '<div class="actions"><button id="rotate">更换二维码</button></div></details>'
     )
     update(url)
-    $('retryInvite').onclick = () => listener?.retry()
+    $('retryInvite').onclick = async () => {
+      // Only a deliberate retry can replace an expired or cleared grant.
+      if (hostCheckEnabled() && !(await checkAccess(session.data.token, false))) return
+      listener?.retry()
+    }
     $('copyLink').onclick = () => copyInvite(() => url)
     $('rotate').onclick = rotate
   }

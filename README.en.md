@@ -22,9 +22,9 @@
 | Queue | View the queue and history. Move upcoming songs up or to the top, or remove them |
 | Lyrics | Swipe up or down through synced lyrics. The active line glides to the center and lights up. After manual scrolling, auto-follow resumes in about 4 seconds |
 | Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
-| Picks | Tap **+** beside a featured MV to queue it, or browse songs and artists by category |
+| Picks | Browse Songs and Artists by category. Picks opens on Classics under Songs the first time. |
 
-The initial song list and Top MVs group videos with the same title and artist. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. The 16 song categories contain 3,456 distinct titles. Eight artist categories feature 1,422 artists and groups, with some overlap between popular and regional lists. Each category has 216 entries in pages of 12. You can also enter an artist directly in Search. Tap a featured title, album cover or artist portrait to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
+With an empty search box, Search groups videos with the same title and artist. Tap **+** to queue a song or search for its title to see different versions. In Picks, browse Songs by decade, language or theme, or choose a category under Artists. The 16 song categories contain 3,456 distinct titles. Eight artist categories feature 1,422 artists and groups, with some overlap between popular and regional lists. Each category has 216 entries in pages of 12. You can also enter an artist directly in Search. Tap a song or artist in Picks to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
 
 Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Synced lyrics appear under the title. Up next shows the next song and who added it above the controls. With permission, tap **Playback controls** to reveal Restart, Pause or Resume, and Skip. Controls stay open after use. Tap again to collapse them. Each time you reopen Now Playing, the controls start collapsed. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
 
@@ -90,6 +90,8 @@ Your phone browser remembers your last accepted nickname locally. It tries that 
 
 Typing filters songs on your phone. Choosing a recommendation or artist, tapping Search or pressing Enter sends keywords to search providers through the host, either directly or through this site’s API. The host reuses up to 64 complete, nonempty preset results in memory for one hour. Closing the room, reloading or changing sources clears them. Search terms stay out of phone history and preferences. Picks loads covers and artist portraits from the QQ Music image service (`y.gtimg.cn`). The browser requests and caches images by public ID. No search terms or playback requests go to this image service. Our shared cache uses normalized keywords without linking them to a person or room. YouTube API results have a 24-hour cache lifetime and Apple Music results have a 6-hour lifetime. Empty results expire after one hour and 30 minutes respectively. With synced lyrics enabled, the host may send song titles and artists to LRCLIB.
 
+Sites with room protection briefly store request timestamps grouped by a keyed digest of the public IP. Only a challenge loads Cloudflare Turnstile on the big screen. Cloudflare may then receive the IP address and browser information. The check uses the public route ID and never sends the invitation key. The host receives a renewable 24-hour HttpOnly cookie for the same invitation. This does not extend local room retention. Joining from a phone requires no challenge.
+
 We count connections, search requests, rate limits and errors. These counters exclude room numbers, nicknames, queries and invitations. Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses and connection times. Artwork and playback providers can receive content IDs and IP addresses. We briefly count requests by IP address to limit abuse. Feedback and optional contact details stay in the developer’s inbox. The form does not attach your nickname or invitation.
 
 ## Room and request limits
@@ -120,6 +122,10 @@ Maintainers can edit the positive integers in [shared/limits.js](shared/limits.j
 | `lyricSyncSeconds` | 8 | Playback seconds between updates on a long line. Line changes sync immediately. Keep below the 15-second connection probe threshold |
 | `trafficPerMinute` | 120 | Pairing handshakes and non-feedback API requests per public IP per minute, counted separately |
 | `feedbackPerMinute` | 3 | Valid feedback submissions per public IP per minute |
+| `hostWindowMs` | 600000 | Rolling window per public IP for optional room protection, in milliseconds |
+| `hostFreeLimit` | 5 | New rooms or QR code changes per window before verification |
+| `hostAttemptLimit` | 10 | Combined limit on unchallenged starts and verification submissions per window, including failures |
+| `hostPassSeconds` | 86400 | Host authorization lifetime for the current room and browser, in seconds |
 | `commandBurst` | 12 | Commands per phone per burst window. Excess commands are dropped silently |
 | `burstWindowMs` | 500 | Command burst window in ms |
 | `commandChars` | 512 | Maximum JSON string length of a decrypted command |
@@ -229,6 +235,12 @@ Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For 
 `npm run build` generates `wrangler.test.jsonc` at the project root. Deploy with `npx wrangler deploy --config wrangler.test.jsonc`. For production, set `target` to `production`, use a separate service name, hostname and rate limit namespace, and deploy with `wrangler.production.jsonc`. Automated builds reserve `main` for testing and `stable` for production. Store the recipient and API credentials in runtime secrets only.
 
 Everyone opens a PR to `main` from a working branch. Read the [contribution guide](CONTRIBUTING.en.md), configure a GitHub noreply email and run `git config --local core.hooksPath .githooks`. GitHub Actions scans each proposed commit and runs `npm run test:all` on an isolated HTTPS Worker. Resolve all conversations and pass `KTV full regression` and `KTV review policy`. An administrator must approve the latest commit unless an administrator opened the PR. The suite runs again on `main`. Only administrators may fast-forward `stable` to a commit verified on the test site.
+
+**Optional room protection** is off by default. Local, NAS and other self-hosted installations need no Cloudflare account or Turnstile setup. When enabled, the first five new rooms or QR changes per public IP in a rolling ten-minute window need no challenge. Verification starts on the sixth attempt. After ten unchallenged starts and verification submissions combined, wait for a slot to reopen. Cancelling a code change preserves the invitation.
+
+1. Create a Managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for each test and production hostname. Store its site key and secret key as Worker runtime secrets `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Set a separate `HOST_ACCESS_SECRET` per site, preferably 32 random bytes encoded as hex. Keep these values out of the repository and build environment.
+2. Set the separate build variable `KTV_TURNSTILE=1` alongside the existing `KTV_DEPLOY_CONFIG`, rebuild and deploy. Missing required configuration blocks new rooms when enabled. If a required challenge is unavailable, try again later.
+3. To disable protection, remove the build flag or set it to `0`, rebuild and deploy. Reopen the page after changing the flag.
 
 The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. IP limits are approximate and counted at each edge location. See [Adjusting limits](#adjusting-limits) for defaults. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
 

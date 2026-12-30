@@ -1746,7 +1746,7 @@ body.theater #presence {
   border-radius: 12px;
 }
 .pickTabs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: var(--glass);
   border-radius: 15px;
   padding: 4px;
@@ -1905,13 +1905,6 @@ body.theater #presence {
       transform: translateY(3px);
     }
   }
-}
-.row button.meta {
-  padding: 0;
-  text-align: left;
-  justify-content: stretch;
-  border-radius: 6px;
-  color: inherit;
 }
 #searchTools {
   justify-content: space-between;
@@ -3267,4 +3260,33 @@ body.guided .lyrics #after {
 #danmaku bdi:first-child {
   font-size: 0.75em;
   font-weight: 500;
+}
+
+#hostCheck {
+  width: min(368px, calc(100vw - 4px));
+  max-width: none;
+  padding: clamp(7px, calc((100vw - 306px) / 2), 24px);
+  background: linear-gradient(145deg, #30274d, #19162d 74%);
+  color: #f7f5ff;
+}
+#hostCheck h2 {
+  margin: 0;
+  font-size: 21px;
+}
+#hostCheck .help {
+  margin: 10px 0 18px;
+  line-height: 1.55;
+  color: #d8d0ed;
+}
+#hostCheck .challenge {
+  min-height: 65px;
+}
+#hostCheck .actions {
+  justify-content: flex-end;
+  margin: 20px 0 0;
+}
+#hostCheck button {
+  flex: none;
+  min-width: 84px;
+  min-height: 46px;
 }

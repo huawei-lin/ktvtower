@@ -3,7 +3,7 @@ import { $, toast } from '../ui.js'
 import { presentation } from './live.js'
 import { resultTrack } from './online.js'
 import { validQuery } from '../../shared/media.js'
-import { browseSongs, recommendations } from './recommendations.js'
+import { browseSongs } from './recommendations.js'
 
 export async function lookup(path, signal) {
   const response = await fetch('/api/' + path, {
@@ -17,16 +17,12 @@ export async function lookup(path, signal) {
 }
 
 let serial = 0
-export function picker(root, render, send, enabled, memory, openSearch) {
+export function picker(root, render, send, enabled, memory) {
   function matches(state, query, mode, online) {
     const tracks = presentation
       .searchSongs(state.tracks, query, mode, online)
       .filter((t) => !t.provider || enabled().includes(t.provider))
     return query.trim() ? tracks : browseSongs(tracks, state)
-  }
-  if (openSearch) {
-    recommendations(root, memory, openSearch, render)
-    return (state, ready) => (ready && !root.hidden ? matches(state, '', 'mv').slice(0, 20) : [])
   }
   root.insertAdjacentHTML(
     'beforebegin',

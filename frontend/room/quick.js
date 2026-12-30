@@ -1,3 +1,4 @@
+import { renewHost } from './host-access.js'
 import { phoneLimit } from '../../shared/limits.js'
 import { invitationUrl } from '../routes.js'
 import { box, random } from '../../shared/sealed.js'
@@ -19,6 +20,7 @@ export function listen(register, token, status, seats = new Set()) {
     timer,
     deadline,
     finished = false,
+    renewing = false,
     delay = 500
   async function respond(packet, connection) {
     if (typeof packet !== 'string') return
@@ -90,10 +92,18 @@ export function listen(register, token, status, seats = new Set()) {
     timer = setTimeout(start, delay)
     delay = Math.min(8000, delay * 2)
   }
-  function start() {
-    if (finished || ws) return
+  async function start() {
+    if (finished || ws || renewing) return
     clearTimeout(timer)
     if (navigator.onLine === false) return failed()
+    const renewal = renewHost(room)
+    if (renewal) {
+      renewing = true
+      const ok = await renewal
+      renewing = false
+      if (finished) return
+      if (!ok) return failed()
+    }
     try {
       ws = socket(room, 'host')
     } catch {

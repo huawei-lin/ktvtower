@@ -29,14 +29,14 @@ export function remembered() {
   return null
 }
 
-export function hostSession(saved) {
+export function hostSession(saved, token = random(48)) {
   const data = saved || {
     number: String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)),
-    token: random(48),
+    token,
     expires: Date.now() + lifetime,
   }
   // Never silently broaden access for an invitation previously restricted to LAN.
-  if (data.localOnly) data.token = random(48)
+  if (data.localOnly) data.token = token
   delete data.localOnly
   delete data.offline
   let enabled = !!navigator.locks
@@ -70,8 +70,8 @@ export function hostSession(saved) {
       enabled = false
       forget()
     },
-    rotate() {
-      data.token = random(48)
+    rotate(next = random(48)) {
+      data.token = next
       save()
     },
     capture({ current, queue, history, sharedControls, tracks }, position) {
@@ -93,9 +93,9 @@ export function hostSession(saved) {
 // A page that didn't win the lock cannot open a second host socket or save over the room.
 export function claimHost(onReady, onBusy) {
   if (!navigator.locks) return onReady()
-  return navigator.locks.request('ktvtower-host', { ifAvailable: true }, (lock) => {
+  return navigator.locks.request('ktvtower-host', { ifAvailable: true }, async (lock) => {
     if (!lock) return onBusy()
-    onReady()
+    if ((await onReady()) === false) return
     return new Promise((resolve) => window.addEventListener('pagehide', resolve, { once: true }))
   })
 }

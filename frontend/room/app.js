@@ -1,3 +1,4 @@
+import { authorizeHost, hostCheckEnabled } from './host-access.js'
 import { roomSettings } from './settings.js'
 import { createOnboarding } from './onboarding.js'
 import { tr, label, setLanguage, bindTemplate, attribute } from './language.js'
@@ -40,6 +41,7 @@ import { media, providers, validArtwork, videoProviders } from '../../shared/med
 import { displayName } from '../../shared/name.js'
 import { searchFor, stopSearches } from './online.js'
 import { openMembers, updateMembers } from './members.js'
+import { recommendations } from './recommendations.js'
 import { picker, lookup } from './picker.js'
 import { createDanmaku } from './danmaku.js'
 import { danmakuInput } from './danmaku-input.js'
@@ -420,8 +422,8 @@ function stepLyricSize(direction) {
   session.save()
   applyLyricSize()
 }
-function host(saved) {
-  session = hostSession(saved)
+function host(saved, token) {
+  session = hostSession(saved, token)
   if (!['en', 'zh'].includes(session.data.language)) {
     session.data.language = pageLang()
     session.save()
@@ -1102,6 +1104,10 @@ function show(page, query = '') {
     lyricView = phoneLyrics(area, (id, value) => send('align', id, value))
     return renderPhoneLyrics()
   }
+  if (page === 'recommend') {
+    recommendations(area, memory, openSearch)
+    return
+  }
   area.innerHTML = '<div id="songs"></div>'
   if (playing) {
     $('songs').insertAdjacentHTML(
@@ -1121,8 +1127,7 @@ function show(page, query = '') {
       renderList,
       (cmd) => channel?.send(cmd),
       () => enabled,
-      memory,
-      page === 'recommend' ? openSearch : null
+      memory
     )
   if (query) {
     $('search').value = query
@@ -1815,9 +1820,23 @@ export function launch() {
     if (worker || opening) return
     opening = true
     claimHost(
-      () => {
+      async () => {
         const saved = navigator.locks ? remembered() : null
-        host(saved)
+        const token = saved && !saved.localOnly ? saved.token : random(48)
+        if (hostCheckEnabled()) {
+          $('createRoom').disabled = true
+          const allowed = await authorizeHost(token.slice(0, 32))
+          $('createRoom').disabled = false
+          if (!allowed || (saved && saved.expires <= Date.now())) {
+            opening = false
+            history.replaceState(null, '', homeCopy[pageLang()].path)
+            $('home').hidden = false
+            home(create)
+            $('createRoom').focus()
+            return false
+          }
+        }
+        host(saved, token)
       },
       () => {
         opening = false
@@ -1835,6 +1854,7 @@ export function launch() {
   create()
 }
 export function canAutoUpdate(reload) {
+  if ($('hostCheck') || $('createRoom')?.disabled) return false
   if (guest) {
     if (!channel || !state.ready) return false
     if (!reload) return true
