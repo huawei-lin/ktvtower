@@ -1479,6 +1479,65 @@ body.theater #presence {
   padding-top: 10px;
   border-top: 0;
 }
+#ytKeyBox {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--rim);
+}
+#ytKeyBox summary {
+  font-size: 13px;
+  color: #c7bce6;
+  cursor: pointer;
+}
+#ytKeyBox:not([open]) .ytKeyBody {
+  display: none;
+}
+.ytKeyBody {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ytKeyBody .help {
+  margin: 0;
+  line-height: 1.5;
+}
+.ytKeyRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ytKeyRow input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.ytKeyRow button {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.ytKeySaved {
+  color: #9df0c4;
+}
+.ytKeyGuide {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.ytKeyGuide a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.sourcesGroup > .privacyNote {
+  margin: 0;
+  padding: 10px 0 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b9afd4;
+}
 #platforms .bar {
   margin: 0;
   padding-block: 10px;

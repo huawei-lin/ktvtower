@@ -191,7 +191,21 @@ HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
 
 The UI, the host browser’s queue worker and the edge service share code through `shared/`. The [dependency test](test/architecture.test.mjs) checks the imports resolved by the bundler. For list and playback rendering, see [song-list.js](frontend/room/song-list.js) and [playback-view.js](frontend/room/playback-view.js). Implement provider queries in [backend/services/](backend/services/). The [media router](backend/services/media.js) combines the results.
 
-To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID`. The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit. Optional Apple Music (MusicKit JS) reads server-side secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` to dynamically sign short-lived Developer Tokens without exposing the private key to browsers.
+To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID` (see [env.example](env.example)). The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit. Hosts can also paste their own free key directly in Room Settings → Music Sources → Expand YouTube search (optional)—it stays in the host browser only and queries Google directly without touching the server. Optional Apple Music (MusicKit JS) reads server-side secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` to dynamically sign short-lived Developer Tokens without exposing the private key to browsers.
+
+### Expanding YouTube Search: With vs. Without `YOUTUBE_API_KEY`
+
+| Comparison | Without a key (default) | With a free `YOUTUBE_API_KEY` |
+| --- | --- | --- |
+| **Setup** | Zero configuration | ~3 min free Google Cloud API key (no billing required) |
+| **Coverage** | Built-in catalog + Karaoke Nerds + VocaDB + Wikipedia (great for popular hits and karaoke tracks; obscure or brand-new releases may be missing) | **Full YouTube catalog search**, dramatically improving coverage for C-pop/J-pop/K-pop, brand-new releases, and obscure karaoke tracks |
+| **Daily quota** | **No daily cap** | **10,000 free units/day** (~50 uncached song titles/day; 24h cache hits cost 0; falls back automatically to public catalogs with no charges) |
+| **Playback** | Identical (embedded YouTube playback has no daily cap) | Identical |
+
+**How to get a free key**:
+1. Open [Google Cloud Console — YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), sign in, create a project, and click **Enable**.
+2. Go to **APIs & Services → Credentials → Create Credentials → API key**, then copy the key.
+3. **Browser-only (BYOK)**: paste it under Room Settings → Music Sources → Expand YouTube search (optional) (recommended: restrict the key to your site origin and `YouTube Data API v3`); **self-hosted server**: put it in `.env` as `YOUTUBE_API_KEY=...` or set it as a Cloudflare Worker secret.
 
 For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`, verified sender `FEEDBACK_FROM`, recipient secret `FEEDBACK_TO` and rate limiter `FEEDBACK_LIMIT`. Incomplete configurations do not send mail.
 

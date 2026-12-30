@@ -14,6 +14,43 @@ export function roomSettings(hasTrack) {
     <section class="settingsGroup sourcesGroup" id="platforms">
       <p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>
       <label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt" /></label>
+      <details id="ytKeyBox">
+        <summary id="ytKeySummary">扩展 YouTube 搜索（可选）</summary>
+        <div class="ytKeyBody">
+          <p class="help">
+            不加：免费搜内置与公开目录，无每日上限；加上：直连 YouTube
+            搜索全网新歌与冷门伴奏（Google 免费额度约 50 个新歌名/天，用完自动回退不扣费）。
+          </p>
+          <div class="ytKeyRow">
+            <input
+              type="password"
+              id="ytKey"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="粘贴 YouTube Data API v3 Key"
+              aria-label="YouTube Data API v3 Key"
+            />
+            <button id="saveYtKey" class="secondary">保存</button>
+            <button id="clearYtKey" class="secondary" hidden>清除</button>
+          </div>
+          <p id="ytKeyStatus" hidden role="status" class="help"></p>
+          <ol class="ytKeyGuide">
+            <li>
+              <span>打开</span>
+              <a
+                id="ytKeyGuideLink"
+                href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Google Cloud Console</a
+              >
+              <span>新建项目并启用 YouTube Data API v3；</span>
+            </li>
+            <li>进入「凭据 → 创建凭据 → API 密钥」，复制密钥粘贴到上方；</li>
+            <li>建议在密钥设置中限制仅允许当前域名与 YouTube Data API v3。</li>
+          </ol>
+        </div>
+      </details>
       <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
       <label hidden class="bar"
         >Apple Music<input type="checkbox" id="sourceAM" value="am"
@@ -33,6 +70,10 @@ export function roomSettings(hasTrack) {
         <button id="appleLogin" class="secondary">登录 Apple Music</button
         ><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button>
       </div>
+      <p class="help privacyNote">
+        YouTube API Key 与 Apple Music
+        登录信息仅保存在本机浏览器，不上传服务器，也不会同步给房间内手机。
+      </p>
     </section>
     <h3>播放与歌词</h3>
     <section class="settingsGroup">

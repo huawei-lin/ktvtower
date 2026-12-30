@@ -351,6 +351,19 @@ try {
     await p.textContent('#panel'),
     /大屏显示|在本机记住房间|LX Music|仅使用自有或已获授权的音乐/
   )
+  assert.match(
+    await p.textContent('#platforms'),
+    /YouTube API Key 与 Apple Music 登录信息仅保存在本机浏览器/
+  )
+  await p.click('#ytKeySummary')
+  await p.fill('#ytKey', 'short')
+  await p.click('#saveYtKey')
+  await p.getByText(/密钥格式无效/).waitFor()
+  await p.fill('#ytKey', 'test-youtube-key-1234567890')
+  await p.click('#saveYtKey')
+  await p.locator('#ytKeySummary').filter({ hasText: '扩展 YouTube 搜索（已启用）' }).waitFor()
+  await p.click('#clearYtKey')
+  await p.locator('#ytKeySummary').filter({ hasText: '扩展 YouTube 搜索（可选）' }).waitFor()
   await p.click('#close')
   await p.setViewportSize({ width: 1280, height: 720 })
   await p.waitForSelector('#onboarding:visible')

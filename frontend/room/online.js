@@ -5,6 +5,7 @@ import { windowLimit } from './frequency.js'
 import { editionQuery } from '../../shared/edition.js'
 import { sify } from 'chinese-conv'
 import { media, parseShare, validQuery, validArtwork, providers } from '../../shared/media.js'
+import { loadYouTubeKey, searchYouTubeLocal } from './youtube.js'
 
 async function json(url, signal, options) {
   const response = await fetch(url, {
@@ -179,6 +180,7 @@ export function searchFor(peer, touch) {
       if (enabled.includes('yt')) {
         const { title } = editionQuery(q)
         queries.push(vocal(title, signal, enabled), videos(title, signal))
+        if (loadYouTubeKey()) queries.push(searchYouTubeLocal(q, signal))
       }
       if (!queries.length) return reply([], true, false)
       const packets = []
