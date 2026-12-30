@@ -1750,8 +1750,10 @@ $('settings').onclick =
         input.onchange = updateSources
       }
       const allowNew = $('allowNew')
+      const syncCodeChange = admission.setupCodeChange()
       function showNetwork() {
         allowNew.checked = !session.data.locked
+        syncCodeChange()
         label(
           $('networkHint'),
           session.data.locked ? '重新开放后，原邀请仍然有效。' : '关闭后已连接的成员仍可点歌。'

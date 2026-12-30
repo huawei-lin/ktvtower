@@ -89,7 +89,7 @@ export const homeCopy = {
       {
         summary: '手机无法加入怎么办？',
         paragraphs: [
-          '确认两台设备均已联网，大屏已打开并允许新成员加入。手机可使用 Wi-Fi 或移动网络。邀请失效时请扫描新码，房间号仅供核对。',
+          '确认两台设备均已联网，大屏已打开并允许新成员加入。手机可使用 Wi-Fi 或移动网络。邀请失效时请扫描新码，房间号仅供核对。房主可在大屏「房间设置」里更换二维码。',
         ],
       },
       {
@@ -195,7 +195,7 @@ export const homeCopy = {
       {
         summary: "What if a phone can't join?",
         paragraphs: [
-          'Make sure both devices are online and the big screen is open and accepting new members. Phones can use Wi-Fi or cellular data. If an invitation has expired, scan the new QR code—the room number is for verification only.',
+          'Make sure both devices are online and the big screen is open and accepting new members. Phones can use Wi-Fi or cellular data. If an invitation has expired, scan the new QR code—the room number is for verification only. The host can replace the QR code in Room settings on the big screen.',
         ],
       },
       {

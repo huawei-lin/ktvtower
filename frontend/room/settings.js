@@ -10,6 +10,32 @@ export function roomSettings(hasTrack) {
       <button id="backHome" class="secondary">返回首页</button
       ><span>暂停播放，保留歌单和手机连接</span>
     </div>
+    <div class="codeChange">
+      <button
+        id="settingsRotate"
+        class="secondary"
+        aria-controls="rotateConfirm"
+        aria-expanded="false"
+        aria-describedby="rotateHint"
+      >
+        更换二维码
+      </button>
+      <span id="rotateHint"></span>
+    </div>
+    <div
+      hidden
+      id="rotateConfirm"
+      role="group"
+      aria-labelledby="rotateQuestion"
+      aria-describedby="rotateWarning"
+    >
+      <strong id="rotateQuestion">确认更换二维码？</strong>
+      <span id="rotateWarning">更换后，原二维码和邀请链接失效，已连接的成员不受影响。</span>
+      <div class="actions">
+        <button class="secondary" id="cancelRotate">取消</button>
+        <button class="primary" id="confirmRotate">确认更换</button>
+      </div>
+    </div>
     <h3>音乐来源</h3>
     <section class="settingsGroup sourcesGroup" id="platforms">
       <p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>

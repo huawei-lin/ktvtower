@@ -52,7 +52,7 @@ One scan or a complete shared `.x` invitation joins a room. Keep keys in URL fra
 
 Only the host grants or revokes administration. Reject client-supplied roles and drop privileges on disconnect. Serialize nickname acceptance in the room worker. Require a unique confirmed online name per room before queuing. Cover concurrent renames and cross-room isolation.
 
-Hosts and administrators can remove regular members. Stop sending to them before disconnecting, release the seat and keep queued tracks and the current invitation. Allow deliberate rejoining. Locking blocks admission and reopening keeps the invite. Only manual host rotation invalidates the invite while preserving connections. Hide invites when locked, offline or expired.
+Hosts and administrators can remove regular members. Stop sending to them before disconnecting, release the seat and keep queued tracks and the current invitation. Allow deliberate rejoining. Locking blocks admission and reopening keeps the invite. Only manual host rotation invalidates the invite while preserving connections. Test both the invite dialog and Room settings. Keep the old invite until confirmation in settings and on cancellation or failed verification. Hide invites when locked, offline or expired.
 
 Probe existing connections on foregrounding. Rejoining requires an encrypted host check. Code 4404 only indicates no matching host online. Allow retries after network failures. Test timeouts, late packets, the phone recovering first, OPEN sockets and orderly closure without disrupting a replacement.
 

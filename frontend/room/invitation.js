@@ -1,3 +1,4 @@
+import { createElement, QrCode } from 'lucide'
 import { authorizeHost, hostCheckEnabled } from './host-access.js'
 import { random } from '../../shared/sealed.js'
 import { label, tr } from './language.js'
@@ -45,6 +46,48 @@ async function copyInvite(current) {
     )
     $('shareText').value = url
     $('shareText').select()
+  }
+}
+
+function setupCodeChange(rotate) {
+  const open = $('settingsRotate')
+  const confirm = $('confirmRotate')
+  const cancel = $('cancelRotate')
+  const group = $('rotateConfirm')
+  const allow = $('allowNew')
+  open.prepend(createElement(QrCode))
+  function show(asking) {
+    open.parentElement.hidden = asking
+    group.hidden = !asking
+    open.setAttribute('aria-expanded', String(asking))
+    if (asking) cancel.focus()
+    else open.focus()
+  }
+  open.onclick = () => show(true)
+  cancel.onclick = () => show(false)
+  group.onkeydown = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (!cancel.disabled) show(false)
+    }
+  }
+  confirm.onclick = async () => {
+    if (confirm.disabled || group.hidden || !allow.checked) return
+    allow.disabled = cancel.disabled = confirm.disabled = true
+    try {
+      await rotate()
+    } finally {
+      allow.disabled = cancel.disabled = confirm.disabled = false
+      if (open.isConnected && $('panel').open) show(false)
+    }
+  }
+  return () => {
+    open.disabled = !allow.checked
+    if (!allow.checked && !group.hidden) show(false)
+    label(
+      $('rotateHint'),
+      allow.checked ? '旧邀请将失效，已连接的成员不受影响。' : '请先开启「允许新成员加入」。'
+    )
   }
 }
 
@@ -102,7 +145,7 @@ export function invitations(register, session, changed) {
   }
   async function checkAccess(token, rotating) {
     if (checking) return false
-    const buttons = [$('rotate'), $('retryInvite')]
+    const buttons = [$('rotate'), $('retryInvite'), $('confirmRotate')].filter(Boolean)
     checking = true
     for (const button of buttons) button.disabled = true
     try {
@@ -114,6 +157,7 @@ export function invitations(register, session, changed) {
     }
   }
   async function rotate() {
+    if (session.data.locked || checking) return
     const token = random(48)
     if (hostCheckEnabled() && !(await checkAccess(token, true))) return
     listener?.stop()
@@ -162,6 +206,7 @@ export function invitations(register, session, changed) {
       if (!listener) start()
     },
     setLocked,
+    setupCodeChange: () => setupCodeChange(rotate),
     copy: () => copyInvite(() => url),
     url: () => url,
   }
