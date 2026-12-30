@@ -1401,6 +1401,8 @@ try {
   await host.check('#lrclib')
   await host.waitForSelector('#appleLogin:visible')
   assert.equal(await host.isDisabled('#sourceAM'), true)
+  assert.equal(await host.isVisible('#sourceAM'), false)
+  assert.equal(await host.isVisible('#appleLangRow'), false)
   await host.evaluate(() => {
     window.__applePreviewOnly = true
   })
@@ -1427,6 +1429,8 @@ try {
     'no-referrer'
   )
   assert.equal(await host.isChecked('#sourceAM'), true)
+  assert.equal(await host.isVisible('#sourceAM'), true)
+  assert.equal(await host.isVisible('#appleLangRow'), true)
   assert.equal(await host.inputValue('#appleLang'), 'zh-Hans-CN')
   await host.selectOption('#appleLang', 'zh-Hant-TW')
   assert.equal(await host.inputValue('#appleLang'), 'zh-Hant-TW')
@@ -1615,6 +1619,8 @@ try {
   await host.click('#appleLogout')
   await host.waitForSelector('#appleLogin:visible')
   assert.equal(await host.isDisabled('#sourceAM'), true)
+  assert.equal(await host.isVisible('#sourceAM'), false)
+  assert.equal(await host.isVisible('#appleLangRow'), false)
   await host.click('#close')
   await host.reload()
   await host.waitForSelector('#roomNumber:visible')

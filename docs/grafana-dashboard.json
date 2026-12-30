@@ -2,7 +2,7 @@
   "title": "KTV Tower — Full Operations, Retention & Playback",
   "uid": "ktvtower-ops",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "refresh": "30s",
   "timezone": "browser",
   "time": {
@@ -228,7 +228,7 @@
       "id": 5,
       "type": "stat",
       "title": "API Success Rate (1h)",
-      "description": "Percentage of /api/* requests returning HTTP < 400 in the last hour.",
+      "description": "Percentage of valid /api/* endpoint requests returning HTTP < 400 in the last hour (excludes scanner 404s on unknown paths).",
       "gridPos": {
         "x": 16,
         "y": 1,
@@ -270,7 +270,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, double1 < 400) / sum(_sample_interval), 2), 100.0) AS success_pct FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback') AND timestamp >= NOW() - INTERVAL '1' HOUR"
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, double1 < 400) / sum(_sample_interval), 2), 100.0) AS success_pct FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback') AND NOT (blob3 = 'other' AND double1 = 404) AND timestamp >= NOW() - INTERVAL '1' HOUR"
         }
       ]
     },

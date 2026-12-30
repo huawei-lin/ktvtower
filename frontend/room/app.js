@@ -1538,6 +1538,7 @@ $('settings').onclick =
       $('backHome').onclick = browseHome
       updateFullscreen()
       const panel = $('platforms')
+      const appleRow = $('appleRow')
       const sourceAM = panel.querySelector('#sourceAM')
       const appleLangRow = $('appleLangRow')
       const appleLang = $('appleLang')
@@ -1558,12 +1559,12 @@ $('settings').onclick =
       }
       function syncAppleUI() {
         const visible = hasApple || apple.authorized
-        sourceAM.parentElement.hidden = !visible
-        appleLangRow.hidden = !visible
-        appleStatus.hidden = !visible
-        appleActions.hidden = !visible
+        const authed = visible && apple.authorized
+        appleRow.hidden = !visible
+        appleLangRow.hidden = !authed
+        appleActions.hidden = !authed
         if (!visible) return
-        const authed = apple.authorized
+        sourceAM.hidden = !authed
         sourceAM.disabled = !authed
         sourceAM.checked = authed && enabled.includes('am')
         appleLogin.hidden = authed
@@ -1580,7 +1581,7 @@ $('settings').onclick =
                     '已登录 Apple Music（{0}），手机可搜歌点播，歌词自动同步。',
                     apple.storefront.toUpperCase()
                   )
-                : '需房主登录已订阅的 Apple Music 账号，仅在本机播放完整歌曲，手机无需登录。')
+                : '需房主登录已订阅账号后开启，手机无需登录。')
         )
       }
       function updateSources() {
