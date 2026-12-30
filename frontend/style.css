@@ -359,6 +359,7 @@ small,
 }
 #platforms input,
 #allowNew,
+#allowInteractions,
 #shared,
 #remember {
   accent-color: var(--accent);
@@ -432,8 +433,7 @@ textarea {
 }
 .actions button,
 .secondary,
-.tabs button.active,
-#remote button {
+.tabs button.active {
   background: var(--glass);
   border: 1px solid var(--rim);
   font-size: 14px;
@@ -520,12 +520,6 @@ textarea {
 }
 .mini p {
   margin: 8px 0 0;
-}
-#remote {
-  margin-top: 14px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
 }
 .guest header {
   position: relative;
@@ -1011,42 +1005,104 @@ body:has(#pin:not([hidden])) h1.long {
 #hostNav #invite {
   margin-left: 14px;
 }
+#controlGroup {
+  display: flex;
+  flex-direction: column-reverse;
+  margin-top: 16px;
+  border: 1px solid #ffffff21;
+  border-radius: 20px;
+  background: #100b2333;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+#controlGroup button {
+  outline-offset: -3px;
+  min-height: 46px;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+#toggleControls {
+  justify-content: space-between;
+  padding: 0 18px;
+  font-size: 15px;
+  color: #e8dff8;
+}
+#toggleControls::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-2px) rotate(45deg);
+}
+#toggleControls[aria-expanded='true']::after {
+  transform: translateY(2px) rotate(225deg);
+}
 #remote {
   display: grid;
-  grid-template-columns: 1fr 1.14fr 1fr;
-  gap: 8px;
-  margin-top: 19px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 10px 8px;
+  background: #ffffff06;
+  border-bottom: 1px solid #ffffff20;
 }
 #remote button {
-  gap: 6px;
-  padding: 11px 5px;
-  font-size: 14px;
-  background: #ffffff12;
-}
-#remote [data-cmd='play'] {
-  background: #eee6ff;
-  color: #231d39;
+  position: relative;
+  font-size: 16px;
   font-weight: 600;
+  gap: 7px;
+  padding: 0;
+}
+#remote button:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  height: 44%;
+  width: 1px;
+  background: #ffffff30;
+}
+#controlGroup button:active {
+  background: #ffffff20;
+}
+#remote svg {
+  width: 23px;
+  height: 23px;
 }
 #playIcon {
   display: flex;
 }
-#playIcon svg {
+#playIcon svg,
+#remote [data-cmd='next'] svg {
   fill: currentColor;
 }
-#remote svg {
-  width: 17px;
-  height: 17px;
+@media (max-width: 380px) {
+  .guest:lang(en) #remote button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .guest:lang(en) #remote svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 #phoneNext {
-  margin-top: 15px;
-  border-top: 1px solid #ffffff1a;
-  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
   color: #e4daff;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+#phoneNext > span {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #cdb1ff24;
+  color: #eadcff;
+  font-size: 14px;
+  font-weight: 600;
+}
+#phoneNext strong {
+  font-size: 18px;
+  color: white;
 }
 .queueActions {
   display: flex;
@@ -1079,12 +1135,6 @@ body:has(#pin:not([hidden])) h1.long {
   #upcoming strong {
     font-size: 15px;
   }
-  #remote {
-    gap: 5px;
-  }
-  #remote button {
-    font-size: 13px;
-  }
   #settings,
   #screenMode {
     padding: 8px;
@@ -1101,6 +1151,9 @@ body.theater {
   --edge: clamp(12px, 2.2vw, 54px);
   background: #0c0b14;
   cursor: auto;
+}
+.video.quiet :is(header, header *, #pin, #pin *) {
+  cursor: none;
 }
 #videoInfo,
 .video .lyrics,
@@ -1639,10 +1692,6 @@ body.theater #presence {
   #mobile {
     padding-inline: 14px;
   }
-  #remote button {
-    gap: 3px;
-    padding-inline: 3px;
-  }
 }
 #filters,
 #searchTools {
@@ -1969,12 +2018,6 @@ body.theater #presence {
   margin: 3px 0 0;
   font-size: 13px;
 }
-#remote {
-  margin-top: 12px;
-}
-#remote button {
-  padding: 9px 4px;
-}
 .guest .tabs {
   position: fixed;
   z-index: 4;
@@ -2052,8 +2095,8 @@ html:has(#panel[open] #playbackCard) {
   padding: 16px clamp(16px, 5vw, 28px) calc(26px + env(safe-area-inset-bottom));
   overscroll-behavior: contain;
   background:
-    radial-gradient(ellipse at 105% -10%, #864b74, transparent 60%),
-    radial-gradient(ellipse at 0% 10%, #493280, transparent 80%), #18132f;
+    radial-gradient(ellipse at 110% -30%, #89496c, transparent 65%),
+    radial-gradient(ellipse at -10% -25%, #513797, transparent 79%), #19152f;
 }
 #panel:has(#playbackCard) #body {
   margin-top: 10px;
@@ -2070,12 +2113,8 @@ html:has(#panel[open] #playbackCard) {
 #panel #mobileSong {
   font-size: clamp(20px, 5.8vw, 26px);
 }
-#panel #phoneTime,
-#panel #remote {
+#panel #phoneTime {
   margin-top: 20px;
-}
-#panel #remote button {
-  min-height: 48px;
 }
 @media (prefers-reduced-motion: no-preference) {
   #panel[open]:has(#playbackCard) {
@@ -2539,30 +2578,12 @@ html:has(#panel[open] #playbackCard) {
   pointer-events: none;
   user-select: none;
 }
-#audience strong {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  transform: translateX(-50%);
-  top: clamp(60px, 17%, 18vh);
-  width: max-content;
-  max-width: 78vw;
-  overflow-wrap: anywhere;
-  text-align: center;
-  padding: 0.45em 1.1em;
-  font-size: clamp(16px, 2vw, 38px);
-  border-radius: 2em;
-  color: white;
-  background: #271742e6;
-  border: 1px solid #ffe4ff6e;
-}
 #audience span {
   position: absolute;
   font-size: clamp(26px, 4vw, 88px);
   line-height: 1;
   margin-left: -0.5em;
 }
-#remote [data-cmd='play'],
 .primary,
 #filters button[aria-pressed='true'],
 .pickTabs button[aria-pressed='true'] {
@@ -2680,46 +2701,21 @@ html:has(#panel[open] #playbackCard) {
 #panel #mobileLine {
   margin-top: 5px;
 }
+#panel #mobileLine.synced {
+  font-size: 19px;
+  font-weight: 650;
+  color: #ffdcf2;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+}
 #panel #playbackCard .caption {
   margin-bottom: 0;
-}
-#audience strong {
-  box-shadow: 0 0 25px #d985fb50;
 }
 #audience span {
   filter: drop-shadow(0 0 10px #ff78bf66);
 }
 .theater #audience {
   top: calc(var(--topbar) + var(--update-height, 0px));
-}
-.theater #audience strong {
-  top: 6%;
-}
-.video #audience {
-  z-index: 2;
-  bottom: 20%;
-}
-.video #audience[popover] {
-  top: 0;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  width: auto;
-  height: auto;
-  background: transparent;
-}
-#audience::backdrop {
-  background: transparent;
-  pointer-events: none;
-}
-.video #audience strong {
-  top: 9%;
-  background: #22162bea;
-  box-shadow: 0 3px 30px #67225960;
-  line-height: 1.4;
-}
-.video #audience span {
-  filter: drop-shadow(0 3px 6px #3a092592);
 }
 #audience span:nth-child(3n + 1) {
   font-size: clamp(18px, 2.3vw, 54px);
@@ -2735,24 +2731,6 @@ html:has(#panel[open] #playbackCard) {
   color: #ffdfef;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #audience strong {
-    animation: cheerIn 2s both;
-  }
-  @keyframes cheerIn {
-    0% {
-      opacity: 0;
-      transform: translate(-50%, 20px) scale(0.88);
-    }
-    14%,
-    74% {
-      opacity: 1;
-      transform: translate(-50%, 0);
-    }
-    100% {
-      opacity: 0;
-      transform: translate(-50%, -16px);
-    }
-  }
   #nowPlaying.playing svg path {
     transform-origin: center;
     animation: meter 0.75s ease-in-out infinite alternate;
@@ -3187,4 +3165,106 @@ body.guided .lyrics #after {
   body.guided:has(> #update:not([hidden])) #stage {
     top: 160px;
   }
+}
+
+#interactions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+#interactions:disabled #reactionHint {
+  color: #ddd3f3;
+  line-height: 1.55;
+}
+#interactions:disabled #reactions {
+  filter: saturate(0.35);
+}
+#commentText:disabled {
+  opacity: 0.66;
+}
+#commentForm {
+  margin-top: 15px;
+  color: #e6ddff;
+  font-size: 14px;
+}
+#commentForm + #reactions {
+  margin-top: 10px;
+}
+.commentLabel,
+.commentRow {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+.commentLabel {
+  margin-bottom: 8px;
+}
+#commentCount {
+  font-variant-numeric: tabular-nums;
+}
+#commentCount.overLimit {
+  color: #ffb5bc;
+  font-weight: bold;
+}
+#commentText {
+  min-width: 0;
+  color: white;
+}
+#commentText::placeholder {
+  color: #c1bcd4;
+}
+#sendComment {
+  border-radius: 14px;
+  padding-inline: 18px;
+  min-height: 46px;
+}
+#commentStatus:empty,
+.commentLabel:has(#commentStatus:not(:empty)) #reactionHint {
+  display: none;
+}
+#commentCount {
+  white-space: nowrap;
+}
+#danmaku {
+  position: fixed;
+  z-index: 3;
+  inset: max(78px, 12vh) 0 auto;
+  min-height: calc(2vh + 4.5em);
+  font-size: clamp(16px, min(2vw, 4vh), 40px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+}
+.theater #danmaku {
+  top: calc(var(--topbar) + var(--update-height, 0px));
+}
+#danmaku > div {
+  position: absolute;
+  left: 0;
+  top: 1.5vh;
+  line-height: 1.4;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.22em 0.78em;
+  border-radius: 2em;
+  color: white;
+  background: #100d24d9;
+  border: 1px solid #ffffff38;
+  font-weight: 700;
+}
+#danmaku [data-lane='1'] {
+  top: calc(1.5vh + 2.25em);
+}
+#danmaku bdi:first-child {
+  font-size: 0.75em;
+  font-weight: 500;
 }

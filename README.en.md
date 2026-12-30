@@ -26,9 +26,13 @@
 
 The initial song list and Top MVs group videos with the same title and artist. Tap a featured title to see the versions separately. Browse Songs by decade, language or theme, or choose a category under Artists. The 16 song categories contain 3,456 distinct titles. Eight artist categories feature 1,422 artists and groups, with some overlap between popular and regional lists. Each category has 216 entries in pages of 12. You can also enter an artist directly in Search. Tap a featured title, album cover or artist portrait to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
 
-Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Check the cover, progress, and next song. With playback permission, you can pause, resume, restart, or skip. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
+Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Synced lyrics appear under the title. Up next shows the next song and who added it above the controls. With permission, tap **Playback controls** to reveal Restart, Pause or Resume, and Skip. Controls stay open after use. Tap again to collapse them. Each time you reopen Now Playing, the controls start collapsed. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
 
-While a song is playing, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. During MVs, reactions appear along the sides, leaving space for captions. Fullscreen inside the player requires browser support for popovers. Use the top bar’s fullscreen button if you can’t see reactions. Reactions animate even when reduced motion is enabled. The visuals still appear if the browser blocks audio.
+**Allow interactions** Live comments and emoji reactions are available only during authorized Apple Music playback. They are on by default. Under Room settings → Room permissions, the host can turn off Allow interactions to stop comments, emoji animations and sound effects and clear the queue of interactions. Turning it back on only accepts new interactions. During YouTube playback, phones show disabled controls with an explanation and the host rejects interactions. Other sources hide the interaction section.
+
+When interactions are on, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. Reactions appear on both sides of the lyrics. Reactions animate even when reduced motion is enabled. The visuals still appear if the browser blocks audio.
+
+**Live comments** In Now Playing, tap the field first, then type or tap emoji below it. Tap Send or press Enter. Repeating a single built-in emoji increases the effect density up to level 5 and plays the sound once. Extra emoji still appear in full. Text mixed with emoji scrolls silently. Each phone can send one comment of up to 30 Unicode code points every 3 seconds, with only one waiting at a time. Nicknames and comments scroll right to left in two rows as space opens up. Comments stay in memory for this room only. Changing songs, returning home or signing out of Apple Music clears visible and queued interactions.
 
 <img src="docs/phone-en.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
 
@@ -48,7 +52,7 @@ If no match is found, timestamps are missing, or the service is temporarily unav
 
 Open **Room Settings → Music Sources** on the big screen to enable multiple platforms at once. Changes sync to all phones while keeping the current track and upcoming queue intact. Tracks with the same title from different sources may be different versions—check the artist, cover art, and platform badge.
 
-- **YouTube** supports the platform player and mobile remote controls. If the browser blocks autoplay, click play inside the big-screen video.
+- **YouTube** supports phone controls. The screen hides the player controls and seek bar and disables player shortcuts and annotations by default. Park the pointer on the top bar during playback. It hides after 3.5 seconds and returns when moved. YouTube controls hover information, the pointer and links within the video. Clicking there may still pause playback or open a link. If the browser blocks autoplay, click play inside the big-screen video.
 - **Jamendo (optional)** Hosts can enable audio search and playback on sites configured with `JAMENDO_CLIENT_ID`.
 - **Apple Music (optional)** When the server is configured with MusicKit keys, the host can sign in to their own active Apple Music subscription under **Room Settings → Music Sources** to play full tracks on the big screen with LRCLIB synced lyrics on both the screen and phones. Guest phones do not need Apple Music accounts.
 
@@ -109,6 +113,9 @@ Maintainers can edit the positive integers in [shared/limits.js](shared/limits.j
 | `searchLimit` | 30 | Online searches per phone per search window |
 | `searchWindowMs` | 60000 | Sliding search window in ms |
 | `concurrentSearches` | 6 | Simultaneous searches per room. One search can query several providers |
+| `danmakuChars` | 30 | Unicode code points per live comment, including emoji |
+| `danmakuCooldownMs` | 3000 | Minimum interval between live comments per phone, in ms |
+| `reactionLevelLimit` | 5 | Highest effect level for a repeated emoji in one comment |
 | `reactionCooldownMs` | 2000 | Room-wide reaction interval in ms. Also controls button reset and effect cleanup |
 | `lyricSyncSeconds` | 8 | Playback seconds between updates on a long line. Line changes sync immediately. Keep below the 15-second connection probe threshold |
 | `trafficPerMinute` | 120 | Pairing handshakes and non-feedback API requests per public IP per minute, counted separately |
@@ -122,7 +129,7 @@ Maintainers can edit the positive integers in [shared/limits.js](shared/limits.j
 | `screenPacketChars` | 65536 | Maximum string length for an encrypted screen-to-phone message |
 | `searchBodyBytes` | 1024 | Maximum body size in bytes for `POST /api/search` |
 
-Several limits can apply to the same request. Raising `queueLimit` alone leaves the online cap unchanged. Lowering a queue limit can truncate pending items when a room is restored. After increasing capacity, check synchronization with a full room, a full queue and long titles. Oversized packets or excessive message rates disconnect the affected connection. String lengths use JavaScript UTF-16 code units.
+Several limits can apply to the same request. Raising `queueLimit` alone leaves the online cap unchanged. Lowering a queue limit can truncate pending items when a room is restored. After increasing capacity, check synchronization with a full room, a full queue and long titles. Oversized packets or excessive message rates disconnect the affected connection. Except for live comments, string lengths use JavaScript UTF-16 code units.
 
 Update both READMEs and the relevant boundary tests with any changes. Follow [Verifying Changes](#verifying-changes) to run `npm run test:all`, then rebuild, deploy and load the new version on both screen and phones. Each browser uses its loaded version. The [deployment script](scripts/deployment.mjs) generates the Worker bindings for IP limits. The local example omits these bindings. Avoid editing generated deployment files directly.
 

@@ -26,6 +26,20 @@ test('share text becomes a canonical ID and drops tracking and playlist paramete
   assert.equal(frameURL(yt, 'https://example.org').searchParams.get('autoplay'), '1')
   assert.equal(media(yt, 'a\u202eb\n').title, 'a b')
 })
+test('MV embeds hide the player controls and disable keyboard shortcuts on start and resume', () => {
+  for (const [start, autoplay] of [
+    [0, true],
+    [42, false],
+  ]) {
+    const params = frameURL(yt, 'https://example.org', start, autoplay).searchParams
+    assert.equal(params.get('controls'), '0')
+    assert.equal(params.get('disablekb'), '1')
+    assert.equal(params.get('iv_load_policy'), '3')
+    assert.equal(params.get('enablejsapi'), '1')
+    assert.equal(params.get('start'), String(start))
+    assert.equal(params.get('autoplay'), autoplay ? '1' : '0')
+  }
+})
 test('untrusted links and malformed identifiers never become iframe sources', () => {
   for (const url of [
     'https://youtu.be.example.com/TestVideo01',

@@ -10,8 +10,10 @@ import {
 import {
   range,
   renderControls,
+  expandControls,
   renderPhoneTime,
   renderPhonePlayback,
+  renderPhoneNext,
   renderStage,
   renderTimeline,
   renderHint,
@@ -39,7 +41,9 @@ import { displayName } from '../../shared/name.js'
 import { searchFor, stopSearches } from './online.js'
 import { openMembers, updateMembers } from './members.js'
 import { picker, lookup } from './picker.js'
-import { reactionButtons, react, clearReaction } from './reactions.js'
+import { createDanmaku } from './danmaku.js'
+import { danmakuInput } from './danmaku-input.js'
+import { reactionButtons, reactions } from './reactions.js'
 import { createApple } from './apple.js'
 import { createVideo } from './video.js'
 import { presentation, install } from './live.js'
@@ -183,6 +187,17 @@ function checkExpiry() {
   endRoom()
   return false
 }
+const comments = createDanmaku(() => audio.volume)
+// Only the host decides which interactions apply to the current playback.
+function interactionMode() {
+  if (!state.current || homePage.isConnected) return
+  if (track?.provider === 'yt') return 'youtube'
+  if (track?.provider === 'am' && applePlayer && !applePlayer.error && apple.authorized)
+    return session.data.interactions === false ? 'off' : 'open'
+}
+function canInteract(seq) {
+  return seq === state.current?.seq && interactionMode() === 'open'
+}
 const members = new Map()
 // A reconnect ticket belongs to one connection, never to a nickname.
 // Only the host and that phone see it. Retain at most 64 recent receipts.
@@ -234,6 +249,7 @@ function register(id, peer) {
     search.cancel()
     peers.delete(id)
     admission.release(peer)
+    comments.leave(member)
     members.delete(id)
     worker.postMessage({ type: 'leave', peer: id })
     publishMembers()
@@ -259,10 +275,17 @@ function register(id, peer) {
     message(cmd) {
       if (peers.get(id) !== peer || !cmd || !checkExpiry() || !allow(cmd)) return
       if (cmd.op === 'watchProgress') return watchProgress(member, cmd.value, peer, playback)
+      if (cmd.op === 'comment') {
+        if (!Number.isSafeInteger(cmd.request)) return
+        const reply = (status) => peer.send({ type: 'commentResult', request: cmd.request, status })
+        if (!canInteract(cmd.id) || !comments.send(member, cmd.value, reply))
+          return reply('rejected')
+        session.touch()
+        return
+      }
       if (cmd.op === 'react') {
-        if (!member.name || !state.current || cmd.id !== state.current.seq || homePage.isConnected)
-          return
-        const accepted = react(cmd.value, member.name, audio.volume)
+        if (!member.name || !canInteract(cmd.id)) return
+        const accepted = comments.reaction(member, cmd.value)
         if (accepted) session.touch()
         else if (accepted === false) peer.send({ type: 'notice', message: '请稍后再互动' })
         return
@@ -595,7 +618,15 @@ function phone(resumingUpdate) {
   const tabs = document.querySelector('#mobile .tabs')
   const card = $('playbackCard')
   const now = $('nowPlaying')
+  const composer = danmakuInput(
+    (value, request) =>
+      nickname &&
+      state.current &&
+      playback.interaction === 'open' &&
+      channel?.send({ op: 'comment', id: state.current.seq, value, request })
+  )
   reactionButtons($('reactions'), (kind) => {
+    if (playback.interaction !== 'open' || composer.insert(reactions[kind][0])) return false
     if (!channel || !state.current || playback.browsing) return false
     if (!nickname) return toast('请先填写昵称')
     send('react', state.current.seq, kind)
@@ -608,6 +639,7 @@ function phone(resumingUpdate) {
   }
   now.onclick = () => {
     if (!channel || $('panel').open) return
+    expandControls(false)
     modal('当前播放', '', () => {
       card.hidden = true
       $('mobile').prepend(card)
@@ -716,9 +748,16 @@ function phone(resumingUpdate) {
   for (const [key, page] of Object.entries(phoneTabs)) {
     $(key).onclick = () => show(page)
   }
+  const toggle = $('toggleControls')
+  toggle.onclick = () => {
+    // Keep a second tap on the disclosure even when the sheet starts scrolling.
+    const before = toggle.getBoundingClientRect().top
+    expandControls($('remote').hidden)
+    $('panel').scrollTop += toggle.getBoundingClientRect().top - before
+  }
   $('remote').onclick = (e) => {
     const op = e.target.closest('button')?.dataset.cmd
-    if (!op || !state.current) return
+    if (!op || !state.current || $('controlGroup').hidden || $('remote').hidden) return
     send(op === 'play' ? (playback.paused ? 'resume' : 'pause') : op, state.current.seq)
   }
   show(memory.page)
@@ -806,6 +845,7 @@ function phone(resumingUpdate) {
   function updateQueue(msg) {
     const changed = state.current?.seq !== msg.state.current?.seq
     if (changed) {
+      composer.reset()
       inbox.select()
       playback = {}
     }
@@ -814,8 +854,7 @@ function phone(resumingUpdate) {
     renderPhoneLyrics()
     renderControls(state.current, playback.browsing, admin || state.sharedControls)
     const next = state.queue[0]
-    $('phoneNext').hidden = !next
-    if (next) label($('phoneNext'), '下一首　{0} · 来自 {1}', song(next.id).title, next.name)
+    renderPhoneNext(next && song(next.id), next?.name)
     renderList()
   }
   const client = {
@@ -858,6 +897,8 @@ function phone(resumingUpdate) {
           return
         case 'language':
           return applyLanguage(msg.language)
+        case 'commentResult':
+          return composer.ack(msg)
         case 'welcome':
           roomNumber = /^[1-9]\d{5}$/.test(msg.roomNumber) ? msg.roomNumber : ''
           applyLanguage(msg.language === 'en' ? 'en' : 'zh')
@@ -869,6 +910,7 @@ function phone(resumingUpdate) {
         case 'state':
           return updateQueue(msg)
         case 'tick':
+          if (msg.interaction !== playback.interaction) composer.reset(msg.interaction)
           renderPhonePlayback(msg, state.current, admin || state.sharedControls)
           playback = msg
           playback.receivedAt = performance.now()
@@ -878,6 +920,7 @@ function phone(resumingUpdate) {
       }
     },
     leave() {
+      composer.reset()
       progress.disconnect()
       alive()
       close()
@@ -890,9 +933,8 @@ function phone(resumingUpdate) {
       channel = null
       label($('presence'), ended ? '已结束' : '已断开')
       document.body.classList.add('offline')
-      $('reactions').hidden = true
-      $('remote').hidden = true
-      $('phoneNext').hidden = true
+      renderControls(null, false, false)
+      renderPhoneNext()
       label($('nowLabel'), '手机点歌台')
       state = { tracks: [], queue: [], history: [], count: 0 }
       renderPhoneTime({})
@@ -903,10 +945,7 @@ function phone(resumingUpdate) {
       myId = nickname = ''
       roomNumber = ''
       document.title = 'KTV Tower · ' + tr('手机点歌')
-      $('phoneNext').textContent =
-        $('phoneRoom').textContent =
-        $('nickname').querySelector('span').textContent =
-          ''
+      $('phoneRoom').textContent = $('nickname').querySelector('span').textContent = ''
       if (ended) {
         $('body').replaceChildren()
         $('heading').textContent = $('toast').textContent = ''
@@ -998,7 +1037,7 @@ function editName(added) {
   }
 }
 function endRoom() {
-  clearReaction()
+  comments.reset()
   if (leaving) return
   leaving = true
   onboarding?.reset()
@@ -1159,6 +1198,7 @@ function tick(force = false) {
   }
   const isPaused = paused()
   const browsing = homePage.isConnected
+  if (video && playback.paused !== isPaused) wake()
   renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex, language })
   renderTimeline({ track, current, pos, duration, scrubbing, paused: isPaused })
   renderHint({
@@ -1168,8 +1208,15 @@ function tick(force = false) {
     paused: isPaused,
     current,
   })
+  const interaction = interactionMode()
+  if (interaction !== playback.interaction) {
+    if (interaction !== 'open') comments.reset()
+    if ($('interactionSetting'))
+      $('interactionSetting').hidden = track?.provider !== 'am' || !interaction
+  }
   const msg = {
     type: 'tick',
+    interaction,
     elapsed: timed ? Math.floor(pos) : undefined,
     duration: timed && duration > 0 ? Math.ceil(duration) : undefined,
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
@@ -1229,7 +1276,7 @@ function claimPlayer() {
   return claiming
 }
 function switchTrack(restored = false) {
-  clearReaction()
+  comments.reset()
   sheets.update([])
   captions.clear()
   playAttempt++
@@ -1442,7 +1489,7 @@ $('seek').oninput = (e) => {
 }
 $('seek').onchange = (e) => {
   scrubbing = false
-  if (!track) return
+  if (!track || videoProviders.includes(track.provider)) return
   if (applePlayer) {
     applePlayer.seek(Number(e.target.value))
     return
@@ -1489,6 +1536,7 @@ document.onkeydown = (e) => {
     worker &&
     !homePage.isConnected &&
     !$('panel').open &&
+    !videoProviders.includes(track?.provider) &&
     e.code === 'Space' &&
     e.target === document.body
   ) {
@@ -1718,6 +1766,14 @@ $('settings').onclick =
           send('next')
           close()
         }
+      }
+      const allowInteractions = $('allowInteractions')
+      $('interactionSetting').hidden = track?.provider !== 'am' || !interactionMode()
+      allowInteractions.checked = session.data.interactions !== false
+      allowInteractions.onchange = () => {
+        session.data.interactions = allowInteractions.checked
+        session.touch()
+        tick(true)
       }
       const shared = $('shared')
       shared.checked = state.sharedControls

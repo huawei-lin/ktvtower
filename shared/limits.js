@@ -8,12 +8,15 @@ export const onlineQueueLimit = 24
 export const addLimit = 8
 export const editLimit = 16
 export const actionWindowMs = 10000
+export const danmakuChars = 30
+export const danmakuCooldownMs = 3000
 export const searchLimit = 30
 export const searchWindowMs = 60000
 
 // Shared by everyone in the room.
 export const concurrentSearches = 6
 export const reactionCooldownMs = 2000
+export const reactionLevelLimit = 5
 export const lyricSyncSeconds = 8
 
 // Per public IP at each Cloudflare location. Pairing and API calls have

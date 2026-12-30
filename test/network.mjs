@@ -1,4 +1,4 @@
-import { openPlayer, closePlayer, identify, mockArt } from './phone.mjs'
+import { openPlayer, closePlayer, expandControls, identify, mockArt } from './phone.mjs'
 import { mockCatalog } from './silence.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
@@ -363,6 +363,7 @@ try {
   await a.locator('#phoneShare:disabled').waitFor()
   await host.click('#close')
   await Promise.all(guests.map(openPlayer))
+  await expandControls(a)
   await a.click('[data-cmd=play]')
   await host.waitForFunction(() => document.querySelector('audio').paused)
   await b.getByText('已暂停', { exact: true }).waitFor()
@@ -451,6 +452,7 @@ try {
     'Passed: touch drag, shared calibration, stale preview and delayed adjustment rejection without seeking'
   )
   await openPlayer(b)
+  await expandControls(b)
   await b.click('[data-cmd=next]')
   await host.waitForFunction(() => document.querySelector('#title').textContent === '测试乙')
   await closePlayer(b)

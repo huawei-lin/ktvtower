@@ -1,5 +1,5 @@
 import { attribute } from './language.js'
-import { reactionCooldownMs as cooldown } from '../../shared/limits.js'
+import { reactionCooldownMs as cooldown, reactionLevelLimit } from '../../shared/limits.js'
 export const reactions = {
   clap: ['👏', '鼓掌'],
   cheer: ['🥳', '喝彩'],
@@ -27,54 +27,39 @@ export function reactionButtons(root, submit) {
 }
 
 // Only the host renders effects. Never give a guest control of a URL or markup.
-let active,
-  until = 0
-// A fullscreen cross-origin player is above every normal z-index. A manual
-// popover can paint over it without moving focus or changing the iframe.
-function syncFullscreen() {
-  const layer = active?.layer
-  if (!layer?.showPopover) return
-  if (document.fullscreenElement?.matches('#videoFrame iframe')) {
-    layer.popover = 'manual'
-    if (!layer.matches(':popover-open')) layer.showPopover()
-  } else layer.removeAttribute('popover')
-}
-
+let active
 export function clearReaction() {
   if (!active) return
-  document.removeEventListener('fullscreenchange', syncFullscreen)
   clearTimeout(active.timer)
   active.sound.pause()
   active.layer.remove()
   active = null
 }
 
-export function react(kind, name, volume) {
-  if (typeof kind !== 'string' || !Object.hasOwn(reactions, kind)) return
-  if (performance.now() < until) return false
-  until = performance.now() + cooldown
+export function reactionFor(text) {
+  const symbols = Array.from(text.replace(/[\ufe0e\ufe0f]/gu, ''))
+  const kind = Object.keys(reactions).find((key) => reactions[key][0] === symbols[0])
+  if (!kind || symbols.some((s) => s !== symbols[0])) return
+  return { kind, level: Math.min(reactionLevelLimit, symbols.length) }
+}
+
+export function react({ kind, level }, volume) {
   clearReaction()
   const [symbol] = reactions[kind]
   const layer = document.createElement('div')
   layer.id = 'audience'
   layer.dataset.kind = kind
-  const badge = document.createElement('strong')
-  badge.textContent = symbol + ' ' + name
-  layer.append(badge)
   document.body.append(layer)
   const sound = new Audio('/effects/' + kind + '.wav')
   sound.volume = volume * ({ clap: 0.62, six: 0.21, heart: 0.25 }[kind] ?? 0.38)
   sound.play().catch(() => {}) // Autoplay restrictions must not interrupt the song.
   active = { layer, sound, timer: setTimeout(clearReaction, cooldown) }
-  document.addEventListener('fullscreenchange', syncFullscreen)
-  syncFullscreen()
   // A requested reaction is the performance itself. Ambient UI motion
   // still follows the system preference independently.
-  animateReaction(layer, kind, symbol)
-  return true
+  animateReaction(layer, kind, symbol, level)
 }
 
-function animateReaction(layer, kind, symbol) {
+function animateReaction(layer, kind, symbol, level) {
   const height = layer.clientHeight
   const burst = kind === 'party' || kind === 'cheer'
   const petals = kind === 'flower'
@@ -84,7 +69,8 @@ function animateReaction(layer, kind, symbol) {
     flower: ['🌹', '🌸', '💐'],
   }
   const symbols = shapes[kind] || [symbol]
-  for (let i = 0; i < (burst ? 36 : 20); i++) {
+  const count = (burst ? 36 : 20) * (1 + (level - 1) / 2)
+  for (let i = 0; i < count; i++) {
     const particle = document.createElement('span')
     particle.textContent = symbols[i % symbols.length]
     const side = i % 2 ? 1 : -1

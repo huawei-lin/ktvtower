@@ -31,6 +31,7 @@ export function watchProgress(member, mode, peer, playback) {
 export function publishPlayback(peers, members, previous, next, force) {
   const all =
     force ||
+    previous.interaction !== next.interaction ||
     previous.paused !== next.paused ||
     previous.idle !== next.idle ||
     previous.title !== next.title ||

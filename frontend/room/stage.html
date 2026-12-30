@@ -143,13 +143,38 @@
       <progress id="phoneProgress" value="0" max="1" aria-label="播放进度"></progress>
       <span id="phoneDuration"></span>
     </div>
-    <div hidden id="remote">
-      <button data-cmd="restart"><i data-lucide="rotate-ccw"></i>重唱</button>
-      <button data-cmd="play"><span id="playIcon"></span><span id="playLabel">暂停</span></button>
-      <button data-cmd="next"><i data-lucide="skip-forward"></i>切歌</button>
+    <div id="phoneNext" hidden>
+      <span>下一首</span>
+      <div><strong id="phoneNextTitle"></strong><small id="phoneNextBy"></small></div>
     </div>
-    <div id="phoneNext" hidden></div>
-    <div id="reactions" hidden role="group" aria-label="为歌手加油"></div>
+    <div id="controlGroup" hidden>
+      <button id="toggleControls" aria-expanded="false" aria-controls="remote">控歌</button>
+      <div hidden id="remote">
+        <button data-cmd="restart"><i data-lucide="rotate-ccw"></i>重唱</button>
+        <button data-cmd="play"><span id="playIcon"></span><span id="playLabel">暂停</span></button>
+        <button data-cmd="next"><i data-lucide="skip-forward"></i>切歌</button>
+      </div>
+    </div>
+    <fieldset id="interactions" hidden disabled aria-describedby="reactionHint">
+      <form id="commentForm" autocomplete="off">
+        <div class="commentLabel">
+          <span id="reactionHint"></span>
+          <span id="commentStatus" role="status"></span>
+          <span id="commentCount"></span>
+        </div>
+        <div class="commentRow">
+          <input
+            id="commentText"
+            aria-label="发弹幕"
+            placeholder="发条弹幕吧"
+            enterkeyhint="send"
+            aria-describedby="reactionHint commentCount commentStatus"
+          />
+          <button type="submit" class="primary" id="sendComment" disabled>发送</button>
+        </div>
+      </form>
+      <div id="reactions" role="group" aria-label="为歌手加油"></div>
+    </fieldset>
   </div>
   <button id="retry" hidden class="primary">重新连接</button
   ><button hidden id="checkRoom">检查房间状态</button

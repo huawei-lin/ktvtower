@@ -1,4 +1,5 @@
-import { openPlayer, closePlayer } from './phone.mjs'
+import { mockMusicKit } from './music-kit.mjs'
+import { openPlayer, closePlayer, expandControls } from './phone.mjs'
 import { stageRelease, applyRelease } from './release.mjs'
 import { mockCatalog, silence } from './silence.mjs'
 import { observe } from './controls.mjs'
@@ -77,79 +78,6 @@ try {
   let resumeSearch, holdSearch, appleLyrics
   const recommendations = ['晴天', 'Love Story', '跳楼机', '周杰伦']
   let simulateMissing = false
-  const mockMusicKit = `(() => {
-    const States = { none: 0, loading: 1, playing: 2, paused: 3, stopped: 4, ended: 5, seeking: 6, waiting: 8, stalled: 9, completed: 10 };
-    const listeners = new Map();
-    const emit = (type, detail) => { for (const fn of [...(listeners.get(type) || [])]) fn(detail); };
-    const instance = {
-      isAuthorized: localStorage.getItem('mock.apple.auth') === '1',
-      previewOnly: false,
-      storefrontId: 'cn',
-      playbackState: 0,
-      currentPlaybackTime: 0,
-      currentPlaybackDuration: 240,
-      volume: 0.8,
-      commands: [],
-      addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
-      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
-      async authorize() {
-        this.lastReferrerPolicy = document.querySelector('meta[name="referrer"]')?.content;
-        this.isAuthorized = true;
-        this.previewOnly = window.__applePreviewOnly === true;
-        if (!this.previewOnly) localStorage.setItem('mock.apple.auth', '1');
-        return 'mock-user-token';
-      },
-      async hasMusicSubscription() {
-        return this.isAuthorized && !this.previewOnly;
-      },
-      async unauthorize() {
-        this.isAuthorized = false;
-        this.previewOnly = false;
-        localStorage.removeItem('mock.apple.auth');
-      },
-      async setQueue(opts) {
-        this.commands.push({ op: 'setQueue', song: opts.song });
-        this.currentPlaybackTime = 18;
-        this.currentPlaybackDuration = 240;
-        this.playbackState = States.playing;
-        emit('playbackStateDidChange', { state: States.playing });
-        emit('playbackTimeDidChange', { currentPlaybackTime: 18, currentPlaybackDuration: 240 });
-      },
-      async play() {
-        this.commands.push({ op: 'play' });
-        this.playbackState = States.playing;
-        emit('playbackStateDidChange', { state: States.playing });
-      },
-      pause() {
-        this.commands.push({ op: 'pause' });
-        this.playbackState = States.paused;
-        emit('playbackStateDidChange', { state: States.paused });
-      },
-      async stop() {
-        this.commands.push({ op: 'stop' });
-        this.playbackState = States.stopped;
-      },
-      async seekToTime(t) {
-        this.commands.push({ op: 'seek', t });
-        this.currentPlaybackTime = t;
-        emit('playbackTimeDidChange', { currentPlaybackTime: t, currentPlaybackDuration: 240 });
-      },
-      __emitTime(t) {
-        this.currentPlaybackTime = t;
-        emit('playbackTimeDidChange', { currentPlaybackTime: t, currentPlaybackDuration: 240 });
-      },
-      __emitEnded() {
-        this.playbackState = States.completed;
-        emit('playbackStateDidChange', { state: States.completed });
-      },
-    };
-    window.MusicKit = {
-      PlaybackStates: States,
-      async configure() { return instance; },
-      getInstance() { return instance; },
-    };
-    document.dispatchEvent(new Event('musickitloaded'));
-  })();`
   for (const p of pages)
     await p.route('**/*', (route) => {
       const request = route.request(),
@@ -365,6 +293,7 @@ try {
   // Use the real controls to hold the track until we test skipping it.
   await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.click('[data-cmd=play]')
   await host.waitForFunction(() => document.querySelector('audio').paused)
   await phone.locator('#playLabel').filter({ hasText: '继续' }).waitFor()
@@ -641,6 +570,7 @@ try {
   ])
   assert.ok(await phone.isVisible('#recommend[aria-current=page]'))
   await openPlayer(phone)
+  await expandControls(phone)
   assert.equal(await phone.textContent('#playLabel'), '继续')
   await phone.click('[data-cmd=play]')
   await host.waitForFunction(() => !document.querySelector('audio').paused)
@@ -776,6 +706,36 @@ try {
   const playingFrame = host
     .frames()
     .find((f) => f.url().startsWith('https://www.youtube-nocookie.com/'))
+  const playerParams = new URL(playingFrame.url()).searchParams
+  assert.equal(playerParams.get('controls'), '0')
+  assert.equal(playerParams.get('disablekb'), '1')
+  assert.equal(playerParams.get('iv_load_policy'), '3')
+  assert.ok(await host.isHidden('#timeline'))
+  await host.locator('#mvTitle').hover()
+  await host.waitForSelector('body.video.quiet')
+  const cursor = (selector) => host.locator(selector).evaluate((el) => getComputedStyle(el).cursor)
+  assert.equal(await cursor('#mvTitle'), 'none')
+  assert.equal(await cursor('#screenMode'), 'none')
+  assert.equal(await cursor('#pinCode'), 'none')
+  assert.ok(await host.isVisible('#mvTitle'))
+  await host.locator('#screenMode').hover()
+  assert.equal(await cursor('#screenMode'), 'pointer')
+  await host.evaluate(() => document.activeElement.blur())
+  assert.ok(await host.evaluate(() => document.activeElement === document.body))
+  await host.keyboard.press('Space')
+  // The cross-origin fixture records only commands sent by our page.
+  const videoRect = await host.locator('#videoFrame iframe').boundingBox()
+  const dragY = videoRect.y + videoRect.height - 24
+  await host.mouse.move(videoRect.x + 80, dragY)
+  await host.mouse.down()
+  await host.mouse.move(videoRect.x + videoRect.width - 80, dragY, { steps: 8 })
+  await host.mouse.up()
+  assert.deepEqual(
+    await playingFrame.evaluate(() =>
+      window.commands.filter((c) => ['seekTo', 'pauseVideo'].includes(c))
+    ),
+    []
+  )
   const list = phone.locator('#phoneLyrics')
   const live = list.locator('strong')
   await phone.waitForSelector('#phoneLyrics.full')
@@ -890,6 +850,7 @@ try {
   await live.filter({ hasText: '测试标记 A' }).waitFor()
   assert.equal(await phone.locator('#pickLine, #resetLine').count(), 0)
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await closePlayer(phone)
@@ -942,6 +903,7 @@ try {
   await centered()
   await scrollToLine(0)
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('正在播放', { exact: true }).first().waitFor()
   await closePlayer(phone)
@@ -958,11 +920,14 @@ try {
   await host.click('#close')
   await phone.click('#pick')
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.locator('[data-cmd=play]').click()
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.locator('[data-cmd=play]').click()
   await phone.locator('#mobileLine').filter({ hasText: '暂无同步歌词' }).waitFor()
+  assert.equal(await phone.locator('#mobileLine.synced').count(), 0)
   await phone.waitForSelector('#phoneProgress:visible')
+  assert.equal(await phone.locator('#phoneProgress').evaluate((el) => el.tagName), 'PROGRESS')
   assert.equal(await phone.textContent('#phoneElapsed'), '00:18')
   assert.equal(await phone.textContent('#phoneDuration'), '04:00')
   assert.ok(
@@ -1059,67 +1024,16 @@ try {
   await host.click('#roomZh')
   await host.click('#close')
   await phone.getByText('已连接', { exact: true }).waitFor()
-  // Both player fixtures have a static backdrop. Compare painted pixels
-  // outside the badge so an invisible, clipped or frozen effect fails CI.
-  function assertMotion(a, b, kind) {
-    const changes = [0, 0]
-    for (let y = 0; y < a.height; y++)
-      for (let x = 0; x < a.width; x++) {
-        if (x > a.width * 0.33 && x < a.width * 0.67) continue
-        const i = 4 * (y * a.width + x)
-        if (
-          Math.abs(a.data[i] - b.data[i]) +
-            Math.abs(a.data[i + 1] - b.data[i + 1]) +
-            Math.abs(a.data[i + 2] - b.data[i + 2]) >
-          90
-        )
-          changes[Number(x > a.width / 2)]++
-      }
-    for (const pixels of changes)
-      assert.ok(pixels > 150, kind + ' must paint moving particles on both sides: ' + changes)
-  }
-  async function checkOverlay(frame, kind, fullscreenPlayer) {
-    const videoBox = await host.locator('#videoFrame iframe').boundingBox()
-    const capture = async () => PNG.sync.read(await host.screenshot({ clip: videoBox }))
-    const before = await capture()
-    await phone.click('#reactions button[data-action=' + kind + ']')
-    await host.waitForSelector('#audience[data-kind=' + kind + '] span')
-    const badge = host.locator('#audience strong')
-    await host.waitForFunction(
-      () => getComputedStyle(document.querySelector('#audience strong')).opacity === '1'
-    )
-    assert.ok(
-      await host.evaluate((fullscreenPlayer) => {
-        const layer = document.querySelector('#audience')
-        const video = document.querySelector('#videoFrame iframe')
-        const rect = layer.getBoundingClientRect()
-        const player = video.getBoundingClientRect()
-        return (
-          layer.matches(':popover-open') === fullscreenPlayer &&
-          Math.abs(rect.top - player.top) < 1 &&
-          rect.height > player.height * 0.5 &&
-          rect.bottom <= innerHeight * 0.8 + 1 &&
-          layer.getAnimations({ subtree: true }).length > 1
-        )
-      }, fullscreenPlayer)
-    )
-    await host.waitForTimeout(340)
-    const first = await capture()
-    await host.waitForTimeout(230)
-    const second = await capture()
-    assertMotion(before, first, kind)
-    assertMotion(first, second, kind)
-    // A visible DOM node can still be painted behind the fullscreen iframe.
-    // Both simulated players have a blank background at the badge position.
-    const box = await badge.boundingBox()
-    const pixels = PNG.sync.read(await host.screenshot({ clip: box })).data
-    let bright = 0,
-      dark = 0
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] > 200) bright++
-      if (pixels[i] < 90) dark++
-    }
-    assert.ok(bright > 25 && dark > 25, 'badge painted over the MV')
+  async function checkYoutube(frame) {
+    await phone.locator('#reactionHint').filter({ hasText: 'YouTube' }).waitFor()
+    assert.ok(await phone.isVisible('#commentForm'))
+    assert.ok(await phone.isDisabled('#commentText'))
+    assert.ok(await phone.isDisabled('#sendComment'))
+    assert.equal(await phone.locator('#reactions button:visible:disabled').count(), 6)
+    await phone.evaluate(() => {
+      document.querySelector('#reactions button').click()
+      document.querySelector('#commentForm').requestSubmit()
+    })
     await frame.evaluate(() => {
       window.clicked = false
       document.addEventListener(
@@ -1130,33 +1044,33 @@ try {
         { once: true }
       )
     })
-    await host.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const box = await host.locator('#videoFrame iframe').boundingBox()
+    await host.mouse.click(box.x + box.width / 2, box.y + box.height / 3)
     await frame.waitForFunction(() => window.clicked)
-    assert.ok(await host.isVisible('#audience'))
+    assert.equal(await host.locator('#danmaku,#audience').count(), 0)
   }
   await openPlayer(phone)
   const inviteBefore = await decode(host, '#pinCode')
   const priorSize = host.viewportSize()
   await host.setViewportSize({ width: 1568, height: 759 })
   await host.emulateMedia({ reducedMotion: 'reduce' })
-  for (const kind of ['six', 'cheer']) {
-    await checkOverlay(playingFrame, kind, false)
-    await host.waitForSelector('#audience', { state: 'detached' })
-  }
+  await checkYoutube(playingFrame)
+  await phone.locator('#panel').screenshot({
+    path: 'test-results/youtube-disabled.png',
+    mask: [phone.locator('#phoneRoom')],
+    maskColor: '#503558',
+  })
   await host.emulateMedia({ reducedMotion: 'no-preference' })
   await host.setViewportSize(priorSize)
   await host.click('#screenMode')
   await host.waitForSelector('#screenMode[title="退出全屏"]')
-  await checkOverlay(playingFrame, 'cheer', false)
+  await checkYoutube(playingFrame)
   await host.click('#screenMode')
   await host.waitForSelector('#screenMode[title="全屏"]')
-  await host.waitForSelector('#audience', { state: 'detached' })
   await playingFrame.evaluate(() => document.documentElement.requestFullscreen())
   await host.waitForSelector('#videoFrame iframe:fullscreen')
-  await checkOverlay(playingFrame, 'party', true)
+  await checkYoutube(playingFrame)
   await playingFrame.evaluate(() => document.exitFullscreen())
-  await host.waitForSelector('#audience:not([popover])')
-  await host.waitForSelector('#audience', { state: 'detached' })
   await closePlayer(phone)
   await stageRelease(host)
   const sizes = [
@@ -1298,10 +1212,10 @@ try {
     window.emit('infoDelivery', { currentTime: 7 })
   })
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.locator('#phoneElapsed').filter({ hasText: '00:07' }).waitFor()
   assert.equal(await phone.isVisible('#phoneProgress'), false)
-  await checkOverlay(nextVideo, 'clap', false)
-  await host.waitForSelector('#audience', { state: 'detached' })
+  await checkYoutube(nextVideo)
   await nextVideo.evaluate(() => {
     window.emit('infoDelivery', { duration: 180 })
     window.emit('infoDelivery', { currentTime: 12 })
@@ -1341,6 +1255,11 @@ try {
   )
   await host.click('#settings')
   assert.equal(await host.isChecked('#sourceYT'), false)
+  assert.ok(await host.isHidden('#allowInteractions'))
+  await openPlayer(phone)
+  await phone.locator('#mobileSong').filter({ hasText: '示例曲目' }).waitFor()
+  assert.ok(await phone.isHidden('#interactions'))
+  await closePlayer(phone)
   await host.waitForTimeout(950)
   await host.click('#localSkip')
   await host.waitForSelector('iframe[src*="TestVideo01"]')
@@ -1589,12 +1508,93 @@ try {
     })
   }
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.click('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await phone.click('[data-cmd=play]')
   await phone.getByText('正在播放', { exact: true }).first().waitFor()
+  function assertMotion(a, b, kind) {
+    const changes = [0, 0]
+    for (let y = 0; y < a.height; y++)
+      for (let x = 0; x < a.width; x++) {
+        if (x > a.width * 0.33 && x < a.width * 0.67) continue
+        const i = 4 * (y * a.width + x)
+        if (
+          Math.abs(a.data[i] - b.data[i]) +
+            Math.abs(a.data[i + 1] - b.data[i + 1]) +
+            Math.abs(a.data[i + 2] - b.data[i + 2]) >
+          90
+        )
+          changes[Number(x > a.width / 2)]++
+      }
+    for (const pixels of changes)
+      assert.ok(pixels > 150, kind + ' must paint moving particles on both sides: ' + changes)
+  }
+
+  const capture = async () => PNG.sync.read(await host.screenshot())
+  for (const kind of ['six', 'cheer', 'party', 'clap']) {
+    if (kind === 'party') {
+      await host.click('#screenMode')
+      await host.waitForSelector('#screenMode[title="退出全屏"]')
+    }
+    await host.emulateMedia({ reducedMotion: kind === 'six' ? 'reduce' : 'no-preference' })
+    const before = await capture()
+    await phone.click('#reactions button[data-action=' + kind + ']')
+    await host.waitForSelector('#audience[data-kind=' + kind + '] span')
+    const badge = host.locator('#danmaku [data-effect=' + kind + ']').last()
+    await badge.waitFor()
+    assert.ok(
+      await host.evaluate(() => {
+        const layer = document.querySelector('#audience')
+        const rect = layer.getBoundingClientRect()
+        return (
+          rect.top >= document.querySelector('header').getBoundingClientRect().bottom - 1 &&
+          rect.height > innerHeight * 0.5 &&
+          getComputedStyle(layer).pointerEvents === 'none' &&
+          layer.getAnimations({ subtree: true }).length > 1
+        )
+      })
+    )
+    await host.waitForTimeout(340)
+    const first = await capture()
+    await host.waitForTimeout(230)
+    const second = await capture()
+    assertMotion(before, first, kind)
+    assertMotion(first, second, kind)
+    // Wait until the center of the moving badge is inside the viewport.
+    await host.waitForFunction(
+      (el) => {
+        const rect = el.getBoundingClientRect()
+        return rect.left + rect.width / 2 < innerWidth - 5
+      },
+      await badge.elementHandle()
+    )
+    const box = await badge.boundingBox()
+    const pixels = PNG.sync.read(await host.screenshot({ clip: box })).data
+    let bright = 0,
+      dark = 0
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 200) bright++
+      if (pixels[i] < 90) dark++
+    }
+    assert.ok(bright > 25 && dark > 25, 'moving reaction painted on the Apple Music stage')
+
+    await host.waitForSelector('#audience', { state: 'detached' })
+  }
+  await phone.fill('#commentText', '全屏测试🔥')
+  await phone.click('#sendComment')
+  const bullet = host.locator('#danmaku div').filter({ hasText: '全屏测试🔥' })
+  await bullet.waitFor()
+  assert.ok(await bullet.evaluate((el) => getComputedStyle(el).pointerEvents === 'none'))
+  const startBox = await bullet.boundingBox()
+  await host.waitForTimeout(350)
+  const endBox = await bullet.boundingBox()
+  assert.ok(endBox.x < startBox.x && endBox.y + endBox.height < host.viewportSize().height / 2)
+  await host.click('#screenMode')
+  await host.waitForSelector('#screenMode[title="全屏"]')
   await phone.click('[data-cmd=restart]')
   await host.evaluate(() => window.MusicKit.getInstance().__emitEnded())
+  await host.waitForSelector('#danmaku', { state: 'detached' })
   await closePlayer(phone)
   await host.waitForSelector('#first:visible')
   assert.equal(await host.locator('#lyricBox span').count(), 0)

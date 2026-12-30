@@ -27,7 +27,7 @@ See the [user guide](README.en.md) for behavior and [shared limits](shared/limit
 | QUEUE | Queue | [room.test.mjs](test/room.test.mjs), [browser.mjs](test/browser.mjs) |
 | LIMIT | Capacity and throttling | [capacity.mjs](test/capacity.mjs), [room-capacity.mjs](test/room-capacity.mjs), [limits.test.mjs](test/limits.test.mjs) |
 | FIND | Catalog and search | [recommendations.test.mjs](test/recommendations.test.mjs), [search.test.mjs](test/search.test.mjs), [media.test.mjs](test/media.test.mjs) |
-| PLAY | Players and reactions | [video.mjs](test/video.mjs), [apple.test.mjs](test/apple.test.mjs), [reactions.mjs](test/reactions.mjs) |
+| PLAY | Players and reactions | [video.mjs](test/video.mjs), [apple.test.mjs](test/apple.test.mjs), [reactions.mjs](test/reactions.mjs), [danmaku.mjs](test/danmaku.mjs), [danmaku.test.mjs](test/danmaku.test.mjs) |
 | SYNC | Lyrics and traffic | [playback-sync.test.mjs](test/playback-sync.test.mjs), [sheet.test.mjs](test/sheet.test.mjs), [lrclib.test.mjs](test/lrclib.test.mjs), [network.mjs](test/network.mjs) |
 | DATA | Privacy and feedback | [usage.test.mjs](test/usage.test.mjs), [feedback.test.mjs](test/feedback.test.mjs), [commit.test.mjs](test/commit.test.mjs) |
 | RELEASE | Updates and deployment | [updates.mjs](test/updates.mjs), [deployment.test.mjs](test/deployment.test.mjs), [browser.mjs](test/browser.mjs) |
@@ -88,7 +88,9 @@ Keep the full brand, aligned phone count, title, smaller requester separated by 
 
 Keep the phone share button in the upper right. Verify that the visible code on narrow phones and the copy button match the screen invite. Clear old invites on lock, rotation and disconnect. Group each setting with its description and separate adjacent rows.
 
-The center phone tab opens a playback sheet. Close it with an outside tap, close button or Escape while preserving the view. Support pause and resume for audio and YouTube. Show actual read-only progress, omit fractions for unknown duration and clear stale progress. Keep reactions on one accessible emoji row. Verify motion on both sides of the video even with reduced motion enabled. Verify overlays, caption clearance, sounds, throttling, reduced motion and unavailable audio in normal, fullscreen and simulated MV modes.
+The center phone tab opens a playback sheet. Close it with an outside tap, close button or Escape while preserving the view. Support pause and resume for audio and YouTube. Show actual read-only progress, omit fractions for unknown duration and clear stale progress. Check that playback controls start collapsed, stay expanded after use and hide when permission is revoked. Verify mixed emoji and text, two right-to-left lanes, spacing under load, the host toggle and cleanup on track changes. Keep comment text out of storage and analytics.
+
+Only authorized Apple Music playback supports interactions. Keep reactions on one accessible emoji row. Verify motion on both sides of the lyrics, sounds, throttling, reduced motion and unavailable audio in normal and fullscreen modes. Turning off Allow interactions must stop effects and clear queued messages. YouTube must explain the disabled controls and reject interactions. Check fullscreen, source switches and stale commands.
 
 Load MusicKit on demand after explicit host login. Require an active subscription and reject previewOnly. Sign short-lived origin-bound tokens server-side with Web Crypto ES256. Keep private keys off clients. Center the current lyric with at most five lines on each side and verify phone sync.
 

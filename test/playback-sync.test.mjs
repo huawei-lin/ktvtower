@@ -63,6 +63,7 @@ test('timing precision follows the view and state transitions reach every phone'
   for (const delta of [{ elapsed: 2 }, { duration: 32 }, { lyric: 'other' }])
     check(delta, ['card', 'lyrics', 'legacy'])
   const all = [...peers.keys()]
+  for (const interaction of ['open', 'off', 'youtube']) check({ interaction }, all)
   for (const delta of [{ paused: true }, { browsing: true }, { title: 'B' }, { idle: true }])
     check(delta, all)
   check({}, all, true)

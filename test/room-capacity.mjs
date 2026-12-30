@@ -1,3 +1,4 @@
+import { mockApple, loginApple } from './music-kit.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
@@ -39,6 +40,10 @@ await host.route('**/music/catalog.json', (r) =>
   })
 )
 await host.route('https://**/*', (r) => r.abort())
+await mockApple(host)
+await host.route('https://www.youtube-nocookie.com/embed/**', (r) =>
+  r.fulfill({ contentType: 'text/html', body: 'Mock player' })
+)
 await host.route('**/api/search', (r) => r.fulfill({ status: 429 }))
 
 const phone = await browser.newPage({
@@ -49,6 +54,7 @@ const phone = await browser.newPage({
 phone.setDefaultTimeout(10000)
 await mockArt(phone)
 const peers = []
+const senders = new Map()
 let active = 0
 async function token() {
   const png = PNG.sync.read(
@@ -61,14 +67,25 @@ async function token() {
 }
 async function join(token) {
   return new Promise((resolve) => {
-    let joined = false
+    let joined = false,
+      connection
     quickJoin(
       token,
       {
         open(peer) {
+          connection = peer
+          senders.set(peer, { results: [] })
           peers.push(peer)
         },
         message(msg) {
+          const sender = senders.get(connection)
+          if (msg.type === 'state') {
+            sender.seq = msg.state.current?.seq
+            sender.order = msg.state.order
+            sender.queue = msg.state.queue
+          }
+          if (msg.type === 'nameResult') sender.name = msg.name
+          if (msg.type === 'commentResult') sender.results.push(msg.status)
           if (msg.type === 'welcome' && !joined) {
             joined = true
             active++
@@ -76,6 +93,7 @@ async function join(token) {
           }
         },
         leave() {
+          senders.delete(connection)
           if (joined) active--
           else resolve(false)
         },
@@ -171,6 +189,81 @@ try {
   assert.equal(await host.textContent('#upNext'), '容量1')
   await count(phoneLimit)
   assert.equal(active, phoneLimit - 1)
+  const entries = [...senders]
+  assert.equal(entries.length, phoneLimit - 1)
+  entries.forEach(([peer], i) => peer.send({ op: 'name', id: 1, value: '客' + i }))
+  async function until(predicate) {
+    const deadline = Date.now() + 16000
+    while (!predicate() && Date.now() < deadline) await host.waitForTimeout(40)
+    assert.ok(predicate())
+  }
+  await until(() => entries.every(([, s]) => s.name && s.seq != null))
+  const [peer, sender] = entries[0]
+  async function playNext(id, value) {
+    const previous = sender.seq
+    peer.send({ op: 'add', id, value })
+    await until(() => sender.queue.some((item) => item.id === id))
+    peer.send({
+      op: 'top',
+      id: sender.queue.find((item) => item.id === id).seq,
+      order: sender.order,
+    })
+    await until(() => sender.queue[0].id === id)
+    await host.mouse.move(200, 40)
+    await host.click('#settings')
+    await host.click('#localSkip')
+    await until(() => entries.every(([, s]) => s.seq !== previous))
+  }
+  async function assertBlocked() {
+    peer.send({ op: 'react', id: sender.seq, value: 'clap' })
+    peer.send({ op: 'comment', id: sender.seq, request: 99, value: '不可见' })
+    await until(() => sender.results.length > 0)
+    assert.deepEqual(sender.results.splice(0), ['rejected'])
+    assert.equal(await host.locator('#danmaku,#audience').count(), 0)
+  }
+  await assertBlocked()
+  await loginApple(host)
+  await playNext('yt:TestVideo01', '容量 MV')
+  await phone.click('#nowPlaying')
+  await phone.locator('#reactionHint').filter({ hasText: 'YouTube' }).waitFor()
+  await assertBlocked()
+  await host.waitForTimeout(950)
+  await playNext('am:535824738', '容量 Apple')
+  await phone.waitForSelector('#commentText:enabled')
+  await host.click('#settings')
+  await host.uncheck('#allowInteractions')
+  await phone.waitForSelector('#commentText:disabled')
+  await assertBlocked()
+  await host.check('#allowInteractions')
+  await host.click('#close')
+  await phone.waitForSelector('#commentText:enabled')
+  await phone.fill('#commentText', '合唱🌹')
+  const submit = phone.click('#sendComment')
+  for (const [peer, sender] of entries) {
+    const cmd = { op: 'comment', id: sender.seq, request: 1, value: '合唱🌹', name: '假冒' }
+    peer.send({ ...cmd, id: -1 })
+    peer.send({ ...cmd, value: 'a'.repeat(31) })
+    peer.send(cmd)
+    peer.send({ ...cmd, request: 2 })
+  }
+  await submit
+  const shown = phone.getByText(/已上屏/).waitFor({ timeout: 16000 })
+  await until(() => entries.every(([, s]) => s.results.length >= 4))
+  assert.ok(entries.filter(([, s]) => s.results.includes('queued')).length >= 9)
+  assert.equal(await host.locator('#danmaku').getByText('假冒').count(), 0)
+  await until(() => entries.every(([, s]) => s.results.includes('shown')))
+  for (const [, sender] of entries) {
+    assert.deepEqual(sender.results.filter((r) => r !== 'queued').sort(), [
+      'rejected',
+      'rejected',
+      'rejected',
+      'shown',
+    ])
+  }
+  await shown
+  assert.equal(await host.textContent('#title'), '容量 Apple')
+  assert.equal(await host.textContent('#upNext'), '容量1')
+  console.log('Passed: 12 encrypted senders, stale track, over-limit, duplicate and queue drain')
   console.log(
     'Passed: encrypted room-wide 12-phone cap, rotation, concurrent admission, removal and retry'
   )
