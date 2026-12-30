@@ -43,7 +43,7 @@ function visit(root, handle) {
 // Called once on each new static template, before inserting any room data.
 export function bindTemplate(root) {
   visit(root, (node) => {
-    const key = node.nodeValue.trim()
+    const key = node.nodeValue.replace(/\s+/g, ' ').trim()
     if (Object.hasOwn(english, key)) bind(node, key, [])
   })
 }

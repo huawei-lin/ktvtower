@@ -2,10 +2,13 @@
   "title": "KTV Tower — Full Operations, Retention & Playback",
   "uid": "ktvtower-ops",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "refresh": "30s",
   "timezone": "browser",
-  "time": { "from": "now-6h", "to": "now" },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "templating": {
     "list": [
       {
@@ -20,10 +23,21 @@
         "label": "Dataset",
         "type": "custom",
         "query": "ktvtower_metrics,ktvtower_test_metrics",
-        "current": { "text": "ktvtower_metrics", "value": "ktvtower_metrics" },
+        "current": {
+          "text": "ktvtower_metrics",
+          "value": "ktvtower_metrics"
+        },
         "options": [
-          { "text": "ktvtower_metrics", "value": "ktvtower_metrics", "selected": true },
-          { "text": "ktvtower_test_metrics", "value": "ktvtower_test_metrics", "selected": false }
+          {
+            "text": "ktvtower_metrics",
+            "value": "ktvtower_metrics",
+            "selected": true
+          },
+          {
+            "text": "ktvtower_test_metrics",
+            "value": "ktvtower_test_metrics",
+            "selected": false
+          }
         ]
       }
     ]
@@ -34,16 +48,49 @@
       "type": "row",
       "title": "Live Overview",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 1,
       "type": "stat",
       "title": "Live Active Rooms",
       "description": "Active host screens across anonymous rooms seen in the last 2 hours.",
-      "gridPos": { "x": 0, "y": 1, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "green", "value": 1 }] } } },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -58,9 +105,37 @@
       "type": "stat",
       "title": "Live Online Phones",
       "description": "Paired phones across active rooms seen in the last 2 hours.",
-      "gridPos": { "x": 4, "y": 1, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }, { "color": "green", "value": 1 }] } } },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -75,9 +150,22 @@
       "type": "stat",
       "title": "Avg Phones / Room",
       "description": "Average number of connected phones per active room.",
-      "gridPos": { "x": 8, "y": 1, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "decimals": 2 } },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -92,9 +180,41 @@
       "type": "stat",
       "title": "Max Phones in a Room",
       "description": "Largest current room size (cap is 12 phones).",
-      "gridPos": { "x": 12, "y": 1, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 12 }] } } },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 12
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -109,9 +229,42 @@
       "type": "stat",
       "title": "API Success Rate (1h)",
       "description": "Percentage of /api/* requests returning HTTP < 400 in the last hour.",
-      "gridPos": { "x": 16, "y": 1, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 95 }, { "color": "green", "value": 99 }] } } },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 95
+              },
+              {
+                "color": "green",
+                "value": 99
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -126,9 +279,41 @@
       "type": "stat",
       "title": "Errors & 429s (1h)",
       "description": "Total HTTP 4xx/5xx API errors, pairing rejections/429s, and WebSocket errors in the last hour.",
-      "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 50 }] } } },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -139,20 +324,285 @@
       ]
     },
     {
+      "id": 108,
+      "type": "row",
+      "title": "Free-Tier Quota Watch (Daily UTC / 24h Progress Bars)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 40,
+      "type": "bargauge",
+      "title": "Workers Daily Requests (% of 100k Free)",
+      "description": "Today (UTC) Worker requests (/api/* and /pair/*) against the 100,000/day Workers Free limit.",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "showUnfilled": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT round(100.0 * sum(_sample_interval) / 100000.0, 2) AS workers_pct FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback', 'screen', 'phone', 'pair', 'client') AND timestamp >= toStartOfDay(NOW())"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "bargauge",
+      "title": "Analytics Engine Daily Writes (% of 100k Free)",
+      "description": "Today (UTC) Analytics Engine data points written against the 100,000/day free limit.",
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "showUnfilled": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT round(100.0 * sum(_sample_interval) / 100000.0, 2) AS ae_writes_pct FROM $dataset WHERE timestamp >= toStartOfDay(NOW())"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "type": "bargauge",
+      "title": "Durable Objects Est. Daily (% of 100k Free)",
+      "description": "Estimated today (UTC) Durable Object billable requests (handshakes + closed-room messages / 20) against 100,000/day.",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "showUnfilled": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT round(100.0 * (sumIf(_sample_interval, blob1 IN ('screen', 'phone', 'pair')) + sumIf(_sample_interval * double4, blob1 = 'session' AND blob3 = 'host') / 20.0) / 100000.0, 2) AS do_est_pct FROM $dataset WHERE timestamp >= toStartOfDay(NOW())"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "bargauge",
+      "title": "YouTube Uncached Quota (% of ~100 Free/24h)",
+      "description": "Server-side uncached YouTube Data API search calls in the last 24h (~100/day on free 10k-unit quota).",
+      "gridPos": {
+        "x": 18,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "showUnfilled": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT round(100.0 * sum(_sample_interval) / 100.0, 1) AS yt_quota_pct FROM $dataset WHERE blob1 = 'provider' AND blob3 IN ('yt_miss', 'yt_quota') AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
       "id": 104,
       "type": "row",
       "title": "24h Business KPIs & Quota Watch",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 5, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 15,
       "type": "stat",
       "title": "Rooms Opened (24h)",
       "description": "Host room channels opened or reconnected in the last 24 hours.",
-      "gridPos": { "x": 0, "y": 6, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short" } },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -167,9 +617,21 @@
       "type": "stat",
       "title": "Phones Joined (24h)",
       "description": "Paired phone sessions established in the last 24 hours.",
-      "gridPos": { "x": 4, "y": 6, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short" } },
+      "gridPos": {
+        "x": 4,
+        "y": 11,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -184,9 +646,38 @@
       "type": "stat",
       "title": "YouTube Cache Hit Rate (24h)",
       "description": "Share of YouTube lookups served from cache instead of consuming daily API quota.",
-      "gridPos": { "x": 8, "y": 6, "w": 6, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }, { "color": "green", "value": 60 }] } } },
+      "gridPos": {
+        "x": 8,
+        "y": 11,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "yellow",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 60
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -201,9 +692,41 @@
       "type": "stat",
       "title": "YouTube Uncached Calls (24h)",
       "description": "Direct YouTube Data API search calls in 24h (free tier supports ~100 uncached searches/day).",
-      "gridPos": { "x": 14, "y": 6, "w": 5, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 95 }] } } },
+      "gridPos": {
+        "x": 14,
+        "y": 11,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -218,9 +741,42 @@
       "type": "stat",
       "title": "Empty / Partial Search Rate (1h)",
       "description": "Share of searches returning 0 tracks or partial provider failures in the last hour.",
-      "gridPos": { "x": 19, "y": 6, "w": 5, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 15 }, { "color": "red", "value": 35 }] } } },
+      "gridPos": {
+        "x": 19,
+        "y": 11,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 15
+              },
+              {
+                "color": "red",
+                "value": 35
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -235,16 +791,34 @@
       "type": "row",
       "title": "Session Duration, Retention & Room Depth",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 23,
       "type": "stat",
       "title": "Avg Screen Duration (24h)",
       "description": "Average big-screen room session length across closed rooms in the last 24h.",
-      "gridPos": { "x": 0, "y": 11, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1 } },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -259,9 +833,22 @@
       "type": "stat",
       "title": "Median Screen Duration P50 (24h)",
       "description": "Median big-screen session length in minutes (robust against idle outlier tabs).",
-      "gridPos": { "x": 4, "y": 11, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1 } },
+      "gridPos": {
+        "x": 4,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -276,9 +863,22 @@
       "type": "stat",
       "title": "Avg Phone Duration (24h)",
       "description": "Average paired phone connection duration in minutes.",
-      "gridPos": { "x": 8, "y": 11, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1 } },
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -293,9 +893,42 @@
       "type": "stat",
       "title": "Orphan Room Rate (24h)",
       "description": "Percentage of closed rooms where zero phones ever joined.",
-      "gridPos": { "x": 12, "y": 11, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 45 }, { "color": "red", "value": 75 }] } } },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 45
+              },
+              {
+                "color": "red",
+                "value": 75
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -310,9 +943,38 @@
       "type": "stat",
       "title": "Engaged Room Rate (24h)",
       "description": "Percentage of closed rooms that exchanged at least 5 encrypted control messages.",
-      "gridPos": { "x": 16, "y": 11, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }, { "color": "green", "value": 40 }] } } },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "yellow",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 40
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -327,9 +989,22 @@
       "type": "stat",
       "title": "Room Resume Share (24h)",
       "description": "Share of host opens resumed from 1-hour local recovery vs brand-new rooms.",
-      "gridPos": { "x": 20, "y": 11, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } },
+      "gridPos": {
+        "x": 20,
+        "y": 16,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -343,8 +1018,16 @@
       "id": 29,
       "type": "table",
       "title": "Session Duration Buckets (Host vs Phone)",
-      "gridPos": { "x": 0, "y": 15, "w": 12, "h": 6 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 6
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -358,8 +1041,16 @@
       "id": 30,
       "type": "table",
       "title": "Closed Room Peak Group Size Distribution",
-      "gridPos": { "x": 12, "y": 15, "w": 12, "h": 6 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 6
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -374,16 +1065,34 @@
       "type": "row",
       "title": "Playback Quality, Queue Depth, Lyrics & Feature Adoption",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 34,
       "type": "stat",
       "title": "Avg Pending Queue Depth (24h)",
       "description": "Average number of songs waiting in a room queue when a track starts playing.",
-      "gridPos": { "x": 0, "y": 22, "w": 4, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "decimals": 1 } },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -398,9 +1107,22 @@
       "type": "stat",
       "title": "Queue Depth P90 (24h)",
       "description": "90th percentile pending queue length across song starts (room cap is 100).",
-      "gridPos": { "x": 4, "y": 22, "w": 5, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 } },
+      "gridPos": {
+        "x": 4,
+        "y": 27,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -415,9 +1137,22 @@
       "type": "stat",
       "title": "Song Completion Rate (24h)",
       "description": "Percentage of started tracks that played through to automatic queue completion.",
-      "gridPos": { "x": 9, "y": 22, "w": 5, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } },
+      "gridPos": {
+        "x": 9,
+        "y": 27,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -432,9 +1167,22 @@
       "type": "stat",
       "title": "Lyrics Match Rate (24h)",
       "description": "Percentage of LRCLIB lookups that found synchronized lyrics.",
-      "gridPos": { "x": 14, "y": 22, "w": 5, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } },
+      "gridPos": {
+        "x": 14,
+        "y": 27,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -449,9 +1197,42 @@
       "type": "stat",
       "title": "YouTube Embed Block Rate (24h)",
       "description": "Share of YouTube playback attempts hitting error 101/150 (embed disabled).",
-      "gridPos": { "x": 19, "y": 22, "w": 5, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 25 }] } } },
+      "gridPos": {
+        "x": 19,
+        "y": 27,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 25
+              }
+            ]
+          }
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -465,8 +1246,16 @@
       "id": 33,
       "type": "timeseries",
       "title": "Playback Starts, Completions & Errors (5m buckets)",
-      "gridPos": { "x": 0, "y": 26, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -480,8 +1269,16 @@
       "id": 39,
       "type": "table",
       "title": "Pending Queue Depth Distribution",
-      "gridPos": { "x": 12, "y": 26, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -495,8 +1292,16 @@
       "id": 31,
       "type": "table",
       "title": "Playback Events & Error Codes by Source",
-      "gridPos": { "x": 0, "y": 33, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -510,8 +1315,16 @@
       "id": 32,
       "type": "table",
       "title": "Lyrics (LRCLIB), Apple Auth, Language & Room Entry",
-      "gridPos": { "x": 12, "y": 33, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 38,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -526,15 +1339,32 @@
       "type": "row",
       "title": "Latency (P50 / P95 / P99) & Endpoint Health",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 40, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "Search Latency P50 / P95 / P99 (ms)",
-      "gridPos": { "x": 0, "y": 41, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -548,9 +1378,21 @@
       "id": 8,
       "type": "timeseries",
       "title": "All API Latency P50 / P95 / P99 (ms)",
-      "gridPos": { "x": 12, "y": 41, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -564,8 +1406,16 @@
       "id": 9,
       "type": "table",
       "title": "Per-Endpoint Health & Latency Breakdown",
-      "gridPos": { "x": 0, "y": 48, "w": 24, "h": 6 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -580,14 +1430,27 @@
       "type": "row",
       "title": "Upstream Music Providers & Search Quality",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 54, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 20,
       "type": "table",
       "title": "Upstream Provider Cache, Results & Latency",
-      "gridPos": { "x": 0, "y": 55, "w": 14, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 14,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -601,8 +1464,16 @@
       "id": 21,
       "type": "timeseries",
       "title": "Search Quality Over Time (OK / Partial / Empty)",
-      "gridPos": { "x": 14, "y": 55, "w": 10, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 14,
+        "y": 60,
+        "w": 10,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -617,15 +1488,32 @@
       "type": "row",
       "title": "Traffic, Pairing Funnel & WebSocket Disconnects",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 62, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 10,
       "type": "timeseries",
       "title": "Real-Time QPS by Event (1m avg)",
-      "gridPos": { "x": 0, "y": 63, "w": 8, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -639,9 +1527,21 @@
       "id": 11,
       "type": "timeseries",
       "title": "Errors, Rejections & Rate Limits (429 / 4xx / 5xx)",
-      "gridPos": { "x": 8, "y": 63, "w": 8, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short" } },
+      "gridPos": {
+        "x": 8,
+        "y": 68,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -655,8 +1555,16 @@
       "id": 22,
       "type": "table",
       "title": "WebSocket Disconnect Codes (1000/1006/1008/1009)",
-      "gridPos": { "x": 16, "y": 63, "w": 8, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 16,
+        "y": 68,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -671,14 +1579,27 @@
       "type": "row",
       "title": "Room Dynamics & Geography",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 70, "w": 24, "h": 1 }
+      "gridPos": {
+        "x": 0,
+        "y": 75,
+        "w": 24,
+        "h": 1
+      }
     },
     {
       "id": 12,
       "type": "timeseries",
       "title": "Peak Active Rooms, Phones & Full Rooms (5m buckets)",
-      "gridPos": { "x": 0, "y": 71, "w": 12, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -693,8 +1614,16 @@
       "type": "table",
       "title": "Live Room Size Distribution",
       "description": "Breakdown of currently active rooms by connected phone count.",
-      "gridPos": { "x": 12, "y": 71, "w": 5, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 76,
+        "w": 5,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -708,8 +1637,16 @@
       "id": 14,
       "type": "table",
       "title": "Activity by Country",
-      "gridPos": { "x": 17, "y": 71, "w": 7, "h": 7 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 17,
+        "y": 76,
+        "w": 7,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",

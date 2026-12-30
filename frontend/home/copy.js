@@ -92,7 +92,7 @@ export const homeCopy = {
         headings: ['房间里的信息', '你的浏览器', '在线搜索与缓存', '第三方服务', '主动提交的反馈'],
         paragraphs: [
           '房间消息经加密转发。本站服务器不保存昵称、歌单、点歌历史或互动内容，也不建立用户档案。同一房间的成员能看到昵称和歌单。邀请链接含有房间密钥，请勿公开。',
-          '房主的浏览器在本机保存房间密钥、歌单和播放进度。解散即清除，最后一次操作后 1 小时过期。手机会记住昵称，重连凭据只在当前标签页暂存，收到解散或移除通知后清除。',
+          '房主的浏览器在本机保存房间密钥、歌单和播放进度。解散即清除，最后一次操作后 1 小时过期。若房主填写了自己的 YouTube API Key 或登录 Apple Music，均仅保存在本机浏览器，绝不上传服务器或同步给手机。手机会记住昵称，重连凭据只在当前标签页暂存，收到解散或移除通知后清除。',
           '输入时只在本机筛选。点推荐、点「搜索」或按回车，大屏会直接或经本站接口将关键词发给搜索服务。固定推荐的结果可在大屏内存中复用一小时。推荐图片由 QQ 音乐提供，浏览器可缓存。本站临时缓存部分搜索的关键词和结果，供所有房间共用，不关联用户或房间。YouTube 搜索缓存有效期为 24 小时，Apple Music 为 6 小时，空结果的有效期更短。',
           '我们匿名统计连接次数与时长、搜索与播放结果（仅含音源与错误码）、歌词命中、限流和错误。统计项不含房间号、昵称、歌名、搜索词或邀请链接。Cloudflare 托管本站并中转加密消息，可能记录 IP 地址和连接时间，并可能提供无 Cookie 的页面访问统计。为防止滥用，本站按 IP 地址短时统计请求次数。封面和播放平台可收到内容编号和 IP 地址。开启同步歌词后，大屏可能向 LRCLIB 发送歌名和歌手名。',
           '提交反馈后，正文和你选填的姓名、邮箱会保留在开发者邮箱中。反馈表单不会自动附上昵称或邀请链接。',
@@ -198,7 +198,7 @@ export const homeCopy = {
         ],
         paragraphs: [
           'Our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. People in your room can see nicknames and the queue. Keep invite links private because they contain the room key.',
-          'The host browser saves the room key, queue and playback position locally. Dissolving the room clears this record. It expires 1 hour after the last user action. Your phone remembers your nickname. The reconnect token stays in the current tab and is cleared when the phone receives a room closure or removal notice.',
+          'The host browser saves the room key, queue and playback position locally. Dissolving the room clears this record. It expires 1 hour after the last user action. Any optional YouTube API key or Apple Music sign-in stays in the host browser only and is never sent to our server or phones. Your phone remembers your nickname. The reconnect token stays in the current tab and is cleared when the phone receives a room closure or removal notice.',
           'Typing filters songs locally. When you select a recommendation, tap Search or press Enter, the big screen sends keywords to search providers directly or through our API. The host can reuse results for preset recommendations in memory for one hour. Your browser can cache recommendation images from QQ Music. Our shared cache stores keywords and some search results without linking them to a person or room. YouTube results are cached for 24 hours and Apple Music results for 6 hours. Empty results expire sooner.',
           'We record anonymous counts and durations for connections, search and playback outcomes (source and error code only), lyrics hits, rate limits and errors. These metrics exclude room numbers, nicknames, song titles, queries and invitations. Cloudflare hosts the site, relays encrypted messages (and may log IP addresses and connection times), and may provide cookie-free page visit analytics. We briefly count requests by IP address to limit abuse. Cover and playback providers can receive content IDs and IP addresses. With synced lyrics enabled, the big screen may send the song title and artist to LRCLIB.',
           'The developer’s inbox keeps the message and any name or email address you choose to include. The form does not automatically attach your nickname or invite link.',

@@ -191,7 +191,21 @@ HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
 
 页面、房主浏览器里的队列 Worker 和边缘服务之间通过 `shared/` 复用代码。[依赖检查](test/architecture.test.mjs)会读取打包器解析出的导入关系。修改列表或播放状态的显示时，分别查看 [song-list.js](frontend/room/song-list.js) 和 [playback-view.js](frontend/room/playback-view.js)。新增搜索来源时，在 [backend/services/](backend/services/) 中实现平台查询，由 [media.js](backend/services/media.js) 合并结果。
 
-要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
+要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`（模板见 [env.example](env.example)）。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。房主也可以直接在网页端「房间设置 → 音乐来源 → 扩展 YouTube 搜索（可选）」填写自己的免费 Key——仅保存在本机浏览器并直连 Google API，不经由本站服务器。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
+
+### 扩展 YouTube 搜索：加与不加 `YOUTUBE_API_KEY` 的区别
+
+| 对比项 | 不加（默认开箱即用） | 加上免费 `YOUTUBE_API_KEY` |
+| --- | --- | --- |
+| **需要配置** | 零配置 | 约 3 分钟免费申请 Google Cloud Key（无需付费） |
+| **曲库覆盖** | 内置曲库 + Karaoke Nerds + VocaDB + 维基百科（热门歌与英文伴奏齐全，冷门或刚出的新歌可能搜不到） | **全网 YouTube 视频均可搜到**，华语/日韩/冷门新歌与伴奏覆盖率大幅提升 |
+| **每日配额** | **无每日上限** | Google 免费送 **10,000 点/天**（未命中缓存约 50 个新歌名/天；命中 24h 缓存不扣额度；用完自动回退公开目录，不扣费） |
+| **播放限制** | 相同（YouTube 播放本身免费不限量） | 相同 |
+
+**免费申请步骤**：
+1. 打开 [Google Cloud Console — YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com)，登录 Google 账号、新建项目并点击「启用」。
+2. 在左侧进入「API 和服务 → 凭据 → 创建凭据 → API 密钥」，复制生成的密钥。
+3. **网页直接使用**：贴到大屏「房间设置 → 音乐来源 → 扩展 YouTube 搜索（可选）」（建议在 Google 后台限制该密钥仅允许你的站点域名和 `YouTube Data API v3`）；**自建服务端使用**：复制到 `.env` 的 `YOUTUBE_API_KEY=` 或 Cloudflare Worker Secret 中。
 
 自建站点如需接收反馈，请配置服务端邮件绑定 `FEEDBACK_MAIL`、已验证的发件地址 `FEEDBACK_FROM`、收件地址密钥 `FEEDBACK_TO` 和限流绑定 `FEEDBACK_LIMIT`。缺少配置时不会发送邮件。
 

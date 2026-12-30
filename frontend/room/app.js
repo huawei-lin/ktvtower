@@ -44,6 +44,7 @@ import { createApple } from './apple.js'
 import { createVideo } from './video.js'
 import { presentation, install } from './live.js'
 import { reportEvent } from './telemetry.js'
+import { clearYouTubeKey, loadYouTubeKey, saveYouTubeKey } from './youtube.js'
 
 function paint() {
   const land = $('land')
@@ -1584,14 +1585,60 @@ $('settings').onclick =
       }
       function updateSources() {
         stopSearches()
-        enabled = Array.from(panel.querySelectorAll('input:checked'), (el) => el.value).filter(
-          (p) => p !== 'am' || apple.authorized
-        )
+        enabled = Array.from(
+          panel.querySelectorAll('input[type=checkbox]:checked'),
+          (el) => el.value
+        ).filter((p) => p !== 'am' || apple.authorized)
         if (apple.authorized) session.data.appleOff = !enabled.includes('am')
         session.data.enabled = enabled.filter((p) => p !== 'am')
         session.touch()
         broadcast({ type: 'sources', enabled })
       }
+      const ytKeyInput = $('ytKey')
+      const ytKeySummary = $('ytKeySummary')
+      const ytKeyStatus = $('ytKeyStatus')
+      const saveYtBtn = $('saveYtKey')
+      const clearYtBtn = $('clearYtKey')
+      let ytKeyMessage = ''
+      function syncYouTubeKeyUI() {
+        const savedKey = loadYouTubeKey()
+        ytKeyInput.value = savedKey
+        clearYtBtn.hidden = !savedKey
+        label(ytKeySummary, savedKey ? '扩展 YouTube 搜索（已启用）' : '扩展 YouTube 搜索（可选）')
+        const message =
+          ytKeyMessage || (savedKey ? '已保存在本机浏览器，搜索时直连 YouTube 官方接口。' : '')
+        ytKeyStatus.hidden = !message
+        ytKeyStatus.classList.toggle('ytKeySaved', !!savedKey && !ytKeyMessage)
+        label(ytKeyStatus, message)
+      }
+      saveYtBtn.onclick = () => {
+        const raw = ytKeyInput.value.trim()
+        if (!raw) {
+          clearYouTubeKey()
+          ytKeyMessage = ''
+          stopSearches()
+          syncYouTubeKeyUI()
+          toast('已清除本机 YouTube API Key')
+          return
+        }
+        if (!saveYouTubeKey(raw)) {
+          ytKeyMessage = '密钥格式无效，请粘贴完整的 YouTube Data API v3 Key。'
+          syncYouTubeKeyUI()
+          return
+        }
+        ytKeyMessage = ''
+        stopSearches()
+        syncYouTubeKeyUI()
+        toast('已保存本机 YouTube API Key')
+      }
+      clearYtBtn.onclick = () => {
+        clearYouTubeKey()
+        ytKeyMessage = ''
+        stopSearches()
+        syncYouTubeKeyUI()
+        toast('已清除本机 YouTube API Key')
+      }
+      syncYouTubeKeyUI()
       appleLogin.onclick = async () => {
         appleError = ''
         appleLogin.disabled = true
@@ -1633,21 +1680,18 @@ $('settings').onclick =
       restoreApple(() => {
         if (appleStatus.isConnected) syncAppleUI()
       })
-      panel.ontoggle = () => {
-        if (panel.open)
-          lookup('sources')
-            .then((info) => {
-              hasJamendo = !!info.jamendo
-              hasApple = !!info.apple
-              if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
-              syncAppleUI()
-              restoreApple(() => {
-                if (appleStatus.isConnected) syncAppleUI()
-              })
-            })
-            .catch(() => {})
-      }
-      for (const input of panel.querySelectorAll('input')) {
+      lookup('sources')
+        .then((info) => {
+          hasJamendo = !!info.jamendo
+          hasApple = !!info.apple
+          if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
+          if (appleStatus.isConnected) syncAppleUI()
+          restoreApple(() => {
+            if (appleStatus.isConnected) syncAppleUI()
+          })
+        })
+        .catch(() => {})
+      for (const input of panel.querySelectorAll('input[type=checkbox]')) {
         input.checked = enabled.includes(input.value) && (input.value !== 'am' || apple.authorized)
         input.onchange = updateSources
       }
