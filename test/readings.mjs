@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
-import { identify, mockArt, openPlayer, closePlayer } from './phone.mjs'
+import { identify, mockArt, openPlayer, closePlayer, expandControls } from './phone.mjs'
 import { mockCatalog } from './silence.mjs'
 
 const site = process.env.TEST_SITE || 'https://127.0.0.1:8848/'
@@ -124,6 +124,7 @@ try {
     await host.locator('#title').filter({ hasText: name }).waitFor()
     await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
     await openPlayer(phone)
+    await expandControls(phone)
     await phone.click('[data-cmd=play]')
     await host.waitForFunction(() => document.querySelector('audio').paused)
     await closePlayer(phone)
@@ -131,6 +132,7 @@ try {
   }
   async function next() {
     await openPlayer(phone)
+    await expandControls(phone)
     await phone.tap('[data-cmd=next]')
     await closePlayer(phone)
   }

@@ -76,6 +76,9 @@ export function frameURL(id, origin, start = 0, autoplay = true) {
   url.search = new URLSearchParams({
     enablejsapi: 1,
     playsinline: 1,
+    controls: 0,
+    disablekb: 1,
+    iv_load_policy: 3,
     origin,
     rel: 0,
     start: Math.floor(start),

@@ -121,6 +121,20 @@ export function roomSettings(hasTrack) {
           aria-labelledby="sharedTitle"
           aria-describedby="permissionHint"
       /></label>
+      <label class="bar" id="interactionSetting" hidden
+        ><span
+          ><span id="allowInteractionsTitle">允许互动</span>
+          <small class="help" id="interactionsHint"
+            >仅限 Apple Music。关闭后停用弹幕、表情特效和音效，并清空当前和排队中的互动。</small
+          >
+        </span>
+        <input
+          type="checkbox"
+          id="allowInteractions"
+          aria-labelledby="allowInteractionsTitle"
+          aria-describedby="interactionsHint"
+        />
+      </label>
       <label class="bar"
         ><span
           ><span id="allowNewTitle">允许新成员加入</span>

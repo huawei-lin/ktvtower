@@ -102,8 +102,20 @@ export function renderHint({ video, apple, error, paused, current }) {
 
 export function renderControls(current, browsing, canControl) {
   const hidden = !current || !!browsing
-  $('reactions').hidden = hidden
-  $('remote').hidden = hidden || !canControl
+  $('controlGroup').hidden = hidden || !canControl
+  if ($('controlGroup').hidden) expandControls(false)
+}
+
+export function expandControls(open) {
+  $('toggleControls').setAttribute('aria-expanded', String(open))
+  $('remote').hidden = !open
+}
+
+export function renderPhoneNext(track, name) {
+  $('phoneNext').hidden = !track
+  $('phoneNextTitle').textContent = track?.title ?? ''
+  if (track) label($('phoneNextBy'), ' · 来自 {0}', name)
+  else $('phoneNextBy').textContent = ''
 }
 
 export function renderPhonePlayback(msg, current, canControl) {
@@ -133,7 +145,9 @@ export function renderPhonePlayback(msg, current, canControl) {
       title.replaceChildren(name, small)
     } else title.textContent = name
   }
-  $('mobileLine').textContent = msg.browsing || msg.idle || msg.status ? tr(msg.lyric) : msg.lyric
+  const status = msg.browsing || msg.idle || msg.status
+  $('mobileLine').classList.toggle('synced', !!msg.sheet && !status)
+  $('mobileLine').textContent = status ? tr(msg.lyric) : msg.lyric
   renderPhoneTime(msg)
   $('playLabel').textContent = tr(msg.paused ? '继续' : '暂停')
   icon($('playIcon'), msg.paused ? 'Play' : 'Pause', $('playLabel').textContent)

@@ -1,10 +1,12 @@
+import { mockApple, loginApple } from './music-kit.mjs'
+import { checkDanmaku } from './danmaku.mjs'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
 import { mkdir } from 'node:fs/promises'
 import { mockCatalog } from './silence.mjs'
-import { identify, mockArt, openPlayer, closePlayer } from './phone.mjs'
+import { identify, mockArt, openPlayer, closePlayer, expandControls } from './phone.mjs'
 import { observe } from './controls.mjs'
 import { reactions } from '../frontend/room/reactions.js'
 
@@ -50,6 +52,17 @@ async function device(mobile = false) {
 }
 async function room() {
   const host = await device()
+  await mockApple(host)
+  await host.route('**/api/search', (r) =>
+    r.fulfill({
+      json: {
+        tracks: [
+          { id: 'am:10001', title: '互动测试甲', artist: '测试歌手' },
+          { id: 'am:10002', title: '互动测试乙', artist: '测试歌手' },
+        ],
+      },
+    })
+  )
   await host.goto(url)
   await host.click('#createRoom')
   await host.waitForSelector('#pinCode:visible')
@@ -88,6 +101,9 @@ try {
   await openPlayer(phone)
   assert.ok(await phone.isHidden('#reactions'))
   assert.ok(await phone.isHidden('#remote'))
+  assert.ok(await phone.isHidden('#toggleControls'))
+  assert.ok(await phone.isHidden('#commentForm'))
+  assert.ok(await phone.isHidden('#phoneNext'))
   assert.equal(await phone.textContent('#phoneRoom'), await host.textContent('#roomNumber'))
   await phone.keyboard.press('Escape')
   await phone.waitForSelector('#panel', { state: 'hidden' })
@@ -99,6 +115,7 @@ try {
   await phone.waitForTimeout(500)
   const baseline = traffic.get(second).received
   await openPlayer(phone)
+  assert.ok(await phone.isHidden('#interactions'))
   await phone.waitForFunction(() => document.querySelector('#phoneProgress').value >= 2)
   assert.equal(traffic.get(second).received, baseline, 'a phone browsing songs needs no clock')
   await phone.evaluate(() => {
@@ -131,7 +148,9 @@ try {
     'Passed: 21 s idle without WebSocket traffic, demand-only playback and foreground resume'
   )
   await second.tap('#lyricsTab')
-  await second.locator('#phoneLyrics strong').filter({ hasText: '标记 2' }).waitFor()
+  // The initial tick can render the same line before the requested sheet arrives.
+  // Measure unsolicited clock traffic only after the sheet response is complete.
+  await second.locator('#phoneLyrics.full strong').filter({ hasText: '标记 2' }).waitFor()
   const reading = traffic.get(second).received
   await second.waitForTimeout(2100)
   assert.equal(traffic.get(second).received, reading, 'no ticks within a long lyric line')
@@ -157,11 +176,55 @@ try {
   assert.equal(await phone.inputValue('#search'), '周杰伦')
   assert.equal(await phone.evaluate(() => scrollY), scroll)
   assert.ok(await phone.isVisible('#pick[aria-current=page]'))
+  await loginApple(host)
+  await host.click('#settings')
+  assert.ok(await host.isHidden('#interactionSetting'))
+  await host.uncheck('#sourceYT')
+  await host.click('#close')
+  await phone.fill('#search', '互动测试')
+  await phone.press('#search', 'Enter')
+  for (const name of [/点歌 互动测试甲 .*Apple Music/, /点歌 互动测试乙 .*Apple Music/])
+    await phone.getByRole('button', { name }).tap()
+  await phone.getByText('已点 3').waitFor()
+  for (const title of ['测试乙', '互动测试甲 · 测试歌手']) {
+    await host.evaluate(() => {
+      document.querySelector('audio').currentTime = 49.95
+    })
+    await host.waitForFunction(
+      (text) => document.querySelector('#title').textContent === text,
+      title
+    )
+    if (title === '测试乙')
+      await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
+  }
   await phone.click('#recommend')
   await phone.click('.pickTabs button:text-is("歌曲")')
   await phone.waitForSelector('#toast', { state: 'hidden' })
   await openPlayer(phone)
-  await phone.locator('#phoneNext').filter({ hasText: '测试乙' }).waitFor()
+  await phone.locator('#phoneNext').filter({ hasText: '互动测试乙' }).waitFor()
+  await phone.waitForSelector('#commentText:enabled')
+  await phone.locator('#mobileLine').filter({ hasText: '标记 2' }).waitFor()
+  await phone.waitForFunction(() => !document.querySelector('#panel').getAnimations().length)
+  const toggle = phone.locator('#toggleControls')
+  assert.ok(await phone.isHidden('#remote'))
+  const box = await toggle.boundingBox()
+  const tapToggle = () => phone.touchscreen.tap(box.x + box.width - 30, box.y + box.height / 2)
+  await tapToggle()
+  assert.ok(await phone.isVisible('#remote'))
+  assert.ok(Math.abs((await toggle.boundingBox()).y - box.y) < 2)
+  await tapToggle()
+  assert.ok(await phone.isHidden('#remote'))
+  await toggle.press('Enter')
+  assert.ok(await phone.isVisible('#remote'))
+  await toggle.press('Space')
+  assert.ok(await phone.isHidden('#remote'))
+  assert.equal(await host.textContent('#mvTitle'), '互动测试甲')
+  assert.ok(
+    await host.evaluate(
+      () => window.MusicKit.getInstance().playbackState === window.MusicKit.PlaybackStates.playing
+    )
+  )
+  await expandControls(phone)
   for (const [width, height] of [
     [320, 568],
     [667, 375],
@@ -176,9 +239,18 @@ try {
       const panel = document.querySelector('#panel')
       const r = panel.getBoundingClientRect()
       const buttons = [...panel.querySelectorAll('#reactions button')]
+      const bounds = (id) => panel.querySelector(id).getBoundingClientRect()
+      const size = (id) => parseFloat(getComputedStyle(panel.querySelector(id)).fontSize)
       return (
         Math.abs(r.bottom - innerHeight) < 2 &&
         panel.scrollWidth <= panel.clientWidth + 1 &&
+        bounds('#mobileSong').bottom <= bounds('#mobileLine').top &&
+        bounds('#mobileLine').bottom <= bounds('#phoneTime').top &&
+        bounds('#phoneTime').bottom <= bounds('#phoneNext').top &&
+        bounds('#phoneNext').bottom <= bounds('#controlGroup').top &&
+        bounds('#commentText').bottom <= bounds('#reactions').top &&
+        size('#mobileLine') >= 19 &&
+        size('#phoneNextTitle') > size('#phoneNextBy') &&
         buttons.length === 6 &&
         buttons.every(
           (b) => b.offsetTop === buttons[0].offsetTop && b.offsetWidth >= 44 && b.offsetHeight >= 44
@@ -205,6 +277,7 @@ try {
   await host.uncheck('#shared')
   await host.click('#close')
   await phone.waitForSelector('#remote', { state: 'hidden' })
+  assert.ok(await phone.isHidden('#toggleControls'))
   await openPlayer(second)
   const triggered = []
   for (const [kind, [icon, label]] of Object.entries(reactions)) {
@@ -214,17 +287,19 @@ try {
     await host.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
     await button.tap()
     await host.waitForSelector('#audience[data-kind=' + kind + ']')
-    assert.equal(await host.textContent('#audience strong'), icon + ' 互动甲')
+    const badge = host.locator('#danmaku [data-effect=' + kind + ']').last()
+    assert.equal(await badge.textContent(), '互动甲' + icon)
+    assert.equal(await host.locator('#audience strong').count(), 0)
+    const startX = (await badge.boundingBox()).x
+    await host.waitForTimeout(120)
+    assert.ok((await badge.boundingBox()).x < startX)
     assert.equal(await phone.locator('#reactions button:disabled').count(), 6)
     assert.ok(
       (await host.locator('#audience span').count()) >= 20,
       kind + ' must produce particles'
     )
     if (reduced) {
-      assert.equal(
-        await host.locator('#audience strong').evaluate((b) => getComputedStyle(b).animationName),
-        'none'
-      )
+      assert.equal(await badge.evaluate((b) => getComputedStyle(b).animationName), 'none')
       assert.ok(
         await host
           .locator('#audience span')
@@ -249,9 +324,13 @@ try {
       })
     }
     await host.waitForSelector('#audience', { state: 'detached' })
-    assert.ok(await host.evaluate(() => !document.querySelector('audio').paused))
-    assert.equal(await host.textContent('#title'), '测试甲')
-    assert.equal(await host.textContent('#upNext'), '测试乙')
+    assert.ok(
+      await host.evaluate(
+        () => window.MusicKit.getInstance().playbackState === window.MusicKit.PlaybackStates.playing
+      )
+    )
+    assert.equal(await host.textContent('#mvTitle'), '互动测试甲')
+    assert.equal(await host.textContent('#mvNext'), '互动测试乙')
   }
   for (const page of [other.host, phone, second]) {
     assert.deepEqual(await page.evaluate(() => window.effects), [])
@@ -267,6 +346,8 @@ try {
   await host.click('#localSkip')
   await host.waitForSelector('#audience', { state: 'detached' })
   await second.locator('#mobileSong').filter({ hasText: '测试乙' }).waitFor()
+  await host.unroute('**/effects/clap.wav')
+  await checkDanmaku(host, connect, phone, second, other.host)
   assert.deepEqual(errors, [])
   console.log(
     'Passed: bottom sheet, outside tap, six single-row reactions, audio playback, reduced motion and room isolation'

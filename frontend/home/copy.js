@@ -69,6 +69,12 @@ export const homeCopy = {
         ],
       },
       {
+        summary: '怎么发弹幕？',
+        paragraphs: [
+          '仅在播放 Apple Music 且房主允许互动时可用。播放 YouTube 时会显示灰色入口和原因。点手机底栏中央的声波按钮。直接点表情会播放特效。先点输入框就能组合文字和表情，点「发送」一起发出。只发同一种表情时，发得越多，特效越密集。弹幕带昵称在大屏上从右向左滚动，房主可在房间权限里关闭「允许互动」，同时停用弹幕、表情特效和音效。',
+        ],
+      },
+      {
         summary: '可以同时开多个房间吗？',
         paragraphs: [
           '每台电脑可开一个房间。各房间的邀请、歌单和播放控制相互独立。刷新或关闭大屏网页会中断连接。',
@@ -166,6 +172,12 @@ export const homeCopy = {
         summary: "What if an MV won't play?",
         paragraphs: [
           'If the browser blocks autoplay, click play inside the big-screen video. If a platform restricts playback by region or permissions, choose another version on your phone.',
+        ],
+      },
+      {
+        summary: 'How do I send live comments?',
+        paragraphs: [
+          'Live comments and emoji reactions are available only during Apple Music playback when the host allows interactions. During YouTube playback, the controls are disabled with an explanation. Tap the waveform in the middle of the bottom bar. Tap an emoji to react, or tap the field first to combine text and emoji, then tap Send. Repeating one emoji on its own makes the effect denser. Comments scroll right to left with your nickname. The host can turn off Allow interactions in room permissions to stop comments, emoji effects and sounds.',
         ],
       },
       {

@@ -1,4 +1,4 @@
-import { openPlayer, closePlayer, identify, mockArt } from './phone.mjs'
+import { openPlayer, closePlayer, expandControls, identify, mockArt } from './phone.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import jsQR from 'jsqr'
@@ -143,6 +143,7 @@ try {
   await host.waitForSelector('#upgrade:visible')
   assert.equal(partial, false)
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.tap('[data-cmd=play]')
   await phone.getByText('已暂停', { exact: true }).waitFor()
   await closePlayer(phone)
@@ -160,6 +161,7 @@ try {
   })
   await phone.tap('#pick')
   await openPlayer(phone)
+  await expandControls(phone)
   await phone.tap('[data-cmd=next]')
   await closePlayer(phone)
   await host.waitForFunction(() => !!window.finishClose)
@@ -177,6 +179,7 @@ try {
     )
   })
   await openPlayer(phone)
+  await expandControls(phone)
   await Promise.all([host.waitForEvent('load'), phone.tap('[data-cmd=next]')])
   assert.equal(await host.evaluate(() => sessionStorage.getItem('closedBeforeReload')), '1000')
   await host.waitForSelector('#pinCode:visible')
