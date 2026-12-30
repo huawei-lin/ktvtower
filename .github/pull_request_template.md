@@ -32,6 +32,14 @@ For UI work, reference the prior mockups and redacted results. Check all reposit
 - [ ] I checked the applicable contribution rules, regression tests and bilingual documentation.
 - [ ] I checked the diff for credentials, personal data, invitations and unauthorized media.
 
+## Responsive layout evidence
+
+<!-- For UI changes list the tested sizes and key states, including 320x568 phones, 667x375 landscape,
+768x1024 and 1024x768 tablets, 1280x720 desktop and 1920x1080 TV. Report actual results for both
+languages, long text, overlap, scrolling, hit targets, keyboard focus and rotation. Describe redacted
+screenshot review and regression coverage. Separate browser emulation, hardware and untested cases.
+For other changes explain why layout is unaffected. -->
+
 ## Risks and rollback
 
 <!-- What remains unverified? Describe failure modes, monitoring and how to revert safely. -->

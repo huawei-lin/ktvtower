@@ -1,3 +1,4 @@
+import { checkPlaybackLayout } from './viewports.mjs'
 import { mockMusicKit } from './music-kit.mjs'
 import { openPlayer, closePlayer, expandControls } from './phone.mjs'
 import { stageRelease, applyRelease } from './release.mjs'
@@ -1020,6 +1021,11 @@ try {
   await host.click('#roomEn')
   await phone.getByText('Connected', { exact: true }).waitFor()
   assert.equal(await host.getAttribute('#videoInfo', 'aria-label'), 'Playback')
+  await openPlayer(phone)
+  await phone.locator('#reactionHint').filter({ hasText: 'YouTube player rules' }).waitFor()
+  await expandControls(phone)
+  await checkPlaybackLayout(phone, 'youtube')
+  await closePlayer(phone)
   assert.ok(await host.evaluate((prev) => prev === document.querySelector('iframe'), originalFrame))
   await host.click('#roomZh')
   await host.click('#close')
@@ -1055,6 +1061,10 @@ try {
   await host.setViewportSize({ width: 1568, height: 759 })
   await host.emulateMedia({ reducedMotion: 'reduce' })
   await checkYoutube(playingFrame)
+  await checkPlaybackLayout(phone, 'youtube')
+  await expandControls(phone)
+  await checkPlaybackLayout(phone, 'youtube')
+  await phone.click('#toggleControls')
   await phone.locator('#panel').screenshot({
     path: 'test-results/youtube-disabled.png',
     mask: [phone.locator('#phoneRoom')],

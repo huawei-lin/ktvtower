@@ -28,6 +28,7 @@ test('contribution guides cover the same behaviors, tests and required checks', 
   })
   assert.deepEqual(tests[0], tests[1])
   assert.ok(template.includes('npm run test:all'))
+  assert.ok(template.includes('## Responsive layout evidence'))
   for (const [file, job] of [
     ['regression', 'KTV full regression'],
     ['review', 'KTV review policy'],
@@ -55,6 +56,10 @@ test('English PR evidence is mandatory in each section even with all boxes check
     template,
     template.replaceAll('[ ]', '[x]'),
     sample.body.replace('## Changes', '## Other'),
+    sample.body.replace(
+      '## Responsive layout evidence\n\nVerified on a test device.',
+      '## Responsive layout evidence'
+    ),
     sample.body.replace('Verified on a test device.', 'TBD'),
     sample.body.replace('Verified on a test device.', '修复了问题'),
   ])

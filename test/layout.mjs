@@ -1,3 +1,4 @@
+import { sizes } from './viewports.mjs'
 import { mockCatalog } from './silence.mjs'
 import { mockArt } from './phone.mjs'
 import { observe } from './controls.mjs'
@@ -15,18 +16,6 @@ const p = await browser.newPage({ ignoreHTTPSErrors: new URL(url).hostname === '
 await observe(p)
 await mockArt(p)
 const failures = []
-const sizes = [
-  [320, 568],
-  [360, 640],
-  [390, 844],
-  [430, 932],
-  [667, 375],
-  [768, 1024],
-  [1024, 768],
-  [1280, 720],
-  [1440, 900],
-  [1920, 1080],
-]
 const snap = async (label) =>
   p.screenshot({ path: 'test-results/' + label + '.png', mask: [p.locator('#pinCode')] })
 async function inspect(area, selectors) {

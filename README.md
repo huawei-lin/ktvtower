@@ -262,6 +262,8 @@ npm run build
 npx wrangler dev --config wrangler.example.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
 ```
 
+界面改动按[统一尺寸表](test/viewports.mjs)验证窄屏、横屏、平板、电脑和电视，在 PR 的 `Responsive layout evidence` 一节记录实测结果和未覆盖范围。非界面改动说明为何不影响布局。
+
 在第二个终端运行 `npm run test:all`。测试会创建临时房间，覆盖多设备配对、权限、队列冲突、断线、过期、布局及控件交互。外部播放器和搜索使用模拟响应。另可运行 `node test/covers.mjs` 联网验证公开元数据和真实封面，此检查会拦截音视频和播放器请求。
 
 ## 许可
