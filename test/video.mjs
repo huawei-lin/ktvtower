@@ -1,4 +1,4 @@
-import { checkPlaybackLayout } from './viewports.mjs'
+import { checkPlaybackLayout, sizes as viewports } from './viewports.mjs'
 import { mockMusicKit } from './music-kit.mjs'
 import { openPlayer, closePlayer, expandControls } from './phone.mjs'
 import { stageRelease, applyRelease } from './release.mjs'
@@ -300,8 +300,12 @@ try {
   await phone.locator('#playLabel').filter({ hasText: '继续' }).waitFor()
   await closePlayer(phone)
   await phone.click('#recommend')
-  await phone.getByText('精选 MV').waitFor()
-  await checkPicks(20)
+  const tabs = phone.locator('.pickTabs button')
+  assert.deepEqual(await tabs.allTextContents(), ['歌曲', '歌手'])
+  assert.equal(await tabs.first().getAttribute('aria-pressed'), 'true')
+  assert.equal(await phone.textContent('.pickGroups [aria-pressed=true]'), 'KTV 必唱')
+  assert.equal(await phone.locator('.pickNames button').count(), 12)
+  assert.equal(await phone.locator('#songs .row').count(), 0)
   await phone.waitForSelector('#toast', { state: 'hidden' })
   const tab = (name) => phone.locator('.pickTabs').getByText(name, { exact: true })
   const category = (name) => phone.locator('.pickGroups').getByText(name, { exact: true })
@@ -319,10 +323,12 @@ try {
   }
   assert.deepEqual(queries, [])
   deferSearch()
-  await phone.locator('button.meta').filter({ hasText: '晴天' }).click()
+  await phone.locator('.pickNames button').filter({ hasText: '晴天' }).click()
   assert.equal(await phone.inputValue('#search'), '晴天')
   assert.equal(await phone.locator('#songs strong').getByText('晴天', { exact: true }).count(), 1)
   await finishSearch('晴天')
+  assert.equal(await phone.locator('button.meta').count(), 0)
+  assert.ok(await phone.isHidden('#queueCount'))
   await phone.click('#recommend')
   for (const [type, groups] of Object.entries(collections)) {
     await tab(type).click()
@@ -382,6 +388,7 @@ try {
   await host.click('#roomEn')
   await phone.locator('.pickGroups [aria-pressed=true]').filter({ hasText: 'Classics' }).waitFor()
   await checkDecades()
+  assert.deepEqual(await tabs.allTextContents(), ['Songs', 'Artists'])
   assert.deepEqual(await phone.locator('.pickNames button').allTextContents(), secondPage)
   await phone.click('#previousPicks')
   await phone.click('#nextPicks')
@@ -431,15 +438,16 @@ try {
   await phone.locator('.pickArt').first().locator('img').waitFor({ state: 'detached' })
   assert.equal(await phone.locator('.pickArt').first().getAttribute('data-initial'), '周')
   simulateMissing = false
-  for (const [width, height] of [
-    [320, 568],
-    [667, 375],
-    [768, 1024],
-    [1440, 900],
-    [1920, 1080],
-    [390, 844],
-  ]) {
+  for (const [width, height] of viewports) {
     await phone.setViewportSize({ width, height })
+    const [songsTab, artistsTab] = await tabs.evaluateAll((buttons) =>
+      buttons.map((b) => b.getBoundingClientRect().toJSON())
+    )
+    assert.equal(songsTab.top, artistsTab.top)
+    assert.ok(Math.abs(songsTab.width - artistsTab.width) < 1)
+    const strip = await phone.locator('.pickTabs').boundingBox()
+    assert.ok(artistsTab.width > strip.width * 0.45)
+    assert.ok(songsTab.height >= 44 && artistsTab.height >= 44)
     assert.ok(
       await phone.locator('#mobile .tabs button').evaluateAll(
         (buttons) =>
@@ -501,8 +509,18 @@ try {
       )
     }
   }
-  await tab('精选 MV').click()
-  await checkPicks(20)
+  await phone.setViewportSize({ width: 390, height: 844 })
+  await phone.click('#pick')
+  await phone.click('[data-mode=mv]')
+  await checkPicks(18)
+  await phone.click('#more')
+  await checkPicks(42)
+  assert.equal(await phone.locator('#songs button.meta, .pickTabs').count(), 0)
+  await phone.locator('#songs strong').first().click()
+  assert.equal(await phone.inputValue('#search'), '')
+  assert.deepEqual(queries, [])
+  await phone.click('#recommend')
+  assert.equal(await category('欧美歌手').getAttribute('aria-pressed'), 'true')
   assert.ok(await phone.isHidden('#queueCount'))
   assert.ok((await phone.textContent('#mobileSong')).includes('测试乙'))
   await phone.click('#nickname')
@@ -589,6 +607,7 @@ try {
     await host.uncheck(selector)
     await host.check(selector)
   }
+  await phone.click('#pick')
   await host.uncheck('#sourceYT')
   await phone.waitForFunction(
     () => !document.querySelector('#songs').textContent.includes('YouTube')

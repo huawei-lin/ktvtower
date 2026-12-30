@@ -7,6 +7,7 @@ const details = new Set([
   'search',
   'sources',
   'feedback',
+  'host_access',
   'apple_token',
   'apple_search',
   'youtube',
@@ -69,6 +70,7 @@ const clientEvents = new Set([
   'queue_depth',
 ])
 const routeLabels = new Map([
+  ['/api/host-access', 'host_access'],
   ['/api/search', 'search'],
   ['/api/sources', 'sources'],
   ['/api/feedback', 'feedback'],

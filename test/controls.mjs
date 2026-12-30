@@ -39,7 +39,6 @@ export function verify() {
     'pickGroup',
     'pickSong',
     'pickArtist',
-    'pickMV',
     'clap',
     'cheer',
     'flower',

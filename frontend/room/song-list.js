@@ -41,7 +41,6 @@ function showEmpty(root, view, connected, ready, openSearch) {
           ? '暂无曲目，请搜索或检查音乐来源'
           : '正在加载曲库…'
         : '连接大屏后可查看曲库',
-    recommend: connected ? '当前来源暂无推荐 MV' : '连接大屏后可查看推荐',
     queue: '待播列表为空',
     history: '暂无已唱歌曲',
   }
@@ -83,21 +82,17 @@ export function renderSongs(
 ) {
   root.replaceChildren()
   if (!entries.length) return showEmpty(root, view, connected, state.ready, openSearch)
-  const browsing = view === 'library' || view === 'recommend'
+  const browsing = view === 'library'
   const tracks = browsing ? null : new Map(state.tracks.map((track) => [track.id, track]))
   const queue = new Set(state.queue.map((entry) => entry.id))
   for (const item of entries) {
     const row = document.createElement('div')
     row.className = 'row'
     const t = browsing ? item : tracks.get(item.id)
-    const meta = document.createElement(view === 'recommend' ? 'button' : 'div')
+    const meta = document.createElement('div')
     meta.className = 'meta'
     meta.innerHTML = '<strong></strong><small></small>'
     meta.querySelector('strong').textContent = t.title
-    if (view === 'recommend') {
-      meta.dataset.action = 'pickMV'
-      meta.onclick = () => openSearch(t.title)
-    }
     row.append(meta)
     const current = state.current?.id === item.id
     const queued = queue.has(item.id)

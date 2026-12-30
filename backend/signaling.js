@@ -1,3 +1,4 @@
+import { allowHost, hostAccess, reserveHost } from './host-access.js'
 import { clientEvent, count, countApi, recordClose, recordRoom, recordSession } from './usage.js'
 import { allowRequest } from './traffic.js'
 import { feedback } from './services/feedback.js'
@@ -43,6 +44,8 @@ export default {
           country,
           Date.now() - started
         )
+      if (path === '/api/host-access')
+        return countApi(path, await hostAccess(request, env), env, country, Date.now() - started)
       if (path === '/api/event') {
         const response = await clientEvent(request, env)
         if (response.status >= 400) countApi(path, response, env, country, Date.now() - started)
@@ -60,11 +63,26 @@ export default {
         return new Response(null, { status: 429, headers: { 'Retry-After': '60' } })
       return rejectSocket(4429)
     }
+    if (match[2] === 'host' && !(await allowHost(request, env, match[1]))) {
+      count('pair', 403, env, country, 'host')
+      return new Response(null, { status: 403 })
+    }
     return env.PAIRING.get(env.PAIRING.idFromName(match[1])).fetch(request)
   },
 }
 
 export class Pairing extends DurableObject {
+  // Only internal RPC on the separate host-limit namespace uses storage.
+  reserveHost(hasToken) {
+    return reserveHost(this.ctx.storage, hasToken)
+  }
+
+  async alarm() {
+    await this.ctx.storage.transaction(async (tx) => {
+      if (!(await tx.getAlarm())) await tx.delete('starts')
+    })
+  }
+
   fetch(request) {
     const match = route(request)
     if (!match) return new Response(null, { status: 404 })

@@ -185,9 +185,21 @@ try {
     ['[data-mode=mv]', '[data-mode=mv][aria-pressed=true]'],
   ]) {
     await lost.click(button)
+    if (button === '#recommend') {
+      // A tab last opened on the retired MV list has no saved category.
+      await lost.evaluate(() => {
+        const key = 'ktvtower.guest.v1'
+        const saved = JSON.parse(sessionStorage.getItem(key))
+        sessionStorage.setItem(key, JSON.stringify({ ...saved, collection: '', collectionPage: 0 }))
+      })
+    }
     await lost.reload()
     await restored()
     await lost.waitForSelector(expected)
+    if (button === '#recommend') {
+      await lost.waitForSelector('.pickGroups button[value="KTV 必唱"][aria-pressed=true]')
+      assert.equal(await lost.locator('.pickTabs button').count(), 2)
+    }
   }
   await lost.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })

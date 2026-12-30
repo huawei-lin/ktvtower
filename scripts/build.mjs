@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises'
 import { japaneseDictionary } from './japanese.mjs'
-import { deployment } from './deployment.mjs'
+import { deployment, hostCheckShell } from './deployment.mjs'
 import { seoTags, robotsTxt, sitemapXml } from './seo.mjs'
 import { routes } from '../frontend/routes.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
@@ -73,9 +73,12 @@ modules.set('chunk.js', modules.get(named('chunk')))
 const homeTemplate = await readFile('frontend/home/index.html', 'utf8')
 const stage = await readFile('frontend/room/stage.html', 'utf8')
 const template = await readFile('frontend/index.html', 'utf8')
-const shell = site
-  ? template.replace("connect-src 'self'", "connect-src 'self' wss://" + site.hostname)
-  : template
+const shell = hostCheckShell(
+  site
+    ? template.replace("connect-src 'self'", "connect-src 'self' wss://" + site.hostname)
+    : template,
+  site?.config.vars.KTV_TURNSTILE === '1'
+)
 const css =
   (await readFile('frontend/style.css', 'utf8')) +
   '\n' +
@@ -203,4 +206,6 @@ await cp('LICENSE', 'dist/LICENSE.txt')
 await cp('public/music', 'dist/music', { recursive: true })
 await cp('public/effects', 'dist/effects', { recursive: true })
 
-await writeFile('dist/version.json', JSON.stringify({ version, runtime, schema: 3, files }))
+// Changing the host handshake requires a fresh document and matching CSP.
+const schema = site?.config.vars.KTV_TURNSTILE === '1' ? 4 : 3
+await writeFile('dist/version.json', JSON.stringify({ version, runtime, schema, files }))

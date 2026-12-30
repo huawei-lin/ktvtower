@@ -7,7 +7,12 @@ const hostnamePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}
 
 // Build inputs are deliberately limited to public routing and binding metadata.
 // Runtime secrets must never enter the generated files or browser bundle.
-export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, WORKERS_CI: ci }) {
+export function deployment({
+  KTV_DEPLOY_CONFIG: raw,
+  WORKERS_CI_BRANCH: branch,
+  WORKERS_CI: ci,
+  KTV_TURNSTILE: guard,
+}) {
   if (raw === undefined && !ci && !branch) return null
   let input
   try {
@@ -29,6 +34,7 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
     !/^[1-9][0-9]{0,9}$/.test(namespace)
   )
     throw Error('Invalid KTV_DEPLOY_CONFIG fields')
+  if (guard !== undefined && !['0', '1'].includes(guard)) throw Error('Invalid KTV_TURNSTILE')
   const test = target === 'test'
   if ((ci || branch) && branch !== (test ? 'main' : 'stable'))
     throw Error('Unexpected deployment branch for KTV_DEPLOY_CONFIG')
@@ -63,6 +69,7 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
       { binding: 'METRICS', dataset: name.replaceAll('-', '_') + '_metrics' },
     ],
   }
+  if (guard === '1') config.vars.KTV_TURNSTILE = '1'
   if (test) {
     config.main = 'backend/test-site.js'
     config.assets = {
@@ -72,4 +79,14 @@ export function deployment({ KTV_DEPLOY_CONFIG: raw, WORKERS_CI_BRANCH: branch, 
     }
   }
   return { filename: 'wrangler.' + target + '.jsonc', config, hostname }
+}
+
+// Leave the open-source shell and its content security policy untouched by default.
+export function hostCheckShell(template, enabled) {
+  if (!enabled) return template
+  const origin = 'https://challenges.cloudflare.com'
+  return template
+    .replace('<body class="landing">', '<body class="landing" data-host-check>')
+    .replace('frame-src ', 'frame-src ' + origin + ' ')
+    .replace("script-src 'self'", "script-src 'self' " + origin)
 }
