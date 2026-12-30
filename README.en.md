@@ -276,7 +276,7 @@ npx wrangler dev --config wrangler.example.jsonc --local --local-protocol https 
 
 For UI changes, check narrow phones, landscape, tablets, desktops and TVs using the [shared viewport list](test/viewports.mjs). Record results and gaps under `Responsive layout evidence` in the PR. For other changes explain why layout is unaffected.
 
-In the second terminal, run `npm run test:all`. Tests create temporary rooms covering multi-device pairing, permissions, queue conflicts, disconnects, expiry, responsive layouts, and UI controls. External players and search use mocked responses. You can also run `node test/covers.mjs` to verify live public metadata and real cover art (media and player requests are blocked).
+In the second terminal, run `npm run test:all`. This includes `npm run test:worker`, which uses the pinned Wrangler package to run the host check in workerd with a local Siteverify fixture. No Cloudflare login or credentials are needed. Tests create temporary rooms covering multi-device pairing, permissions, queue conflicts, disconnects, expiry, responsive layouts, and UI controls. External players and search use mocked responses. You can also run `node test/covers.mjs` to verify live public metadata and real cover art (media and player requests are blocked).
 
 ## License
 

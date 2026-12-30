@@ -276,7 +276,7 @@ npx wrangler dev --config wrangler.example.jsonc --local --local-protocol https 
 
 界面改动按[统一尺寸表](test/viewports.mjs)验证窄屏、横屏、平板、电脑和电视，在 PR 的 `Responsive layout evidence` 一节记录实测结果和未覆盖范围。非界面改动说明为何不影响布局。
 
-在第二个终端运行 `npm run test:all`。测试会创建临时房间，覆盖多设备配对、权限、队列冲突、断线、过期、布局及控件交互。外部播放器和搜索使用模拟响应。另可运行 `node test/covers.mjs` 联网验证公开元数据和真实封面，此检查会拦截音视频和播放器请求。
+在第二个终端运行 `npm run test:all`。其中的 `npm run test:worker` 通过指定版本的 Wrangler 在 workerd 中测试建房校验，Siteverify 由本地服务模拟，无需登录 Cloudflare 或提供密钥。测试会创建临时房间，覆盖多设备配对、权限、队列冲突、断线、过期、布局及控件交互。外部播放器和搜索使用模拟响应。另可运行 `node test/covers.mjs` 联网验证公开元数据和真实封面，此检查会拦截音视频和播放器请求。
 
 ## 许可
 

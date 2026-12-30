@@ -124,6 +124,7 @@ test('rolling window, signed room grant, verified challenges and temporary hard 
   assert.equal((await verify()).status, 200)
   const [url, options] = send.mock.calls[0].arguments
   assert.equal(url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+  assert.equal(options.redirect, 'manual')
   assert.ok(options.body.get('secret') === env.TURNSTILE_SECRET_KEY)
   assert.deepEqual([...options.body.keys()], ['secret', 'response'])
   for (const patch of [
@@ -155,4 +156,10 @@ test('Siteverify outage never issues a grant', async (t) => {
   const failed = await hostAccess(request({ room, token: 'mock' }), env)
   assert.equal(failed.status, 503)
   assert.equal(failed.headers.has('Set-Cookie'), false)
+})
+
+test('the workerd regression uses the deployment compatibility date', () => {
+  const { compatibility_date } = JSON.parse(readFileSync('wrangler.example.jsonc', 'utf8'))
+  const config = readFileSync('test/host-access.capnp', 'utf8')
+  assert.ok(config.includes('compatibilityDate = "' + compatibility_date + '"'))
 })
