@@ -1538,6 +1538,28 @@ body.theater #presence {
   line-height: 1.5;
   color: #b9afd4;
 }
+.appleInfo {
+  flex: 1;
+  min-width: 0;
+}
+.appleLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.appleInfo .help {
+  display: block;
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+.appleInlineBtn {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
 #platforms .bar {
   margin: 0;
   padding-block: 10px;

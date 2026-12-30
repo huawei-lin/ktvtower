@@ -52,9 +52,15 @@ export function roomSettings(hasTrack) {
         </div>
       </details>
       <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
-      <label hidden class="bar"
-        >Apple Music<input type="checkbox" id="sourceAM" value="am"
-      /></label>
+      <div hidden id="appleRow" class="bar appleRow">
+        <div class="appleInfo">
+          <label class="appleLabel"
+            >Apple Music<input type="checkbox" id="sourceAM" value="am"
+          /></label>
+          <small id="appleStatus" role="status" class="help"></small>
+        </div>
+        <button id="appleLogin" class="secondary appleInlineBtn">登录</button>
+      </div>
       <label hidden id="appleLangRow" class="bar"
         ><span>Apple Music 语言</span
         ><select id="appleLang" aria-label="Apple Music 语言">
@@ -65,14 +71,12 @@ export function roomSettings(hasTrack) {
           <option value="ko-KR">한국어</option>
         </select></label
       >
-      <p id="appleStatus" hidden role="status" class="help"></p>
       <div id="appleActions" hidden class="actions">
-        <button id="appleLogin" class="secondary">登录 Apple Music</button
-        ><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button>
+        <button id="appleLogout" class="secondary">退出 Apple Music</button>
       </div>
       <p class="help privacyNote">
         YouTube API Key 与 Apple Music
-        登录信息仅保存在本机浏览器，不上传服务器，也不会同步给房间内手机。
+        登录信息仅保存在本机浏览器，不上传服务器，也不会同步给房间内手机；仅用于搜歌与本机播放，不读取个人歌单、资料库或听歌偏好。
       </p>
     </section>
     <h3>播放与歌词</h3>
