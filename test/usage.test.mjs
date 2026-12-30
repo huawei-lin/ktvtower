@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { count, countApi, recordClose, recordProvider, recordRoom } from '../backend/usage.js'
+import {
+  clientEvent,
+  count,
+  countApi,
+  recordClient,
+  recordClose,
+  recordProvider,
+  recordRoom,
+  recordSession,
+} from '../backend/usage.js'
 
 test('usage only emits fixed event names and numeric statuses, without request data', (t) => {
   const output = t.mock.method(console, 'log', () => {})
@@ -32,10 +41,32 @@ test('usage only emits fixed event names and numeric statuses, without request d
   recordProvider(env, 'yt_quota', 0, 90, 'JP')
   recordProvider(env, 'search_empty', 0, 310, 'CN')
   recordProvider(env, 'secret_provider', 5, 10, 'US')
-  recordClose(env, 'guest', 1006, 'US')
+  recordClose(env, 'guest', 1006, 'US', 45200)
   recordClose(env, 'host', 1000, 'bad')
   recordClose(env, 'invalid', 1000, 'US')
   recordClose(env, 'guest', 999, 'US')
+  recordSession(
+    env,
+    'host',
+    { durationMs: 120000, peakPhones: 4, totalPhones: 5, messages: 38 },
+    'US'
+  )
+  recordSession(
+    env,
+    'phone',
+    { durationMs: 65000, peakPhones: 1, totalPhones: 1, messages: 12 },
+    'JP'
+  )
+  recordSession(
+    env,
+    'other',
+    { durationMs: 1000, peakPhones: 0, totalPhones: 0, messages: 0 },
+    'US'
+  )
+  assert.equal(recordClient(env, 'play_yt', 0, 'US'), true)
+  assert.equal(recordClient(env, 'err_yt_embed', 150, 'CN'), true)
+  assert.equal(recordClient(env, 'queue_depth', 7, 'US'), true)
+  assert.equal(recordClient(env, 'secret_title', 0, 'US'), false)
   assert.deepEqual(
     output.mock.calls.map((call) => call.arguments),
     [
@@ -65,7 +96,37 @@ test('usage only emits fixed event names and numeric statuses, without request d
     { blobs: ['provider', 'US', 'yt_hit'], doubles: [8, 1, 4], indexes: ['provider'] },
     { blobs: ['provider', 'JP', 'yt_quota'], doubles: [0, 1, 90], indexes: ['provider'] },
     { blobs: ['provider', 'CN', 'search_empty'], doubles: [0, 1, 310], indexes: ['provider'] },
-    { blobs: ['ws_close', 'US', 'guest'], doubles: [1006, 1, 0], indexes: ['ws_close'] },
+    { blobs: ['ws_close', 'US', 'guest'], doubles: [1006, 1, 45200], indexes: ['ws_close'] },
     { blobs: ['ws_close', 'XX', 'host'], doubles: [1000, 1, 0], indexes: ['ws_close'] },
+    { blobs: ['session', 'US', 'host'], doubles: [120000, 4, 5, 38], indexes: ['session'] },
+    { blobs: ['session', 'JP', 'phone'], doubles: [65000, 1, 1, 12], indexes: ['session'] },
+    { blobs: ['client', 'US', 'play_yt'], doubles: [0, 1, 0], indexes: ['client'] },
+    { blobs: ['client', 'CN', 'err_yt_embed'], doubles: [150, 1, 0], indexes: ['client'] },
+    { blobs: ['client', 'US', 'queue_depth'], doubles: [7, 1, 0], indexes: ['client'] },
+  ])
+})
+
+test('clientEvent validates method, content-type, size, and strict allowlist', async () => {
+  const points = []
+  const env = { METRICS: { writeDataPoint: (point) => points.push(point) } }
+  const post = (body, headers = { 'Content-Type': 'application/json' }) =>
+    new Request('https://ktv.example/api/event', { method: 'POST', headers, body })
+
+  assert.equal((await clientEvent(new Request('https://ktv.example/api/event'), env)).status, 405)
+  assert.equal((await clientEvent(post('{}', { 'Content-Type': 'text/plain' }), env)).status, 400)
+  assert.equal((await clientEvent(post('{"type":"unknown"}'), env)).status, 400)
+  assert.equal((await clientEvent(post('{"type":"play_yt","code":-1}'), env)).status, 400)
+  assert.equal((await clientEvent(post('{"type":"play_yt","code":"150"}'), env)).status, 400)
+  assert.equal(
+    (await clientEvent(post('{"type":"play_yt","pad":"' + 'x'.repeat(130) + '"}'), env)).status,
+    413
+  )
+  assert.equal((await clientEvent(post('{"type":"err_yt_embed","code":150}'), env)).status, 204)
+  assert.equal((await clientEvent(post('{"type":"lyrics_ok"}'), env)).status, 204)
+  assert.equal((await clientEvent(post('{"type":"queue_depth","code":5}'), env)).status, 204)
+  assert.deepEqual(points, [
+    { blobs: ['client', 'XX', 'err_yt_embed'], doubles: [150, 1, 0], indexes: ['client'] },
+    { blobs: ['client', 'XX', 'lyrics_ok'], doubles: [0, 1, 0], indexes: ['client'] },
+    { blobs: ['client', 'XX', 'queue_depth'], doubles: [5, 1, 0], indexes: ['client'] },
   ])
 })

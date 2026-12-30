@@ -1,8 +1,8 @@
 {
-  "title": "KTV Tower — Live Operations, Latency, Providers & Rooms",
+  "title": "KTV Tower — Full Operations, Retention & Playback",
   "uid": "ktvtower-ops",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "30s",
   "timezone": "browser",
   "time": { "from": "now-6h", "to": "now" },
@@ -231,17 +231,308 @@
       ]
     },
     {
+      "id": 106,
+      "type": "row",
+      "title": "Session Duration, Retention & Room Depth",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 1 }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Avg Screen Duration (24h)",
+      "description": "Average big-screen room session length across closed rooms in the last 24h.",
+      "gridPos": { "x": 0, "y": 11, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(sum(_sample_interval * double1) / sum(_sample_interval) / 60000.0, 1), 0.0) AS avg_min FROM $dataset WHERE blob1 = 'session' AND blob3 = 'host' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Median Screen Duration P50 (24h)",
+      "description": "Median big-screen session length in minutes (robust against idle outlier tabs).",
+      "gridPos": { "x": 4, "y": 11, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(quantileExactWeighted(0.50)(double1, _sample_interval) / 60000.0, 1), 0.0) AS p50_min FROM $dataset WHERE blob1 = 'session' AND blob3 = 'host' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Avg Phone Duration (24h)",
+      "description": "Average paired phone connection duration in minutes.",
+      "gridPos": { "x": 8, "y": 11, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "m", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(sum(_sample_interval * double1) / sum(_sample_interval) / 60000.0, 1), 0.0) AS avg_min FROM $dataset WHERE blob1 = 'session' AND blob3 = 'phone' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Orphan Room Rate (24h)",
+      "description": "Percentage of closed rooms where zero phones ever joined.",
+      "gridPos": { "x": 12, "y": 11, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 45 }, { "color": "red", "value": 75 }] } } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, double2 = 0.0) / sum(_sample_interval), 1), 0.0) AS orphan_pct FROM $dataset WHERE blob1 = 'session' AND blob3 = 'host' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "Engaged Room Rate (24h)",
+      "description": "Percentage of closed rooms that exchanged at least 5 encrypted control messages.",
+      "gridPos": { "x": 16, "y": 11, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "yellow", "value": null }, { "color": "green", "value": 40 }] } } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, double4 >= 5.0) / sum(_sample_interval), 1), 0.0) AS engaged_pct FROM $dataset WHERE blob1 = 'session' AND blob3 = 'host' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "Room Resume Share (24h)",
+      "description": "Share of host opens resumed from 1-hour local recovery vs brand-new rooms.",
+      "gridPos": { "x": 20, "y": 11, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, blob3 = 'room_resume') / sum(_sample_interval), 1), 0.0) AS resume_pct FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('room_create', 'room_resume') AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "type": "table",
+      "title": "Session Duration Buckets (Host vs Phone)",
+      "gridPos": { "x": 0, "y": 15, "w": 12, "h": 6 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT blob3 AS role, if(double1 < 60000.0, '1. <1m (bounce)', if(double1 < 900000.0, '2. 1-15m (try)', if(double1 < 3600000.0, '3. 15-60m (sing)', '4. >60m (party)'))) AS duration_bucket, sum(_sample_interval) AS sessions, round(sum(_sample_interval * double1) / sum(_sample_interval) / 60000.0, 1) AS avg_min, round(sum(_sample_interval * double4) / sum(_sample_interval), 1) AS avg_msgs FROM $dataset WHERE blob1 = 'session' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY role, duration_bucket ORDER BY role, duration_bucket"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "type": "table",
+      "title": "Closed Room Peak Group Size Distribution",
+      "gridPos": { "x": 12, "y": 15, "w": 12, "h": 6 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(double2 = 0.0, '0 phones (orphan)', if(double2 = 1.0, '1 phone (solo)', if(double2 <= 4.0, '2-4 phones (group)', if(double2 <= 8.0, '5-8 phones (party)', '9-12 phones (full)')))) AS group_size, sum(_sample_interval) AS rooms, round(sum(_sample_interval * double1) / sum(_sample_interval) / 60000.0, 1) AS avg_min, round(sum(_sample_interval * double3) / sum(_sample_interval), 1) AS avg_total_joins, round(sum(_sample_interval * double4) / sum(_sample_interval), 1) AS avg_msgs FROM $dataset WHERE blob1 = 'session' AND blob3 = 'host' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY group_size ORDER BY group_size"
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "type": "row",
+      "title": "Playback Quality, Queue Depth, Lyrics & Feature Adoption",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 1 }
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Avg Pending Queue Depth (24h)",
+      "description": "Average number of songs waiting in a room queue when a track starts playing.",
+      "gridPos": { "x": 0, "y": 22, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(sum(_sample_interval * double1) / sum(_sample_interval), 1), 0.0) AS avg_queue FROM $dataset WHERE blob1 = 'client' AND blob3 = 'queue_depth' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "type": "stat",
+      "title": "Queue Depth P90 (24h)",
+      "description": "90th percentile pending queue length across song starts (room cap is 100).",
+      "gridPos": { "x": 4, "y": 22, "w": 5, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(quantileExactWeighted(0.90)(double1, _sample_interval), 0), 0.0) AS p90_queue FROM $dataset WHERE blob1 = 'client' AND blob3 = 'queue_depth' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "type": "stat",
+      "title": "Song Completion Rate (24h)",
+      "description": "Percentage of started tracks that played through to automatic queue completion.",
+      "gridPos": { "x": 9, "y": 22, "w": 5, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sumIf(_sample_interval, blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local')) > 0, round(100.0 * sumIf(_sample_interval, blob3 IN ('end_yt', 'end_am', 'end_jm', 'end_local')) / sumIf(_sample_interval, blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local')), 1), 0.0) AS completion_pct FROM $dataset WHERE blob1 = 'client' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "type": "stat",
+      "title": "Lyrics Match Rate (24h)",
+      "description": "Percentage of LRCLIB lookups that found synchronized lyrics.",
+      "gridPos": { "x": 14, "y": 22, "w": 5, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, blob3 = 'lyrics_ok') / sum(_sample_interval), 1), 0.0) AS lyrics_hit_pct FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('lyrics_ok', 'lyrics_miss', 'lyrics_err') AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "stat",
+      "title": "YouTube Embed Block Rate (24h)",
+      "description": "Share of YouTube playback attempts hitting error 101/150 (embed disabled).",
+      "gridPos": { "x": 19, "y": 22, "w": 5, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 25 }] } } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, blob3 = 'err_yt_embed') / sum(_sample_interval), 1), 0.0) AS embed_err_pct FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('play_yt', 'err_yt_embed', 'err_yt_other', 'err_yt_timeout') AND timestamp >= NOW() - INTERVAL '24' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Playback Starts, Completions & Errors (5m buckets)",
+      "gridPos": { "x": 0, "y": 26, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "query": "SELECT intDiv(toUInt32(timestamp), 300) * 300 AS t, if(blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local'), 'plays', if(blob3 IN ('end_yt', 'end_am', 'end_jm', 'end_local'), 'completed', 'errors')) AS category, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local', 'end_yt', 'end_am', 'end_jm', 'end_local', 'err_yt_embed', 'err_yt_other', 'err_yt_autoplay', 'err_yt_timeout', 'err_am_play', 'err_am_sub', 'err_jm_play', 'err_audio_play') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY t, category ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "type": "table",
+      "title": "Pending Queue Depth Distribution",
+      "gridPos": { "x": 12, "y": 26, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(double1 = 0.0, '1. 0 queued (instant)', if(double1 <= 3.0, '2. 1-3 queued', if(double1 <= 10.0, '3. 4-10 queued', if(double1 <= 30.0, '4. 11-30 queued', '5. 31-100 queued')))) AS queue_bucket, sum(_sample_interval) AS starts, round(sum(_sample_interval * double1) / sum(_sample_interval), 1) AS avg_depth, max(double1) AS max_depth FROM $dataset WHERE blob1 = 'client' AND blob3 = 'queue_depth' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY queue_bucket ORDER BY queue_bucket"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "table",
+      "title": "Playback Events & Error Codes by Source",
+      "gridPos": { "x": 0, "y": 33, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT blob3 AS event, toUInt32(double1) AS err_code, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local', 'end_yt', 'end_am', 'end_jm', 'end_local', 'err_yt_embed', 'err_yt_other', 'err_yt_autoplay', 'err_yt_timeout', 'err_am_play', 'err_am_sub', 'err_jm_play', 'err_audio_play') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY event, err_code ORDER BY count DESC"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "table",
+      "title": "Lyrics (LRCLIB), Apple Auth, Language & Room Entry",
+      "gridPos": { "x": 12, "y": 33, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT blob3 AS feature_event, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('lyrics_ok', 'lyrics_miss', 'lyrics_err', 'am_auth_ok', 'am_auth_fail', 'am_no_sub', 'lang_zh', 'lang_en', 'room_create', 'room_resume') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY feature_event ORDER BY count DESC"
+        }
+      ]
+    },
+    {
       "id": 101,
       "type": "row",
       "title": "Latency (P50 / P95 / P99) & Endpoint Health",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 1 }
+      "gridPos": { "x": 0, "y": 40, "w": 24, "h": 1 }
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "Search Latency P50 / P95 / P99 (ms)",
-      "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
+      "gridPos": { "x": 0, "y": 41, "w": 12, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "ms" } },
       "targets": [
@@ -257,7 +548,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "All API Latency P50 / P95 / P99 (ms)",
-      "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
+      "gridPos": { "x": 12, "y": 41, "w": 12, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "ms" } },
       "targets": [
@@ -273,7 +564,7 @@
       "id": 9,
       "type": "table",
       "title": "Per-Endpoint Health & Latency Breakdown",
-      "gridPos": { "x": 0, "y": 18, "w": 24, "h": 6 },
+      "gridPos": { "x": 0, "y": 48, "w": 24, "h": 6 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
@@ -289,13 +580,13 @@
       "type": "row",
       "title": "Upstream Music Providers & Search Quality",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 24, "w": 24, "h": 1 }
+      "gridPos": { "x": 0, "y": 54, "w": 24, "h": 1 }
     },
     {
       "id": 20,
       "type": "table",
       "title": "Upstream Provider Cache, Results & Latency",
-      "gridPos": { "x": 0, "y": 25, "w": 14, "h": 7 },
+      "gridPos": { "x": 0, "y": 55, "w": 14, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
@@ -310,7 +601,7 @@
       "id": 21,
       "type": "timeseries",
       "title": "Search Quality Over Time (OK / Partial / Empty)",
-      "gridPos": { "x": 14, "y": 25, "w": 10, "h": 7 },
+      "gridPos": { "x": 14, "y": 55, "w": 10, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
@@ -326,13 +617,13 @@
       "type": "row",
       "title": "Traffic, Pairing Funnel & WebSocket Disconnects",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 32, "w": 24, "h": 1 }
+      "gridPos": { "x": 0, "y": 62, "w": 24, "h": 1 }
     },
     {
       "id": 10,
       "type": "timeseries",
       "title": "Real-Time QPS by Event (1m avg)",
-      "gridPos": { "x": 0, "y": 33, "w": 8, "h": 7 },
+      "gridPos": { "x": 0, "y": 63, "w": 8, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "reqps" } },
       "targets": [
@@ -340,7 +631,7 @@
           "refId": "A",
           "format": "time_series",
           "rawQuery": true,
-          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, blob1 AS metric, sum(_sample_interval) / 60 AS qps FROM $dataset WHERE blob1 NOT IN ('room', 'provider', 'ws_close') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY t, metric ORDER BY t"
+          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, blob1 AS metric, sum(_sample_interval) / 60 AS qps FROM $dataset WHERE blob1 NOT IN ('room', 'provider', 'ws_close', 'session', 'client') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY t, metric ORDER BY t"
         }
       ]
     },
@@ -348,7 +639,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Errors, Rejections & Rate Limits (429 / 4xx / 5xx)",
-      "gridPos": { "x": 8, "y": 33, "w": 8, "h": 7 },
+      "gridPos": { "x": 8, "y": 63, "w": 8, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "short" } },
       "targets": [
@@ -364,14 +655,14 @@
       "id": 22,
       "type": "table",
       "title": "WebSocket Disconnect Codes (1000/1006/1008/1009)",
-      "gridPos": { "x": 16, "y": 33, "w": 8, "h": 7 },
+      "gridPos": { "x": 16, "y": 63, "w": 8, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT blob3 AS role, toUInt32(double1) AS close_code, sum(_sample_interval) AS disconnects FROM $dataset WHERE blob1 = 'ws_close' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY role, close_code ORDER BY disconnects DESC"
+          "query": "SELECT blob3 AS role, toUInt32(double1) AS close_code, sum(_sample_interval) AS disconnects, round(sum(_sample_interval * double3) / sum(_sample_interval) / 60000.0, 1) AS avg_min FROM $dataset WHERE blob1 = 'ws_close' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY role, close_code ORDER BY disconnects DESC"
         }
       ]
     },
@@ -380,13 +671,13 @@
       "type": "row",
       "title": "Room Dynamics & Geography",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 40, "w": 24, "h": 1 }
+      "gridPos": { "x": 0, "y": 70, "w": 24, "h": 1 }
     },
     {
       "id": 12,
       "type": "timeseries",
       "title": "Peak Active Rooms, Phones & Full Rooms (5m buckets)",
-      "gridPos": { "x": 0, "y": 41, "w": 12, "h": 7 },
+      "gridPos": { "x": 0, "y": 71, "w": 12, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
@@ -402,7 +693,7 @@
       "type": "table",
       "title": "Live Room Size Distribution",
       "description": "Breakdown of currently active rooms by connected phone count.",
-      "gridPos": { "x": 12, "y": 41, "w": 5, "h": 7 },
+      "gridPos": { "x": 12, "y": 71, "w": 5, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
@@ -417,14 +708,14 @@
       "id": 14,
       "type": "table",
       "title": "Activity by Country",
-      "gridPos": { "x": 17, "y": 41, "w": 7, "h": 7 },
+      "gridPos": { "x": 17, "y": 71, "w": 7, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT blob2 AS country, sumIf(_sample_interval, blob1 = 'screen') AS rooms, sumIf(_sample_interval, blob1 = 'phone') AS phones, sumIf(_sample_interval, blob1 = 'search') AS searches, sumIf(_sample_interval, blob1 = 'pair' AND double1 = 429) AS rate_429 FROM $dataset WHERE blob1 NOT IN ('room', 'provider', 'ws_close') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY country ORDER BY rooms DESC, searches DESC LIMIT 20"
+          "query": "SELECT blob2 AS country, sumIf(_sample_interval, blob1 = 'screen') AS rooms, sumIf(_sample_interval, blob1 = 'phone') AS phones, sumIf(_sample_interval, blob1 = 'search') AS searches, sumIf(_sample_interval, blob1 = 'pair' AND double1 = 429) AS rate_429 FROM $dataset WHERE blob1 NOT IN ('room', 'provider', 'ws_close', 'session', 'client') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY country ORDER BY rooms DESC, searches DESC LIMIT 20"
         }
       ]
     }

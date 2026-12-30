@@ -748,6 +748,14 @@ body.guest {
   padding: 9px 19px;
   gap: 8px;
 }
+#first button.secondary {
+  background: transparent;
+  color: #ece5ff;
+  border: 1px solid #ffffff28;
+}
+#first button.secondary:hover {
+  background: #ffffff14;
+}
 #first svg {
   width: 17px;
   height: 17px;
@@ -1460,6 +1468,17 @@ body.theater #presence {
 .membersGroup .help {
   margin: 14px 0 0;
 }
+.sourcesGroup > .help:first-child {
+  margin: 14px 0 6px;
+}
+.sourcesGroup > .help:not(:first-child) {
+  margin: 0;
+  padding: 10px 0 4px;
+}
+.sourcesGroup > .actions {
+  padding-top: 10px;
+  border-top: 0;
+}
 #platforms .bar {
   margin: 0;
   padding-block: 10px;
@@ -1488,9 +1507,6 @@ body.theater #presence {
     border-width: 0 2.5px 2.5px 0;
     transform: translateY(-1px) rotate(45deg);
   }
-}
-#platforms summary {
-  font-size: 16px;
 }
 @media (max-width: 370px) {
   .sources a,
@@ -2103,8 +2119,21 @@ html:has(#panel[open] #playbackCard) {
   }
 }
 
+#memberList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
 .member {
   gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #ffffff06;
+  border: 1px solid var(--rim);
+}
+.member > span:first-child {
+  min-width: 0;
 }
 .member button {
   font-size: 14px;

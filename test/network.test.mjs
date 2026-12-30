@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { route, admit, forward, disconnected, occupancy } from '../backend/pairing.js'
+import {
+  attachHost,
+  route,
+  admit,
+  forward,
+  disconnected,
+  occupancy,
+  sessionSummary,
+} from '../backend/pairing.js'
 import { listen, validInvitation } from '../frontend/room/quick.js'
 import { random } from '../shared/sealed.js'
 
@@ -182,4 +190,89 @@ test('a stuck invite handshake and an unresponsive host socket recover without r
   document.dispatchEvent(new Event('visibilitychange'))
   t.mock.timers.tick(30000)
   assert.equal(sockets.length, 3)
+})
+
+test('sessionSummary computes host and phone durations, peak phones, and relayed messages without double counting', () => {
+  const all = []
+  const ctx = {
+    getWebSockets: (tag) => all.filter((s) => s.readyState === 1 && (!tag || tag === s.role)),
+    getTags: (s) => [s.role],
+  }
+  const connect = (role) => {
+    const socket = {
+      role,
+      readyState: 1,
+      send() {},
+      serializeAttachment(v) {
+        this.state = structuredClone(v)
+      },
+      deserializeAttachment() {
+        return structuredClone(this.state)
+      },
+      close() {
+        this.readyState = 3
+      },
+    }
+    all.push(socket)
+    return socket
+  }
+  const host = connect('host')
+  attachHost(host, 1000)
+
+  // Phone 1 pairs at t=2000, sends 2 packets, receives 1 packet, guest closes first at t=12000.
+  const id1 = random(12)
+  const g1 = connect(id1)
+  forward(ctx, g1, 'offer', 2000)
+  const u1 = connect('up-' + id1)
+  assert.equal(forward(ctx, host, '+' + id1 + 'answer', 2000), 'paired')
+  forward(ctx, g1, 'c1', 3000)
+  forward(ctx, g1, 'c2', 4000)
+  forward(ctx, u1, 's1', 5000)
+
+  // Phone 2 pairs at t=6000 (peakPhones = 2), sends 1 packet, relay closes first at t=16000.
+  const id2 = random(12)
+  const g2 = connect(id2)
+  forward(ctx, g2, 'offer', 6000)
+  const u2 = connect('up-' + id2)
+  assert.equal(forward(ctx, host, '+' + id2 + 'answer', 6000), 'paired')
+  forward(ctx, g2, 'c3', 7000)
+
+  // Close order A: guest1 closes before up-1
+  const g1Summary = sessionSummary(ctx, g1, 12000)
+  assert.equal(g1Summary.durationMs, 10000)
+  assert.equal(g1Summary.session, null)
+  g1.close()
+  const u1Summary = sessionSummary(ctx, u1, 12000)
+  assert.deepEqual(u1Summary.session, {
+    role: 'phone',
+    durationMs: 10000,
+    peakPhones: 1,
+    totalPhones: 1,
+    messages: 3,
+  })
+  u1.close()
+
+  // Close order B: up-2 closes before guest2
+  const u2Summary = sessionSummary(ctx, u2, 16000)
+  assert.deepEqual(u2Summary.session, {
+    role: 'phone',
+    durationMs: 10000,
+    peakPhones: 1,
+    totalPhones: 1,
+    messages: 1,
+  })
+  u2.close()
+  const g2Summary = sessionSummary(ctx, g2, 16000)
+  assert.equal(g2Summary.session, null)
+  g2.close()
+
+  // Host closes at t=61000: 60s duration, peak 2, total 2, total relayed messages 4
+  const hostSummary = sessionSummary(ctx, host, 61000)
+  assert.deepEqual(hostSummary.session, {
+    role: 'host',
+    durationMs: 60000,
+    peakPhones: 2,
+    totalPhones: 2,
+    messages: 4,
+  })
 })

@@ -25,6 +25,7 @@ export function server() {
                 : req.url
       if (path === '/api/sources')
         return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
+      if (req.method === 'POST' && path === '/api/event') return res.writeHead(204).end()
       if (
         path !== '/index.html' &&
         path !== '/en.html' &&

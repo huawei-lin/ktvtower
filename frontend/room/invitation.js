@@ -58,10 +58,7 @@ export function invitations(register, session, changed) {
     }
     pin.hidden = !url
     if (url) render($('pinCode'), url)
-    label(
-      $('invite').lastChild,
-      session.data.locked ? '已暂停加入' : url ? '放大二维码' : '邀请成员'
-    )
+    label($('invite').lastChild, session.data.locked ? '已暂停加入' : '邀请成员')
     if (!$('roomLink')) return
     $('roomLink').hidden = !url
     $('copyLink').disabled = !url

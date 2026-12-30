@@ -39,7 +39,11 @@ test('LRCLIB skips invalid timing, cancels obsolete replies, never polls failed 
       resolve = r
     })
   })
-  const captions = synchronizedLyrics(() => changes++)
+  const events = []
+  const captions = synchronizedLyrics(
+    () => changes++,
+    (type, code) => events.push([type, code])
+  )
   captions.read(track, 0)
   assert.equal(calls.mock.calls.length, 0)
   captions.read(track, 100)
@@ -54,4 +58,5 @@ test('LRCLIB skips invalid timing, cancels obsolete replies, never polls failed 
   assert.deepEqual(captions.read(other, 100), [])
   assert.equal(calls.mock.calls.length, 2)
   assert.equal(changes, 0)
+  assert.deepEqual(events, [['lyrics_err', undefined]])
 })

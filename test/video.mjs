@@ -651,7 +651,6 @@ try {
   await closePlayer(phone)
   assert.deepEqual(queries, [])
   await host.click('#settings')
-  await host.click('#platforms summary')
   assert.equal(await host.locator('#lxPlay,#lxSite').count(), 0)
   assert.equal(await host.textContent('#line'), '等待点歌')
   assert.equal(await host.locator('#sourceQQ').count(), 0)
@@ -1045,7 +1044,6 @@ try {
   await phone.getByRole('button', { name: /点歌 综合测试 · 测试歌手 .*YouTube/ }).click()
   await phone.getByText('已点 4').waitFor()
   await host.click('#settings')
-  await host.click('#platforms summary')
   await host.uncheck('#sourceYT')
   await host.click('#close')
   await phone.waitForFunction(
@@ -1342,7 +1340,6 @@ try {
     false
   )
   await host.click('#settings')
-  await host.click('#platforms summary')
   assert.equal(await host.isChecked('#sourceYT'), false)
   await host.waitForTimeout(950)
   await host.click('#localSkip')
@@ -1402,7 +1399,6 @@ try {
   // Exercise Apple Music host authentication, subscription gate, playback, synced lyrics and logout.
   await host.click('#settings')
   await host.check('#lrclib')
-  await host.click('#platforms summary')
   await host.waitForSelector('#appleLogin:visible')
   assert.equal(await host.isDisabled('#sourceAM'), true)
   await host.evaluate(() => {
@@ -1613,7 +1609,6 @@ try {
   await host.waitForSelector('#roomNumber:visible')
   await host.click('#settings')
   assert.equal(await host.textContent('#lyricSize'), '140%')
-  await host.click('#platforms summary')
   await host.waitForSelector('#appleLogout:visible')
   assert.equal(await host.isChecked('#sourceAM'), true)
   assert.equal(await host.inputValue('#appleLang'), 'zh-Hant-TW')
@@ -1624,7 +1619,6 @@ try {
   await host.reload()
   await host.waitForSelector('#roomNumber:visible')
   await host.click('#settings')
-  await host.click('#platforms summary')
   await host.waitForSelector('#appleLogin:visible')
   assert.equal(await host.isDisabled('#sourceAM'), true)
   await host.click('#close')

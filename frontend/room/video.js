@@ -1,9 +1,10 @@
 import { frameURL } from '../../shared/media.js'
 import { $ } from '../ui.js'
 import { label } from './language.js'
+import { reportEvent } from './telemetry.js'
 
 // Keep the third-party player in its own origin, away from host storage and room secrets.
-export function createVideo(track, position, volume, changed, ended) {
+export function createVideo(track, position, volume, changed, ended, onStarted) {
   const url = frameURL(track.id, location.origin, position)
   const frame = document.createElement('iframe')
   frame.title = track.artist + ' · ' + track.title
@@ -66,7 +67,9 @@ export function createVideo(track, position, volume, changed, ended) {
     label($('videoNote'), alert ? notice : '')
     changed()
   }
-  let playing = false
+  let playing = false,
+    reportedPlay = false,
+    reportedFailure = false
   function progress(info) {
     if (!info) return
     // A lyric can start between two seconds. Keep the phone clock in whole seconds.
@@ -105,6 +108,15 @@ export function createVideo(track, position, volume, changed, ended) {
     if (data.event === 'onError' || data.event === 'onAutoplayBlocked') {
       playing = false
       clearTimeout(timeout)
+      if (!reportedFailure) {
+        reportedFailure = true
+        if (data.event === 'onError') {
+          const code = Number.isInteger(data.info) ? data.info : 0
+          reportEvent(code === 101 || code === 150 ? 'err_yt_embed' : 'err_yt_other', code)
+        } else {
+          reportEvent('err_yt_autoplay')
+        }
+      }
       status(
         data.event === 'onError'
           ? '此视频无法嵌入或播放，请在手机选择其他歌曲'
@@ -122,9 +134,17 @@ export function createVideo(track, position, volume, changed, ended) {
     if (state === 0 && playing) {
       playing = false
       clearTimeout(timeout)
+      reportEvent('end_yt')
       ended()
     } else if (state === 1 || state === 2) {
-      if (state === 1) playing = true
+      if (state === 1) {
+        playing = true
+        if (!reportedPlay) {
+          reportedPlay = true
+          reportEvent('play_yt')
+          onStarted?.()
+        }
+      }
       clearTimeout(timeout)
       status(state === 1 ? '暂无同步歌词' : '已暂停，可在手机上继续播放', state === 2)
     }
@@ -137,6 +157,10 @@ export function createVideo(track, position, volume, changed, ended) {
   timer = setInterval(listen, 350)
   timeout = setTimeout(() => {
     clearInterval(timer)
+    if (!reportedPlay && !reportedFailure) {
+      reportedFailure = true
+      reportEvent('err_yt_timeout')
+    }
     status(ready ? '请在大屏视频中点击播放，或切歌' : '请点击视频播放，或在手机上切歌', true, true)
   }, 8000)
   $('videoNote').hidden = true
