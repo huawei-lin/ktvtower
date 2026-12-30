@@ -1976,15 +1976,56 @@ body.theater #presence {
     padding: 6px 12px;
   }
 }
-.homeReturn {
+.homeReturn,
+.codeChange {
   display: flex;
   align-items: center;
   gap: 14px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.homeReturn {
+  padding-bottom: 14px;
+}
+.codeChange {
   margin-bottom: 20px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--rim);
+}
+#panel #settingsRotate {
+  min-height: 44px;
+  gap: 7px;
+  flex-shrink: 0;
+  color: #e1d5ff;
+  background: #ad89ff20;
+  border: 1px solid #cbb5ff56;
+  padding-inline: 16px;
+  font-weight: 600;
+}
+#rotateConfirm {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid #cbb5ff48;
+  background: #ad89ff10;
+  border-radius: 16px;
+}
+#rotateWarning {
   font-size: 13px;
   color: var(--soft);
+}
+#rotateConfirm .actions {
+  margin: 6px 0 0;
+}
+#rotateConfirm button {
+  min-height: 44px;
+}
+@media (max-width: 420px) {
+  .codeChange {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
 }
 #panel .homeReturn button {
   white-space: nowrap;

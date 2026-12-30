@@ -269,6 +269,38 @@ try {
     if ([320, 667, 1440].includes(width)) await snap('stage-' + width)
     await p.click('#settings')
     await inspect('#panel', 'h2, h3, .help, button, label')
+    for (const lang of ['en', 'zh']) {
+      await p.click(lang === 'en' ? '#roomEn' : '#roomZh')
+      const change = p.locator('#settingsRotate')
+      assert.equal(
+        (await change.textContent()).trim(),
+        lang === 'en' ? 'Replace QR code' : '更换二维码'
+      )
+      await inspect('#panel', '#settingsRotate, #rotateHint')
+      await change.press('Enter')
+      assert.ok(await p.locator('#cancelRotate').evaluate((el) => document.activeElement === el))
+      await inspect('#panel', '#rotateQuestion, #rotateWarning, #rotateConfirm button')
+      assert.ok(
+        await p
+          .locator('#rotateConfirm button')
+          .evaluateAll(
+            (buttons) =>
+              buttons.length === 2 &&
+              buttons.every((b) => b.offsetWidth >= 44 && b.offsetHeight >= 44)
+          )
+      )
+      assert.equal(
+        await p.locator('#rotateQuestion').textContent(),
+        lang === 'en' ? 'Replace the QR code?' : '确认更换二维码？'
+      )
+      if ([320, 1280].includes(width))
+        await p
+          .locator('#rotateConfirm')
+          .screenshot({ path: 'test-results/qr-confirm-' + lang + '-' + width + '.png' })
+      await p.locator('#cancelRotate').press('Escape')
+      assert.ok(await change.evaluate((el) => document.activeElement === el))
+      assert.ok(await p.isVisible('#panel'))
+    }
     assert.ok(
       await p.evaluate(() =>
         ['shared', 'allowNew', 'lrclib'].every((id) => {

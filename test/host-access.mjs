@@ -159,6 +159,35 @@ try {
     await p.waitForSelector('#roomLink:visible')
     await p.click('#close')
     await p.click('#settings')
+    await p.evaluate(() => {
+      window.previousRoom = JSON.parse(localStorage.getItem('ktvtower.host.v1')).token
+    })
+    mode = 'challenge'
+    await p.click('#settingsRotate')
+    await p.click('#confirmRotate')
+    await p.waitForFunction(() => !!window.challenge)
+    await p.click('#cancelCheck')
+    await p.waitForSelector('#settingsRotate:visible')
+    assert.ok(
+      await p.evaluate(
+        () => window.previousRoom === JSON.parse(localStorage.getItem('ktvtower.host.v1')).token
+      )
+    )
+    await p.click('#settingsRotate')
+    const prior = checks
+    await p.evaluate(() => {
+      document.getElementById('confirmRotate').click()
+      document.getElementById('confirmRotate').click()
+    })
+    await p.waitForFunction(() => !!window.challenge)
+    assert.equal(checks, prior + 1)
+    await p.evaluate(() => window.challenge.callback('pass'))
+    await p.waitForFunction(
+      () => window.previousRoom !== JSON.parse(localStorage.getItem('ktvtower.host.v1')).token
+    )
+    assert.equal(checks, prior + 2)
+    await p.waitForSelector('#settingsRotate:visible')
+    await p.waitForSelector('#pinCode:visible')
     await p.click('#end')
     await p.click('#returnHome')
     await p.waitForSelector('#createRoom:visible')
