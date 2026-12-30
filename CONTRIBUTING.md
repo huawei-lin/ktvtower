@@ -9,7 +9,7 @@
 PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.github/pull_request_template.md)依次填写背景、复现与预期、根因或动机、影响、改动、测试证据、多屏适配验证、风险与回退。需要引用本地化文案时放进反引号。新功能说明当前流程和目标流程。测试段写命令、环境、预期和实际结果，不能只勾选。自动检查会识别缺失章节、常见占位符和明显的语言不符，具体内容和英文质量由审阅者确认。
 
 1. 从最新的 `main` 建工作分支。没有写权限时先 fork。用 Node.js 22.18 或更新版本，设置 GitHub 提供的 `@users.noreply.github.com` 提交邮箱，运行 `git config --local core.hooksPath .githooks`。
-2. 先列出受影响的用户、正常路径和回归风险。修复缺陷时先复现，保留能触发原问题的测试。无法复现时说明环境、现象和验证边界。
+2. 先列出受影响的用户、正常路径和回归风险。每个新发现的问题都要在同一 PR 加入自动化回归测试并纳入完整检查。先验证修复前失败，再验证修复后通过。运行时兼容问题要在对应环境复现，模拟外部服务时保留真实请求构造和响应处理。无法复现时说明环境、现象和验证边界。
 3. **改界面先给图。** 在 Issue 或草稿 PR 展示受影响页面及关键状态的效果图，收集反馈再实现。完成后对照实际截图，逐张检查中英文 README 及仓库内的界面图片，同一 PR 更新所有受影响的截图。只用虚构数据，遮住二维码、链接和个人信息。
 4. 按[本地 HTTPS 步骤](README.md#验证改动)运行 `npm run test:all`，修复失败后重跑整套。在 [PR 模板](.github/pull_request_template.md) 中列出条目编号、预期结果、对应测试和实测范围。比如改移除成员，写明 `ROOM`、`LIMIT`，验证原码重入、手动换码、并发补位和旧权限失效。
 5. **合并条件**　`KTV full regression` 和 `KTV review policy` 必须通过。普通贡献者需要仓库管理员批准最新提交。管理员自己开的 PR 免第二人批准，仍须通过测试并解决讨论。更新代码后检查最新提交的结果。只有管理员可以发布 `stable`。
@@ -25,7 +25,7 @@ PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.git
 | ROOM | 邀请、成员、权限、重连 | [网络](test/network.mjs)、[昵称](test/nickname.mjs)、[配对](test/network.test.mjs) |
 | LIFE | 房间生命周期与本机记录 | [会话](test/session.test.mjs)、[浏览器](test/browser.mjs) |
 | QUEUE | 点歌和控歌 | [队列](test/room.test.mjs)、[浏览器](test/browser.mjs) |
-| LIMIT | 人数、队列上限、限流 | [连接](test/capacity.mjs)、[补位](test/room-capacity.mjs)、[限额](test/limits.test.mjs)、[建房授权](test/host-access.test.mjs)、[验证弹窗](test/host-access.mjs) |
+| LIMIT | 人数、队列上限、限流 | [连接](test/capacity.mjs)、[补位](test/room-capacity.mjs)、[限额](test/limits.test.mjs)、[建房授权](test/host-access.test.mjs)、[验证弹窗](test/host-access.mjs)、[Workers 校验](test/host-access-runtime.mjs) |
 | FIND | 推荐、曲库和搜索 | [推荐](test/recommendations.test.mjs)、[搜索](test/search.test.mjs)、[媒体](test/media.test.mjs) |
 | PLAY | 播放器、舞台和互动 | [播放器](test/video.mjs)、[订阅](test/apple.test.mjs)、[互动](test/reactions.mjs)、[弹幕](test/danmaku.mjs)、[弹幕边界](test/danmaku.test.mjs) |
 | SYNC | 歌词、校准和消息量 | [进度](test/playback-sync.test.mjs)、[分包](test/sheet.test.mjs)、[歌词来源](test/lrclib.test.mjs)、[双手机](test/network.mjs) |

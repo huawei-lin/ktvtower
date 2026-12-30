@@ -12,7 +12,8 @@
     "start": "npm run build && node scripts/serve.mjs",
     "share": "npm run build && node scripts/tunnel.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:all": "npm run lint && npm test && npm run build && node test/all.mjs",
+    "test:all": "npm run lint && npm test && npm run test:worker && npm run build && node test/all.mjs",
+    "test:worker": "npx --yes --package=wrangler@4.177.0 workerd test test/host-access.capnp",
     "test:browser": "npm run build && node test/browser.mjs && node test/video.mjs && node test/layout.mjs",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives frontend backend shared scripts test && prettier --check \"{frontend,backend,shared,scripts,test}/**/*.{js,mjs,css,html}\""
   },

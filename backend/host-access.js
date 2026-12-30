@@ -60,7 +60,8 @@ export async function allowHost(request, env, room) {
 async function verify(env, token, hostname, binding) {
   const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
     method: 'POST',
-    redirect: 'error',
+    // This Workers compatibility date supports manual redirects. Reject all 3xx below.
+    redirect: 'manual',
     signal: AbortSignal.timeout(8000),
     body: new URLSearchParams({ secret: env.TURNSTILE_SECRET_KEY, response: token }),
   })
