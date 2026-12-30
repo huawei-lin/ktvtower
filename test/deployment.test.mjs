@@ -30,6 +30,9 @@ test('only the intended branch can generate each private deployment file', () =>
     assert.equal(config.vars.FEEDBACK_FROM, input.sender)
     assert.equal(config.ratelimits[0].namespace_id, input.namespace)
     assert.equal(config.durable_objects.bindings[0].name, 'PAIRING')
+    assert.deepEqual(config.analytics_engine_datasets, [
+      { binding: 'METRICS', dataset: input.name.replaceAll('-', '_') + '_metrics' },
+    ])
     for (const wrong of ['stable', 'main', 'preview', undefined].filter((b) => b !== branch))
       assert.throws(() => build(wrong, input), /branch/)
   }
