@@ -1,14 +1,40 @@
-// Local preview uses the production pairing rules with in-memory sockets.
+// Local preview and self-hosted Node server pairing using production room rules.
 import { WebSocketServer } from 'ws'
 import { route, admit, forward, disconnected } from '../backend/pairing.js'
 
-export function localPair(server) {
+function parseOrigin(raw) {
+  if (!raw || typeof raw !== 'string') return null
+  try {
+    const url = new URL(raw)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.origin
+  } catch {
+    return null
+  }
+}
+
+export function localPair(server, options = {}) {
   const rooms = new Map()
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536 })
+  const resolvePublicOrigin = () =>
+    parseOrigin(
+      typeof options.getPublicOrigin === 'function'
+        ? options.getPublicOrigin()
+        : options.publicOrigin
+    )
   server.on('upgrade', (req, socket, head) => {
-    const origin = 'http://' + req.headers.host
+    const localOrigin = 'http://' + req.headers.host
+    const publicOrigin = resolvePublicOrigin()
+    const requestOrigin = req.headers.origin
+    const origin =
+      requestOrigin === localOrigin
+        ? localOrigin
+        : publicOrigin && requestOrigin === publicOrigin
+          ? publicOrigin
+          : null
+    if (!origin) return socket.destroy()
     const match = route(new Request(new URL(req.url, origin), { headers: req.headers }))
-    if (!match || req.headers.origin !== origin) return socket.destroy()
+    if (!match) return socket.destroy()
     const [, room, role] = match
     const peers = rooms.get(room) || new Map()
     const ctx = {
