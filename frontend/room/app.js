@@ -43,6 +43,7 @@ import { reactionButtons, react, clearReaction } from './reactions.js'
 import { createApple } from './apple.js'
 import { createVideo } from './video.js'
 import { presentation, install } from './live.js'
+import { reportEvent } from './telemetry.js'
 
 function paint() {
   const land = $('land')
@@ -353,9 +354,10 @@ function publishLibrary() {
   worker.postMessage({ type: 'library', tracks, saved: restoring })
 }
 let video, applePlayer
+let reportedAudioSeq = -1
 const captions = synchronizedLyrics(() => {
   if (!leaving) tick(true)
-})
+}, reportEvent)
 const paused = () => video?.paused ?? applePlayer?.paused ?? audio.paused
 const position = () =>
   video?.position ?? applePlayer?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
@@ -400,6 +402,8 @@ function host(saved) {
     session.data.language = pageLang()
     session.save()
   }
+  reportEvent(saved ? 'room_resume' : 'room_create')
+  reportEvent(session.data.language === 'en' ? 'lang_en' : 'lang_zh')
   roomNumber = session.data.number
   if (!lyricSizes.includes(session.data.lyricSize)) session.data.lyricSize = 100
   applyLyricSize()
@@ -1277,7 +1281,8 @@ async function start() {
         () => tick(),
         () => {
           if (state.current?.seq === seq) send('finished', seq)
-        }
+        },
+        () => reportEvent('queue_depth', state.queue.length)
       )
       pendingSeek = 0
       tick(true)
@@ -1309,7 +1314,8 @@ async function start() {
           label($('hint'), message)
           $('hint').hidden = false
           tick(true)
-        }
+        },
+        () => reportEvent('queue_depth', state.queue.length)
       )
       if (attempt !== playAttempt) {
         player.destroy()
@@ -1351,12 +1357,20 @@ async function start() {
       pendingSeek = 0
     }
     await audio.play()
-    if (attempt === playAttempt) $('hint').hidden = true
+    if (attempt === playAttempt) {
+      $('hint').hidden = true
+      if (state.current && state.current.seq !== reportedAudioSeq) {
+        reportedAudioSeq = state.current.seq
+        reportEvent(track.provider === 'jm' ? 'play_jm' : 'play_local')
+        reportEvent('queue_depth', state.queue.length)
+      }
+    }
   } catch (e) {
     if (attempt === playAttempt && e.name === 'NotAllowedError') {
       label($('hint'), '点击开启声音')
       $('hint').hidden = false
     } else if (attempt === playAttempt && track.provider === 'jm') {
+      reportEvent('err_jm_play')
       toast('Jamendo 曲目不可用，已跳过')
       send('finished', state.current.seq)
     } else if (attempt === playAttempt && track.provider === 'am') {
@@ -1366,6 +1380,7 @@ async function start() {
       $('hint').hidden = false
       tick(true)
     } else if (attempt === playAttempt && !bufferUrl) {
+      reportEvent('err_audio_play')
       loading = null
       label($('hint'), '歌曲加载失败，检查网络后点击重试')
       $('hint').hidden = false
@@ -1408,10 +1423,14 @@ audio.ontimeupdate =
       if (!guest) tick()
     }
 audio.onended = () => {
-  if (!video && audio.ended && state.current) send('finished', state.current.seq)
+  if (!video && audio.ended && state.current) {
+    reportEvent(track?.provider === 'jm' ? 'end_jm' : 'end_local')
+    send('finished', state.current.seq)
+  }
 }
 audio.onerror = () => {
   if (state.current && audio.error && audio.currentSrc === bufferUrl) {
+    reportEvent(track?.provider === 'jm' ? 'err_jm_play' : 'err_audio_play')
     toast('播放失败，已跳过')
     send('finished', state.current.seq)
   }

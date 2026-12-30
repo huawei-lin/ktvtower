@@ -1,4 +1,5 @@
 import { lookup } from './picker.js'
+import { reportEvent } from './telemetry.js'
 
 const SDK_URL = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'
 const REMEMBER_KEY = 'ktvtower.apple.v1'
@@ -170,6 +171,7 @@ export function createApple() {
     async connect() {
       if (busy) throw Error('正在连接 Apple Music…')
       busy = true
+      let noSub = false
       try {
         const { music } = await ensureConfigured()
         // Apple's authorize.music.apple.com popup reads document.referrer to store the
@@ -181,12 +183,17 @@ export function createApple() {
           setReferrerPolicy('no-referrer')
         }
         if (!music.isAuthorized) throw Error('未完成 Apple Music 授权')
-        if (!(await verifySubscription(music)))
+        if (!(await verifySubscription(music))) {
+          noSub = true
+          reportEvent('am_no_sub')
           throw Error('需要有效的 Apple Music 订阅才能完整播放，请先开通订阅后再登录。')
+        }
         setRemembered(true)
+        reportEvent('am_auth_ok')
         return { storefront }
       } catch (err) {
         tokenExpires = 0
+        if (!noSub) reportEvent('am_auth_fail')
         throw err
       } finally {
         busy = false
@@ -207,7 +214,7 @@ export function createApple() {
         // Ignore unauthorize errors.
       }
     },
-    async playTrack(track, startAt, volume, changed, ended, onError) {
+    async playTrack(track, startAt, volume, changed, ended, onError, onStarted) {
       if (!instance?.isAuthorized || instance.previewOnly === true)
         throw Error('请先在房间设置中登录已订阅的 Apple Music 账号')
       const music = instance
@@ -216,6 +223,7 @@ export function createApple() {
       let closed = false,
         playing = false,
         didEnd = false,
+        reportedPlay = false,
         seekApplied = !(startAt > 0)
 
       const player = {
@@ -287,6 +295,7 @@ export function createApple() {
           player.paused = true
           player.error = '当前账号无有效 Apple Music 订阅（仅可试听 30 秒）'
           music.pause?.()
+          reportEvent('err_am_sub')
           onError?.(player.error)
           return
         }
@@ -299,6 +308,11 @@ export function createApple() {
         syncMetrics(ev)
         if (state === States.playing) {
           playing = true
+          if (!reportedPlay) {
+            reportedPlay = true
+            reportEvent('play_am')
+            onStarted?.()
+          }
           player.paused = false
           player.error = ''
           player.notice = ''
@@ -314,6 +328,7 @@ export function createApple() {
         } else if ((state === States.completed || state === States.ended) && playing && !didEnd) {
           playing = false
           didEnd = true
+          reportEvent('end_am')
           ended()
         }
       }
@@ -324,6 +339,7 @@ export function createApple() {
         player.paused = true
         player.error = 'Apple Music 曲目播放失败，请切歌或重试'
         player.notice = player.error
+        reportEvent('err_am_play')
         onError?.(player.error)
       }
 
@@ -341,12 +357,17 @@ export function createApple() {
           if (!player.timed) syncMetrics()
           if (music.playbackState === States.playing) {
             playing = true
+            if (!reportedPlay) {
+              reportedPlay = true
+              reportEvent('play_am')
+            }
             player.paused = false
             player.notice = ''
           }
         }
         return player
       } catch (err) {
+        reportEvent('err_am_play')
         player.destroy()
         throw err
       }

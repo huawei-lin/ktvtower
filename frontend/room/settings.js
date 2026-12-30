@@ -10,6 +10,30 @@ export function roomSettings(hasTrack) {
       <button id="backHome" class="secondary">返回首页</button
       ><span>暂停播放，保留歌单和手机连接</span>
     </div>
+    <h3>音乐来源</h3>
+    <section class="settingsGroup sourcesGroup" id="platforms">
+      <p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>
+      <label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt" /></label>
+      <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
+      <label hidden class="bar"
+        >Apple Music<input type="checkbox" id="sourceAM" value="am"
+      /></label>
+      <label hidden id="appleLangRow" class="bar"
+        ><span>Apple Music 语言</span
+        ><select id="appleLang" aria-label="Apple Music 语言">
+          <option value="zh-Hans-CN">简体中文</option>
+          <option value="zh-Hant-TW">繁體中文</option>
+          <option value="en-US">English</option>
+          <option value="ja-JP">日本語</option>
+          <option value="ko-KR">한국어</option>
+        </select></label
+      >
+      <p id="appleStatus" hidden role="status" class="help"></p>
+      <div id="appleActions" hidden class="actions">
+        <button id="appleLogin" class="secondary">登录 Apple Music</button
+        ><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button>
+      </div>
+    </section>
     <h3>播放与歌词</h3>
     <section class="settingsGroup">
       <div class="bar">
@@ -38,31 +62,6 @@ export function roomSettings(hasTrack) {
           <button id="largerLyrics" aria-label="增大歌词字号">A+</button>
         </div>
       </div>
-      <details id="platforms">
-        <summary>音乐来源</summary>
-        <p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>
-        <label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt" /></label>
-        <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
-        <label hidden class="bar"
-          >Apple Music<input type="checkbox" id="sourceAM" value="am"
-        /></label>
-        <label hidden id="appleLangRow" class="bar"
-          ><span>Apple Music 语言</span
-          ><select id="appleLang" aria-label="Apple Music 语言">
-            <option value="zh-Hans-CN">简体中文</option>
-            <option value="zh-Hant-TW">繁體中文</option>
-            <option value="en-US">English</option>
-            <option value="ja-JP">日本語</option>
-            <option value="ko-KR">한국어</option>
-          </select></label
-        >
-        <p id="appleStatus" hidden role="status" class="help"></p>
-        <div id="appleActions" hidden class="actions">
-          <button id="appleLogin" class="secondary">登录 Apple Music</button
-          ><button id="appleLogout" class="secondary" hidden>退出 Apple Music</button>
-        </div>
-        <p class="help">仅使用自有或已获授权的音乐。</p>
-      </details>
     </section>
     <h3>房间权限</h3>
     <section class="settingsGroup">

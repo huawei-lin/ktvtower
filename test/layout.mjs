@@ -279,8 +279,7 @@ try {
     await p.evaluate(() => (document.querySelector('#update').hidden = true))
     if ([320, 667, 1440].includes(width)) await snap('stage-' + width)
     await p.click('#settings')
-    await p.click('#platforms summary')
-    await inspect('#panel', 'h2, h3, .help, button, label, #platforms summary')
+    await inspect('#panel', 'h2, h3, .help, button, label')
     assert.ok(
       await p.evaluate(() =>
         ['shared', 'allowNew', 'lrclib'].every((id) => {
@@ -315,7 +314,6 @@ try {
           })
       )
     )
-    await p.click('#platforms summary')
     if (width === 320) {
       await p.waitForTimeout(300)
       await p.evaluate(() => (document.querySelector('#panel').scrollTop = 0))
@@ -326,6 +324,7 @@ try {
     await p.click('#cancelEnd')
     await p.click('#invite')
     await p.waitForSelector('#roomLink:visible')
+    assert.equal((await p.textContent('#invite')).trim(), '邀请成员')
     const disclosure = p.locator('#panel details:not([open]) summary')
     if (await disclosure.count()) await disclosure.click()
     await inspect('#panel', 'h2, #status, #summary, button, .help, summary')
@@ -348,7 +347,10 @@ try {
   assert.ok(await p.evaluate(() => !document.fullscreenElement))
   await p.click('#settings')
   assert.equal(await p.locator('#fullscreen,#remember,#lxPlay').count(), 0)
-  assert.doesNotMatch(await p.textContent('#panel'), /大屏显示|在本机记住房间|LX Music/)
+  assert.doesNotMatch(
+    await p.textContent('#panel'),
+    /大屏显示|在本机记住房间|LX Music|仅使用自有或已获授权的音乐/
+  )
   await p.click('#close')
   await p.setViewportSize({ width: 1280, height: 720 })
   await p.waitForSelector('#onboarding:visible')
@@ -376,6 +378,11 @@ try {
   await p.waitForFunction(() => window.__copiedInvite.includes('#r='))
   await p.click('#collapseGuide')
   await p.waitForSelector('#onboarding', { state: 'hidden' })
+  await p.waitForSelector('#first:visible')
+  await p.waitForSelector('#showGuide:visible')
+  await p.click('#showGuide')
+  await p.waitForSelector('#onboarding:visible')
+  await p.click('#collapseGuide')
   await p.waitForSelector('#first:visible')
   await p.click('#settings')
   await p.click('#openGuide')

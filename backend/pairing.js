@@ -24,6 +24,15 @@ const active = (socket) => socket?.deserializeAttachment()?.paired === true
 const close = (socket, code = 1000) => {
   if (socket?.readyState === 1) socket.close(code)
 }
+const readMeta = (socket) => {
+  const value = socket?.deserializeAttachment?.()
+  return value && typeof value === 'object' ? value : null
+}
+
+export function attachHost(socket, now = Date.now()) {
+  socket.serializeAttachment({ openedAt: now, peakPhones: 0, totalPhones: 0, messages: 0 })
+}
+
 export function admit(ctx, role) {
   const socket = (tag) => findOpen(ctx, tag)
   if (role !== 'host' && !socket('host')) return 404
@@ -41,7 +50,7 @@ export function admit(ctx, role) {
   return 0
 }
 
-export function forward(ctx, socket, message) {
+export function forward(ctx, socket, message, now = Date.now()) {
   const [role] = ctx.getTags(socket)
   if (!open(socket)) return
   const find = (tag) => findOpen(ctx, tag)
@@ -51,10 +60,11 @@ export function forward(ctx, socket, message) {
     const up = role.startsWith('up-')
     if (message.length > (up ? screenPacketChars : phonePacketChars)) return close(socket, 1009)
     const meta = socket.deserializeAttachment()
-    const second = Math.floor(Date.now() / 1000)
+    const second = Math.floor(now / 1000)
     if (second !== meta.second) Object.assign(meta, { second, count: 0 })
     if (++meta.count > (up ? screenMessagesPerSecond : phoneMessagesPerSecond))
       return close(socket, 1008)
+    meta.total = (meta.total || 0) + 1
     socket.serializeAttachment(meta)
     const target = find(up ? role.slice(3) : 'up-' + role)
     if (!active(target) || target.readyState !== 1) return close(socket)
@@ -74,7 +84,15 @@ export function forward(ctx, socket, message) {
       // Only a host response can promote a one-shot invitation to a data path.
       const up = find('up-' + id)
       if (!up || up.readyState !== 1 || active(up)) return close(guest)
-      for (const side of [up, guest]) side.serializeAttachment({ paired: true, count: 0 })
+      for (const side of [up, guest])
+        side.serializeAttachment({ paired: true, count: 0, openedAt: now, total: 0 })
+      const hostMeta = readMeta(socket)
+      if (hostMeta && Number.isFinite(hostMeta.openedAt)) {
+        const phones = occupancy(ctx).phones
+        hostMeta.totalPhones = (hostMeta.totalPhones || 0) + 1
+        hostMeta.peakPhones = Math.max(hostMeta.peakPhones || 0, phones)
+        socket.serializeAttachment(hostMeta)
+      }
     }
     guest.send(packet.slice(24))
     if (relay) return 'paired'
@@ -92,6 +110,74 @@ export function occupancy(ctx) {
   const screens = sockets.some((s) => ctx.getTags(s)[0] === 'host') ? 1 : 0
   const phones = sockets.filter((s) => ctx.getTags(s)[0].startsWith('up-') && active(s)).length
   return { screens, phones }
+}
+
+export function sessionSummary(ctx, socket, now = Date.now()) {
+  const [role] = ctx.getTags(socket)
+  const meta = readMeta(socket)
+  const durationMs =
+    meta && Number.isFinite(meta.openedAt) ? Math.max(0, Math.round(now - meta.openedAt)) : 0
+  if (!role || !meta || !Number.isFinite(meta.openedAt)) return { durationMs, session: null }
+  if (role === 'host') {
+    if (ctx.getWebSockets('host').some((s) => s !== socket && open(s)))
+      return { durationMs, session: null }
+    let messages = meta.messages || 0
+    for (const other of ctx.getWebSockets()) {
+      if (other === socket || !open(other) || !active(other)) continue
+      const peer = readMeta(other)
+      if (peer && !peer.counted) messages += peer.total || 0
+    }
+    return {
+      durationMs,
+      session: {
+        role: 'host',
+        durationMs,
+        peakPhones: meta.peakPhones || 0,
+        totalPhones: meta.totalPhones || 0,
+        messages,
+      },
+    }
+  }
+  if (!active(socket)) return { durationMs, session: null }
+  const host = findOpen(ctx, 'host')
+  const hostMeta = readMeta(host)
+  const addToHost = (delta) => {
+    if (delta > 0 && host && hostMeta && Number.isFinite(hostMeta.openedAt)) {
+      hostMeta.messages = (hostMeta.messages || 0) + delta
+      host.serializeAttachment(hostMeta)
+    }
+  }
+  const own = meta.counted ? 0 : meta.total || 0
+  if (!role.startsWith('up-')) {
+    addToHost(own)
+    const relay = findOpen(ctx, 'up-' + role)
+    const relayMeta = readMeta(relay)
+    if (relay && relayMeta && relayMeta.paired === true) {
+      relayMeta.partnerTotal = (relayMeta.partnerTotal || 0) + (meta.total || 0)
+      relay.serializeAttachment(relayMeta)
+    }
+    return { durationMs, session: null }
+  }
+  const guest = findOpen(ctx, role.slice(3))
+  const guestMeta = readMeta(guest)
+  let partner = meta.partnerTotal || 0
+  if (guest && guestMeta && guestMeta.paired === true && !guestMeta.counted) {
+    partner += guestMeta.total || 0
+    guestMeta.counted = true
+    guest.serializeAttachment(guestMeta)
+    addToHost(guestMeta.total || 0)
+  }
+  addToHost(own)
+  return {
+    durationMs,
+    session: {
+      role: 'phone',
+      durationMs,
+      peakPhones: 1,
+      totalPhones: 1,
+      messages: (meta.total || 0) + partner,
+    },
+  }
 }
 
 export function disconnected(ctx, socket) {

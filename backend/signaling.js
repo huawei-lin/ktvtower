@@ -1,9 +1,17 @@
-import { count, countApi, recordClose, recordRoom } from './usage.js'
+import { clientEvent, count, countApi, recordClose, recordRoom, recordSession } from './usage.js'
 import { allowRequest } from './traffic.js'
 import { feedback } from './services/feedback.js'
 import { mediaRequest } from './services/media.js'
 import { DurableObject } from 'cloudflare:workers'
-import { route, admit, forward, disconnected, occupancy } from './pairing.js'
+import {
+  attachHost,
+  route,
+  admit,
+  forward,
+  disconnected,
+  occupancy,
+  sessionSummary,
+} from './pairing.js'
 
 // Browsers hide the HTTP status when a WebSocket upgrade fails.
 function rejectSocket(code) {
@@ -35,6 +43,11 @@ export default {
           country,
           Date.now() - started
         )
+      if (path === '/api/event') {
+        const response = await clientEvent(request, env)
+        if (response.status >= 400) countApi(path, response, env, country, Date.now() - started)
+        return response
+      }
       return countApi(path, await mediaRequest(request, env), env, country, Date.now() - started)
     }
     const match = route(request)
@@ -65,6 +78,7 @@ export class Pairing extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server, [role])
     if (role === 'host') {
+      attachHost(server)
       count('screen', 101, this.env, country, 'host')
       recordRoom(this.env, this.ctx.id.toString(), occupancy(this.ctx), this.country)
     }
@@ -78,12 +92,16 @@ export class Pairing extends DurableObject {
   }
   webSocketClose(socket, code) {
     const [role] = this.ctx.getTags(socket)
+    const summary = sessionSummary(this.ctx, socket)
     recordClose(
       this.env,
       role ? roleKind(role) : 'guest',
       Number.isInteger(code) ? code : 1000,
-      this.country
+      this.country,
+      summary.durationMs
     )
+    if (summary.session)
+      recordSession(this.env, summary.session.role, summary.session, this.country)
     // Complete the peer's handshake before the next page reconnects.
     socket.close(1000)
     disconnected(this.ctx, socket)
@@ -91,7 +109,10 @@ export class Pairing extends DurableObject {
   }
   webSocketError(socket) {
     const [role] = this.ctx.getTags(socket)
+    const summary = sessionSummary(this.ctx, socket)
     count('socket_error', 1011, this.env, this.country, role ? roleKind(role) : '')
+    if (summary.session)
+      recordSession(this.env, summary.session.role, summary.session, this.country)
     if (socket.readyState === 1) socket.close(1011)
     disconnected(this.ctx, socket)
     recordRoom(this.env, this.ctx.id.toString(), occupancy(this.ctx), this.country)

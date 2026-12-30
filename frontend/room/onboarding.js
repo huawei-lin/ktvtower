@@ -78,6 +78,11 @@ export function createOnboarding({ onCopy, onSettings, onFullscreen, hasCurrent 
     manual = false
     render()
   }
+  $('showGuide').onclick = () => {
+    collapsed = false
+    manual = true
+    render()
+  }
   $('guideCopy').onclick = () => onCopy()
   $('guideSettings').onclick = () => {
     visitedSettings = true

@@ -50,7 +50,7 @@ export function matchedLines(records, { title, artist }, duration) {
 }
 
 // Keep only the currently playing version in memory. Never resolve a phone URL.
-export function synchronizedLyrics(changed) {
+export function synchronizedLyrics(changed, report) {
   let job,
     rows = []
   function clear() {
@@ -68,12 +68,23 @@ export function synchronizedLyrics(changed) {
         cache: 'no-store',
         redirect: 'error',
       })
-      if (!response.ok) return
+      if (job !== request) return
+      if (!response.ok) {
+        report?.('lyrics_err', response.status)
+        return
+      }
       const result = matchedLines(await response.json(), info, duration)
-      if (job !== request || !result.length) return
+      if (job !== request) return
+      if (!result.length) {
+        report?.('lyrics_miss')
+        return
+      }
       rows = result
+      report?.('lyrics_ok')
       changed()
-    } catch {
+    } catch (err) {
+      if (job === request && err?.name !== 'AbortError' && !request.signal.aborted)
+        report?.('lyrics_err')
       // Optional captions must never interrupt playback or trigger a retry loop.
     }
   }

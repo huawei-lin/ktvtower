@@ -476,6 +476,14 @@ try {
   await host.mouse.move(110, 90)
   await host.click('#settings')
   await host.click('#manage')
+  assert.ok(
+    await host.evaluate(() => {
+      const kicks = [...document.querySelectorAll('#memberList [data-action=kick]')].map((el) =>
+        el.getBoundingClientRect()
+      )
+      return kicks.length >= 2 && kicks.slice(1).every((rect, i) => rect.top - kicks[i].bottom >= 8)
+    })
+  )
   await host.getByRole('button', { name: /移除 临时成员/ }).click()
   await host.click('#confirmKick')
   await invalid.getByText('已被房主移出房间').waitFor()
