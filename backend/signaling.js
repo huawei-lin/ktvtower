@@ -1,4 +1,4 @@
-import { count, countApi, recordRoom } from './usage.js'
+import { count, countApi, recordClose, recordRoom } from './usage.js'
 import { allowRequest } from './traffic.js'
 import { feedback } from './services/feedback.js'
 import { mediaRequest } from './services/media.js'
@@ -76,7 +76,14 @@ export class Pairing extends DurableObject {
       recordRoom(this.env, this.ctx.id.toString(), occupancy(this.ctx), this.country)
     }
   }
-  webSocketClose(socket) {
+  webSocketClose(socket, code) {
+    const [role] = this.ctx.getTags(socket)
+    recordClose(
+      this.env,
+      role ? roleKind(role) : 'guest',
+      Number.isInteger(code) ? code : 1000,
+      this.country
+    )
     // Complete the peer's handshake before the next page reconnects.
     socket.close(1000)
     disconnected(this.ctx, socket)

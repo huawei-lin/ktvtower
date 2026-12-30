@@ -192,7 +192,8 @@ function formatArtwork(raw) {
   return validArtwork(candidate) ? candidate : undefined
 }
 
-export async function appleTracks(query, storefront, lang, env, options) {
+export async function appleTracks(query, storefront, lang, env, options, observe) {
+  const started = Date.now()
   const region = validStorefront(storefront)
     ? storefront
     : /\p{Script=Han}/u.test(query)
@@ -201,19 +202,32 @@ export async function appleTracks(query, storefront, lang, env, options) {
   const locale = validAppleLang(lang) ? lang : 'zh-Hans-CN'
   const key = normalizeQuery(query)
   const cached = await readSearchCache(region, locale, key)
-  if (cached) return cached
-  if (Date.now() < searchCooldownUntil) throw Error('Apple Music search throttled')
-  const { token } = await appleDeveloperToken(env)
-  const params = new URLSearchParams({ term: query, types: 'songs', limit: '10', l: locale })
-  const response = await fetch(
-    'https://api.music.apple.com/v1/catalog/' + region + '/search?' + params,
-    {
-      ...options,
-      headers: { Authorization: 'Bearer ' + token },
-    }
-  )
+  if (cached) {
+    observe?.('am_hit', cached.length, Date.now() - started)
+    return cached
+  }
+  if (Date.now() < searchCooldownUntil) {
+    observe?.('am_429', 0, Date.now() - started)
+    throw Error('Apple Music search throttled')
+  }
+  let response
+  try {
+    const { token } = await appleDeveloperToken(env)
+    const params = new URLSearchParams({ term: query, types: 'songs', limit: '10', l: locale })
+    response = await fetch(
+      'https://api.music.apple.com/v1/catalog/' + region + '/search?' + params,
+      {
+        ...options,
+        headers: { Authorization: 'Bearer ' + token },
+      }
+    )
+  } catch (err) {
+    observe?.('am_err', 0, Date.now() - started)
+    throw err
+  }
   if (!response.ok) {
     if (response.status === 429) searchCooldownUntil = Date.now() + SEARCH_COOLDOWN_MS
+    observe?.(response.status === 429 ? 'am_429' : 'am_err', 0, Date.now() - started)
     throw Error('Apple Music search unavailable')
   }
   const data = await response.json()
@@ -234,5 +248,6 @@ export async function appleTracks(query, storefront, lang, env, options) {
     tracks.push(item)
   }
   await writeSearchCache(region, locale, key, tracks)
+  observe?.('am_miss', tracks.length, Date.now() - started)
   return tracks
 }

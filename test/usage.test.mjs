@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { count, countApi, recordRoom } from '../backend/usage.js'
+import { count, countApi, recordClose, recordProvider, recordRoom } from '../backend/usage.js'
 
 test('usage only emits fixed event names and numeric statuses, without request data', (t) => {
   const output = t.mock.method(console, 'log', () => {})
@@ -28,6 +28,14 @@ test('usage only emits fixed event names and numeric statuses, without request d
   recordRoom(env, 'fedcba9876543210fedcba9876543210', { screens: 1, phones: 12 }, 'US')
   recordRoom(env, 'not-a-hex-id', { screens: 1, phones: 1 }, 'US')
   recordRoom(env, '0123456789abcdef', { screens: 2, phones: 1 }, 'US')
+  recordProvider(env, 'yt_hit', 8, 4, 'US')
+  recordProvider(env, 'yt_quota', 0, 90, 'JP')
+  recordProvider(env, 'search_empty', 0, 310, 'CN')
+  recordProvider(env, 'secret_provider', 5, 10, 'US')
+  recordClose(env, 'guest', 1006, 'US')
+  recordClose(env, 'host', 1000, 'bad')
+  recordClose(env, 'invalid', 1000, 'US')
+  recordClose(env, 'guest', 999, 'US')
   assert.deepEqual(
     output.mock.calls.map((call) => call.arguments),
     [
@@ -54,5 +62,10 @@ test('usage only emits fixed event names and numeric statuses, without request d
     { blobs: ['socket_error', 'XX', ''], doubles: [1011, 1, 0], indexes: ['socket_error'] },
     { blobs: ['room', 'SG', 'state'], doubles: [1, 3, 0], indexes: ['0123456789abcdef'] },
     { blobs: ['room', 'US', 'state'], doubles: [1, 12, 1], indexes: ['fedcba9876543210'] },
+    { blobs: ['provider', 'US', 'yt_hit'], doubles: [8, 1, 4], indexes: ['provider'] },
+    { blobs: ['provider', 'JP', 'yt_quota'], doubles: [0, 1, 90], indexes: ['provider'] },
+    { blobs: ['provider', 'CN', 'search_empty'], doubles: [0, 1, 310], indexes: ['provider'] },
+    { blobs: ['ws_close', 'US', 'guest'], doubles: [1006, 1, 0], indexes: ['ws_close'] },
+    { blobs: ['ws_close', 'XX', 'host'], doubles: [1000, 1, 0], indexes: ['ws_close'] },
   ])
 })
