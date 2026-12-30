@@ -128,16 +128,54 @@
 
 `npm run lint` 可单独检查未定义变量、重复导入、循环依赖和代码格式。完整回归会先执行这项检查。
 
-## 本地开发
+## 快速自建与本地开发
 
-使用 Node.js 22.18 或更新版本。
+需要 Node.js 22.18 或更新版本。安装依赖：
 
 ```sh
 npm ci
+```
+
+按使用场景任选一种启动方式（均会自动读取根目录可选的 `.env`，不填任何 API 密钥也能直接唱）：
+
+### 1. 一键公网开唱（免域名、免账号，最推荐）
+
+安装一次 [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)（macOS：`brew install cloudflared`，Windows：`winget install --id Cloudflare.cloudflared`），然后运行：
+
+```sh
+npm run share
+```
+
+脚本会自动构建、启动本地完整服务并打开 `https://xxxx.trycloudflare.com` 公网加密链接，自动在电脑浏览器打开，朋友手机在 Wi-Fi 或 4G/5G 下直接扫码即可加入；按 `Ctrl+C` 同时停止本地服务和隧道（加 `-- --no-open` 可不自动打开浏览器）。
+
+### 2. 本机直接跑（开发或同机多浏览器调试）
+
+```sh
 npm start
 ```
 
-打开 [本地预览](http://127.0.0.1:5173)。此模式可在同一台电脑的多个浏览器中调试共享邀请、点歌和权限。完整的在线搜索与回归测试需要下方的本地 HTTPS 服务。
+打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，内置完整曲库、在线搜索与配对中转，无需安装 Wrangler。
+
+### 3. 自有域名或内网部署（VPS / NAS / Tailscale）
+
+手机端 Web Crypto 端到端加密要求浏览器处于 **HTTPS 安全上下文**（不支持明文 `http://192.168.x.x`）。如果你有自己的域名、家庭 NAS 或 Tailscale，只需指定公网/内网 HTTPS 地址并交给任意反代提供证书：
+
+```sh
+HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
+```
+
+- **自有域名（Caddy 3 行自动免费 HTTPS）**：
+
+  ```caddy
+  ktv.example.com {
+      reverse_proxy 127.0.0.1:5173
+  }
+  ```
+
+- **纯内网 / NAS（Tailscale 自动免费内网 HTTPS）**：运行 `tailscale serve 5173`，将 `KTV_PUBLIC_URL` 设为分配的 `https://<机器名>.<tailnet>.ts.net`。
+- **Cloudflare 固定域名隧道**：将 Named Tunnel 指向 `http://127.0.0.1:5173`，并将 `KTV_PUBLIC_URL` 设为你的自定义域名。
+
+> 完整的回归测试仍使用下方的本地 HTTPS Worker。
 
 | 路径 | 用途 |
 | --- | --- |

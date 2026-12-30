@@ -10,6 +10,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "npm run build && node scripts/serve.mjs",
+    "share": "npm run build && node scripts/tunnel.mjs",
     "test": "node --test test/*.test.mjs",
     "test:all": "npm run lint && npm test && npm run build && node test/all.mjs",
     "test:browser": "npm run build && node test/browser.mjs && node test/video.mjs && node test/layout.mjs",

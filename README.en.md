@@ -128,16 +128,54 @@ Update both READMEs and the relevant boundary tests with any changes. Follow [Ve
 
 Run `npm run lint` to check undefined variables, duplicate imports, dependency cycles and formatting. The full regression suite runs this check first.
 
-## Local Development
+## Quick Self-Host & Local Development
 
-Requires Node.js 22.18 or newer.
+Requires Node.js 22.18 or newer. Install dependencies once:
 
 ```sh
 npm ci
+```
+
+Choose the simplest mode for your setup (all modes automatically load an optional `.env` file and work out of the box with zero API keys):
+
+### 1. One-Command Public HTTPS (No Domain, No Account — Recommended)
+
+Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) once (macOS: `brew install cloudflared`, Windows: `winget install --id Cloudflare.cloudflared`), then run:
+
+```sh
+npm run share
+```
+
+This builds the app, starts the full local Node server, opens a temporary `https://xxxx.trycloudflare.com` tunnel, and launches it in your browser. Phones on Wi-Fi or cellular can scan the QR code immediately. Press `Ctrl+C` to cleanly stop both the server and tunnel (pass `-- --no-open` to skip opening the browser).
+
+### 2. Local Machine (Development / Same-Machine Preview)
+
+```sh
 npm start
 ```
 
-Open the [local preview](http://127.0.0.1:5173) (or `/en` for the English homepage). This mode lets you test shared invitations, queuing, and permissions across multiple browsers on the same machine. Full online search and regression tests require the local HTTPS Worker below.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173) (or `/en`). Runs the full built-in catalog, online search APIs, and encrypted pairing relay in Node without Wrangler.
+
+### 3. Your Own Domain or Private LAN (VPS / NAS / Tailscale)
+
+Mobile browsers require **HTTPS** for Web Crypto end-to-end encryption (plain `http://192.168.x.x` disables `crypto.subtle`). If you have your own domain, home NAS, or Tailscale, set `KTV_PUBLIC_URL` and put any TLS reverse proxy in front:
+
+```sh
+HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
+```
+
+- **Own domain with Caddy (automatic free HTTPS)**:
+
+  ```caddy
+  ktv.example.com {
+      reverse_proxy 127.0.0.1:5173
+  }
+  ```
+
+- **Private LAN / Home NAS with Tailscale**: run `tailscale serve 5173` and set `KTV_PUBLIC_URL` to your `https://<host>.<tailnet>.ts.net` address.
+- **Cloudflare Named Tunnel**: point your tunnel to `http://127.0.0.1:5173` and set `KTV_PUBLIC_URL` to your domain.
+
+> For serverless hosting on Cloudflare Workers, see [Deployment and commits](#deployment-and-commits) below.
 
 | Path | Purpose |
 | --- | --- |

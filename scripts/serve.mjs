@@ -1,31 +1,139 @@
-// Development only. The audio and catalog use the same HTTP paths as production.
+// Local preview and self-hosted Node server using the same HTTP and API paths as production.
 import http from 'node:http'
 import { localPair } from './local-pair.mjs'
-import { readFileSync, readdirSync } from 'node:fs'
-export function server() {
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { mediaRequest } from '../backend/services/media.js'
+
+const MAX_API_BODY = 4096
+
+export function loadEnv(file = '.env', base = process.env) {
+  const env = { ...base }
+  if (!existsSync(file)) return env
+  const text = readFileSync(file, 'utf8')
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#')) continue
+    const eq = line.indexOf('=')
+    if (eq <= 0) continue
+    const key = line.slice(0, eq).trim()
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || key in env) continue
+    let value = line.slice(eq + 1).trim()
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      const doubleQuoted = value.startsWith('"')
+      value = value.slice(1, -1)
+      if (doubleQuoted) value = value.replaceAll('\\n', '\n')
+    }
+    env[key] = value
+  }
+  return env
+}
+
+export function normalizePublicOrigin(raw) {
+  if (!raw) return null
+  let url
+  try {
+    url = new URL(String(raw).trim())
+  } catch {
+    throw Error('Invalid KTV_PUBLIC_URL: expected an http:// or https:// URL')
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    throw Error('Invalid KTV_PUBLIC_URL: expected an http:// or https:// URL')
+  return url.origin
+}
+
+export function injectPublicCsp(html, publicOrigin) {
+  if (!publicOrigin || !publicOrigin.startsWith('https://')) return html
+  const host = new URL(publicOrigin).host
+  const target = "connect-src 'self' wss://" + host
+  if (html.includes(target)) return html
+  return html.replace("connect-src 'self'", target)
+}
+
+async function readBody(req) {
+  const chunks = []
+  let total = 0
+  for await (const chunk of req) {
+    total += chunk.length
+    if (total > MAX_API_BODY) return null
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+async function handleApi(req, res, origin, env) {
+  const url = new URL(req.url, origin)
+  if (url.pathname === '/api/event') return res.writeHead(req.method === 'POST' ? 204 : 405).end()
+  if (url.pathname === '/api/feedback') return res.writeHead(503).end()
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue
+    headers.set(key, Array.isArray(value) ? value.join(', ') : value)
+  }
+  const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+  const body = hasBody ? await readBody(req) : undefined
+  if (body === null) return res.writeHead(413).end()
+  const webRequest = new Request(url, {
+    method: req.method,
+    headers,
+    body: hasBody ? body : undefined,
+  })
+  const response = await mediaRequest(webRequest, env)
+  const outHeaders = {}
+  response.headers.forEach((value, key) => {
+    outHeaders[key] = value
+  })
+  const payload = Buffer.from(await response.arrayBuffer())
+  res.writeHead(response.status, outHeaders).end(payload)
+}
+
+export function server(options = {}) {
+  const env = options.env || {}
+  const api = Boolean(options.api)
+  const dir = options.dir || 'dist'
+  const resolvePublicOrigin = () =>
+    normalizePublicOrigin(
+      typeof options.getPublicOrigin === 'function'
+        ? options.getPublicOrigin()
+        : options.publicOrigin
+    )
   const modules = new Set(
-    readdirSync('dist')
+    readdirSync(dir)
       .filter((f) => f.endsWith('.js'))
       .map((f) => '/' + f)
   )
-  const music = new Set(readdirSync('dist/music').map((f) => '/music/' + f))
-  const effects = new Set(readdirSync('dist/effects').map((f) => '/effects/' + f))
+  const music = new Set(readdirSync(dir + '/music').map((f) => '/music/' + f))
+  const effects = new Set(readdirSync(dir + '/effects').map((f) => '/effects/' + f))
   return localPair(
     http.createServer((req, res) => {
-      if (req.url === '/en/') return res.writeHead(302, { Location: '/en' }).end()
+      const publicOrigin = resolvePublicOrigin()
+      const requestOrigin = publicOrigin || 'http://' + (req.headers.host || '127.0.0.1')
+      const url = new URL(req.url, requestOrigin)
+      if (url.pathname === '/en/') return res.writeHead(302, { Location: '/en' }).end()
+      if (url.pathname.startsWith('/api/')) {
+        if (api) {
+          handleApi(req, res, requestOrigin, env).catch(() => {
+            if (!res.headersSent) res.writeHead(502).end()
+          })
+          return
+        }
+        if (url.pathname === '/api/sources')
+          return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
+        if (req.method === 'POST' && url.pathname === '/api/event') return res.writeHead(204).end()
+        return res.writeHead(404).end()
+      }
       const path =
-        req.url === '/en'
+        url.pathname === '/en'
           ? '/en.html'
-          : req.url === '/'
+          : url.pathname === '/'
             ? '/index.html'
-            : req.url === '/screen'
+            : url.pathname === '/screen'
               ? '/screen.html'
-              : req.url === '/remote'
+              : url.pathname === '/remote'
                 ? '/remote.html'
-                : req.url
-      if (path === '/api/sources')
-        return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
-      if (req.method === 'POST' && path === '/api/event') return res.writeHead(204).end()
+                : url.pathname
       if (
         path !== '/index.html' &&
         path !== '/en.html' &&
@@ -42,7 +150,10 @@ export function server() {
         !modules.has(path)
       )
         return res.writeHead(404).end()
-      const bytes = readFileSync('dist' + path)
+      let bytes = readFileSync(dir + path)
+      const isHtml = path.endsWith('.html')
+      if (isHtml && publicOrigin?.startsWith('https://'))
+        bytes = Buffer.from(injectPublicCsp(bytes.toString('utf8'), publicOrigin))
       const type = modules.has(path)
         ? 'text/javascript'
         : effects.has(path)
@@ -70,10 +181,18 @@ export function server() {
           'Accept-Ranges': 'bytes',
         })
         .end(bytes.subarray(start, end + 1))
-    })
+    }),
+    { getPublicOrigin: resolvePublicOrigin }
   )
 }
+
 if (import.meta.main) {
-  const port = Number(process.env.PORT || 5173)
-  server().listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port))
+  const env = loadEnv()
+  const host = env.HOST || '127.0.0.1'
+  const port = Number(env.PORT || 5173)
+  const publicOrigin = normalizePublicOrigin(env.KTV_PUBLIC_URL)
+  server({ env, api: true, publicOrigin }).listen(port, host, () => {
+    console.log(`KTV Tower listening on http://${host}:${port}`)
+    if (publicOrigin) console.log(`Public origin: ${publicOrigin}`)
+  })
 }
