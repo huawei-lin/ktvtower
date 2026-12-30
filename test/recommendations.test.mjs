@@ -148,7 +148,7 @@ test('failed, partial, cancelled and empty searches never replace a later succes
 test('both READMEs report the current distinct song and artist counts', () => {
   const songs = Object.values(groups.歌曲).flat()
   const artists = new Set(Object.values(groups.歌手).flat())
-  for (const file of ['README.md', 'README.en.md']) {
+  for (const file of ['README.zh.md', 'README.md']) {
     const text = readFileSync(file, 'utf8')
     for (const n of [songs.length, artists.size])
       assert.ok(text.includes(n.toLocaleString('en-US')), file)

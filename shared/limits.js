@@ -1,4 +1,4 @@
-// Site defaults. See "Room and request limits" in README.en.md for units.
+// Site defaults. See "Room and request limits" in README.md for units.
 // The screen is not a guest. All invitations share the same seats.
 export const phoneLimit = 12
 export const queueLimit = 100

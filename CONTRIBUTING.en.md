@@ -1,6 +1,6 @@
 # Contributing to KTV Tower
 
-[中文](CONTRIBUTING.md) · **English** · [Local development](README.en.md#local-development)
+[中文](CONTRIBUTING.md) · **English** · [Local development](README.md#quick-self-host--local-development)
 
 Everyone, including administrators, contributes to `main` through pull requests. Identify the behaviors that your change affects before implementation. To change a rule, explain why, who is affected and how to migrate in an issue or draft PR. Update the contract, code, tests and both languages together.
 
@@ -11,12 +11,12 @@ Write PR titles, descriptions and all commit messages in English. Follow the [PR
 1. Branch from current `main`. Fork first if needed. Use Node.js 22.18 or newer, a GitHub `@users.noreply.github.com` commit email and `git config --local core.hooksPath .githooks`.
 2. Describe the user flows and regression risks. Add a permanent automated regression test for every newly discovered issue in the same PR and include it in the full suite. Demonstrate failure before the fix and success afterwards. Reproduce compatibility issues in the affected runtime. Mock external services while preserving request construction and response handling. If reproduction fails, state the environment, observed behavior and verification limits.
 3. **Share mockups before implementing UI changes.** Show affected pages and key states in an issue or draft PR, collect feedback and compare the result with real screenshots. Review every UI image in both READMEs and the rest of the repository. Refresh all affected screenshots in the same PR. Use fictional data and redact QR codes, invitations and personal information.
-4. Follow the [local HTTPS instructions](README.en.md#verifying-changes). Run `npm run test:all` before committing and repeat the whole suite after fixes. Include relevant IDs, expected outcomes, tests and actual coverage in the [PR template](.github/pull_request_template.md). For member removal, cover ROOM and LIMIT, including seat reuse, rejoining with the original invite and revoking privileges.
+4. Follow the [local HTTPS instructions](README.md#verifying-changes). Run `npm run test:all` before committing and repeat the whole suite after fixes. Include relevant IDs, expected outcomes, tests and actual coverage in the [PR template](.github/pull_request_template.md). For member removal, cover ROOM and LIMIT, including seat reuse, rejoining with the original invite and revoking privileges.
 5. Resolve discussions and pass `KTV full regression` and `KTV review policy`. An administrator must approve the latest revision unless an administrator opened the PR. New commits need fresh checks. Only administrators release `stable`.
 
 ## Acceptance criteria
 
-See the [user guide](README.en.md) for behavior and [shared limits](shared/limits.js) for current settings. Check both the expected outcome and side effects. The table gives starting points for investigation.
+See the [user guide](README.md) for behavior and [shared limits](shared/limits.js) for current settings. Check both the expected outcome and side effects. The table gives starting points for investigation.
 
 | ID | Scope | Tests |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ See the [user guide](README.en.md) for behavior and [shared limits](shared/limit
 
 ### CODE · Code and documentation
 
-Separate state, transport and rendering. Keep the homepage in `frontend/home`, the controller in `frontend/room`, the host’s queue worker in `backend/room` and online services in `backend/services`. Share code through `shared`. Avoid duplicated validation and import cycles. Include repeatable tests, update [Chinese](README.md) and [English](README.en.md) documentation and keep both contribution guides aligned. Update both settings tables and boundary tests with changes to limits.
+Separate state, transport and rendering. Keep the homepage in `frontend/home`, the controller in `frontend/room`, the host’s queue worker in `backend/room` and online services in `backend/services`. Share code through `shared`. Avoid duplicated validation and import cycles. Include repeatable tests, update [Chinese](README.zh.md) and [English](README.md) documentation and keep both contribution guides aligned. Update both settings tables and boundary tests with changes to limits.
 
 When adding, changing or retiring a feature, update both READMEs, the homepage FAQ, configuration notes, affected screenshots and tests in the same PR. Match the [provider list](shared/media.js) and document artwork services and legacy queue behavior separately. Maintainers also check the GitHub description and homepage link.
 
@@ -80,7 +80,7 @@ Allow 100 pending tracks including up to 24 online tracks. Exclude the current t
 
 Group matching videos by artist and title when the search box is empty. Picks contains only Songs and Artists and defaults to Classics under Songs. Keep over 200 entries per song and artist category. Group all decades in chronological order in one row. Browse artists in Picks and support direct artist searches. Check every page, page restoration, lazy artwork without referrers and missing-image fallback. Typing filters locally. Choosing a song or artist in Picks performs the same online search as pressing Enter. Query enabled sources for regular and accompaniment versions concurrently, sending only needed keywords. Never crawl the catalog in the background.
 
-Keep complete nonempty preset searches in host memory, separated by sources, mode, storefront and language. Clear on source change or dissolution. Deduplicate platform IDs, preserve versions and avoid repeated queries across filters. Classify accompaniment by public titles and catalogs. Check Chinese and English, duplicates, empty and partial responses, reload and 彩虹 伴奏. Cache normalized YouTube queries with a short cooldown on 403/429. Follow the [privacy disclosure](README.en.md#connection--privacy).
+Keep complete nonempty preset searches in host memory, separated by sources, mode, storefront and language. Clear on source change or dissolution. Deduplicate platform IDs, preserve versions and avoid repeated queries across filters. Classify accompaniment by public titles and catalogs. Check Chinese and English, duplicates, empty and partial responses, reload and 彩虹 伴奏. Cache normalized YouTube queries with a short cooldown on 403/429. Follow the [privacy disclosure](README.md#connection--privacy).
 
 ### PLAY · Players and reactions
 

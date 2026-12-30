@@ -119,7 +119,7 @@ test('search rejects oversized streamed requests before calling providers', asyn
 
 test('both READMEs list every setting and its exact positive integer default', () => {
   for (const value of Object.values(limits)) assert.ok(Number.isSafeInteger(value) && value > 0)
-  for (const file of ['README.md', 'README.en.md']) {
+  for (const file of ['README.zh.md', 'README.md']) {
     const text = readFileSync(file, 'utf8')
     const rows = [...text.matchAll(/^\| `(\w+)` \| (\d+) \| .+ \|$/gm)]
     assert.equal(rows.length, Object.keys(limits).length, file)

@@ -27,13 +27,22 @@ test('bilingual homepage copy renders cleanly without missing tokens', () => {
   assert.match(en, /id="langSwitch" href="\/"/)
 })
 
+test('GitHub opens in English while the website opens in Chinese', () => {
+  const en = readFileSync('README.md', 'utf8')
+  const zh = readFileSync('README.zh.md', 'utf8')
+  assert.match(en, /^## Quick Start$/m)
+  assert.match(zh, /^## 开始唱歌$/m)
+  assert.equal(homeCopy.zh.path, '/')
+  assert.equal(homeCopy.en.path, '/en')
+})
+
 test('production config and docs omit workers.dev backup address and link bilingual READMEs', () => {
   const prod = configFor('production')
   assert.equal(prod.workers_dev, false)
   const shell = readFileSync('frontend/index.html', 'utf8')
   assert.doesNotMatch(shell, /workers\.dev/)
-  const zhReadme = readFileSync('README.md', 'utf8')
-  const enReadme = readFileSync('README.en.md', 'utf8')
+  const zhReadme = readFileSync('README.zh.md', 'utf8')
+  const enReadme = readFileSync('README.md', 'utf8')
   const homeCopySrc = readFileSync('frontend/home/copy.js', 'utf8')
   assert.doesNotMatch(
     zhReadme,
@@ -41,8 +50,8 @@ test('production config and docs omit workers.dev backup address and link biling
   )
   assert.doesNotMatch(enReadme, /backup|workers\.dev|two-way|LX Music|room memory|LAN-only/i)
   assert.doesNotMatch(homeCopySrc, /关闭房间记忆|Turning off room memory|双向扫码|LX Music/i)
-  assert.match(zhReadme, /\[English\]\(README\.en\.md\)/)
-  assert.match(enReadme, /\[中文\]\(README\.md\)/)
+  assert.match(zhReadme, /\[English\]\(README\.md\)/)
+  assert.match(enReadme, /\[中文\]\(README\.zh\.md\)/)
   assert.doesNotMatch(zhReadme, /\[英文主页\]/)
   assert.doesNotMatch(enReadme, /\[中文主页\]/)
   assert.match(enReadme, /docs\/home-en\.png/)
@@ -123,8 +132,8 @@ test('both source guides and FAQs match the providers selectable on the screen',
   const names = new Map(controls.map(([, name, id]) => [id, name.trim()]))
   assert.deepEqual([...names.keys()].sort(), [...providers].sort())
   for (const [file, heading, faq] of [
-    ['README.md', '音乐来源', homeCopy.zh.faq],
-    ['README.en.md', 'Music Sources', homeCopy.en.faq],
+    ['README.zh.md', '音乐来源', homeCopy.zh.faq],
+    ['README.md', 'Music Sources', homeCopy.en.faq],
   ]) {
     const readme = readFileSync(file, 'utf8')
     const sources = readme.split('## ' + heading + '\n')[1].split('\n## ')[0]
@@ -147,8 +156,8 @@ test('license metadata and bilingual docs stay aligned on AGPL-3.0', () => {
   const license = readFileSync('LICENSE', 'utf8')
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
   const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
-  const zhReadme = readFileSync('README.md', 'utf8')
-  const enReadme = readFileSync('README.en.md', 'utf8')
+  const zhReadme = readFileSync('README.zh.md', 'utf8')
+  const enReadme = readFileSync('README.md', 'utf8')
   assert.match(license, /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3, 19 November 2007/)
   assert.equal(pkg.license, 'AGPL-3.0-only')
   assert.equal(lock.packages[''].license, 'AGPL-3.0-only')

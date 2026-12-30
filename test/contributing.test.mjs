@@ -7,10 +7,13 @@ const read = (path) => readFileSync(path, 'utf8')
 test('contribution guides cover the same behaviors, tests and required checks', () => {
   const ids = 'CODE HOME ROOM LIFE QUEUE LIMIT FIND PLAY SYNC DATA RELEASE'.split(' ')
   const template = read('.github/pull_request_template.md')
-  const tests = ['', '.en'].map((lang) => {
-    const file = 'CONTRIBUTING' + lang + '.md'
+  const tests = [
+    ['CONTRIBUTING.md', 'README.zh.md'],
+    ['CONTRIBUTING.en.md', 'README.md'],
+  ].map(([file, readme]) => {
     const guide = read(file)
-    assert.ok(read('README' + lang + '.md').includes('](' + file + ')'))
+    assert.ok(read(readme).includes('](' + file + ')'))
+    assert.ok(guide.includes('](' + readme + ')'))
     assert.ok(template.includes('/' + file))
     assert.deepEqual(
       [...guide.matchAll(/^### ([A-Z]+) ·/gm)].map((m) => m[1]),
@@ -67,4 +70,24 @@ test('English PR evidence is mandatory in each section even with all boxes check
   assert.ok(checkPullRequest({ ...sample, title: '改进推荐' }, template).length)
   assert.ok(englishProse('Fix the `推荐` tab'))
   assert.ok(!englishProse('Fix the 推荐 tab'))
+})
+
+test('README and contribution guide links resolve to files and section headings', () => {
+  const documents = ['README.md', 'README.zh.md', 'CONTRIBUTING.md', 'CONTRIBUTING.en.md']
+  for (const file of documents) {
+    for (const [, link] of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^https?:/.test(link)) continue
+      const [path, fragment] = link.split('#')
+      const target = path || file
+      assert.ok(existsSync(target), file + ' links to missing ' + target)
+      if (!fragment || !documents.includes(target)) continue
+      const anchors = [...read(target).matchAll(/^#+ (.+)$/gm)].map(([, heading]) =>
+        heading
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N} _-]/gu, '')
+          .replaceAll(' ', '-')
+      )
+      assert.ok(anchors.includes(fragment), file + ' links to missing ' + link)
+    }
+  }
 })
