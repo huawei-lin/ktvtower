@@ -1,183 +1,183 @@
 # KTV Tower
 
-**中文** · [English](README.en.md)
+[中文](README.zh.md) · **English**
 
-**免安装、免注册，一键开唱。** 电脑打开网页建房，手机扫码点歌、看歌词，电脑或电视播放 MV。每间房最多同时连接 12 部手机，房主大屏不占名额。
+**No install, no sign-up. Start karaoke in one click.** Queue songs and follow synced lyrics on your phone while the MV plays on your computer or TV. Each room supports 12 phones in addition to the host screen.
 
-[使用指南](#开始唱歌) · [调整限制](#调整限制) · [本地开发](#本地开发) · [贡献指南](CONTRIBUTING.md) · [AGPL-3.0 许可](LICENSE)
+[Quick Start](#quick-start) · [Adjusting limits](#adjusting-limits) · [Local Development](#quick-self-host--local-development) · [Contributing](CONTRIBUTING.en.md) · [AGPL-3.0 License](LICENSE)
 
-![KTV Tower 首页与互动预览](docs/home.png)
+![KTV Tower homepage and interactive preview](docs/home-en.png)
 
-## 开始唱歌
+## Quick Start
 
-1. **仅限电脑创建房间。** 打开首页 `/`（英文版为 `/en`），点击「创建房间」进入大屏 `/screen`。新房间空闲时会显示 3 步开唱引导（设置音源与权限、复制邀请链接、全屏投屏），点歌开播后自动收起，也可点击「收起」或在「房间设置 → 使用引导」随时重新查看。点击顶部设置旁的全屏图标，可以用屏幕镜像或 HDMI 投到电视。唱歌期间请保持大屏网页打开。
-2. **手机扫码加入。** 扫描大屏二维码，或直接打开完整邀请链接进入点歌台 `/remote`。单独输入路径无法加入。点手机右上角的分享图标，可让朋友扫码或点「复制邀请链接」。该邀请和大屏二维码相同。锁房、断线或换码时，已打开的分享窗口自动关闭。Wi-Fi 和移动网络均可使用。六位房间号只供核对，无法凭号码加入。
-3. **填写昵称并点歌。** 同一房间内在线成员的昵称不能重复。输入歌名或歌手，点击歌曲旁的「＋」。空闲时立即播放，其余歌曲依次排队。多人同时点同一版本时，歌单只收录一次。
-4. **结束后解散。** 大屏打开「房间设置 → 解散房间」，确认后在线手机退出，本机房间记录清除。回到首页可以创建新房间。
+1. **Create a room on a computer.** Open the homepage (`/` in Chinese, `/en` in English) and click **Create Room** to open the big screen (`/screen`). A new idle room shows a 3-step quick guide (settings, copy invite link, fullscreen) that hides automatically once a song starts, can be minimized anytime, and can be reopened from **Room settings → Quick guide**. Click the fullscreen icon next to Settings to mirror your screen or connect to a TV via HDMI. Keep the big-screen page open while singing.
+2. **Join from phones via QR code.** Scan the QR code on the big screen or open the full invitation link to open the mobile remote (`/remote`). Entering the path directly will not join a room. Tap **Share invite** in the upper right of any phone tab to display the same QR code as the screen or use **Copy invite**. The dialog closes when the room locks, the connection drops or the host replaces the code. Works over both Wi-Fi and cellular networks. The six-digit room number is for verification only and cannot be used to join.
+3. **Enter a nickname and queue songs.** Online nicknames must be unique within a room. Type a song title or artist and tap **+** next to a track. It plays immediately when idle; otherwise it queues in order. Duplicate requests for the same version are added only once.
+4. **Dissolve the room when finished.** On the big screen, open **Room settings → End room** and confirm. Connected phones exit and the local room record is deleted. Return to the homepage to start a new room.
 
-**切换房间语言。** 新房间沿用创建时的首页语言。房主在大屏打开「房间设置 → 房间语言」，选择「中文」或「English」。同房间所有手机会同步切换，之后加入或重连的手机也会跟随。播放、队列和正在输入的内容会保留，切换界面语言不会翻译歌名、昵称或歌词。房主浏览器随房间保存选择，解散时一并清除。暂停回到首页时，可以单独切换首页语言。
+**Change the room language.** A new room starts in the language of the homepage. On the host screen, open **Room settings → Room language** and choose **中文** or **English**. All phones in the room switch together, including those joining or reconnecting later. Playback continues and the queue and input stay intact. Changing the interface language does not translate titles, nicknames or lyrics. The host browser saves the selection with the room and clears it when the room ends. Changing the homepage language while paused affects only the homepage.
 
-| 手机页面 | 可用操作 |
+| Phone Tab | Actions |
 | --- | --- |
-| 播放 | 查看待播和已唱，置顶、上移或删除待播歌曲 |
-| 歌词 | 上下滑动浏览整首同步歌词，当前句平滑移到中间并高亮。手动翻看后约 4 秒恢复跟随 |
-| 搜索 | 输入即时筛选内置曲库（支持繁体、拼音和首字母），按回车或点「搜索」在线查询多个平台 |
-| 推荐 | 在「歌曲」「歌手」里按分类挑选，首次打开默认显示「歌曲」中的「KTV 必唱」 |
+| Queue | View the queue and history. Move upcoming songs up or to the top, or remove them |
+| Lyrics | Swipe up or down through synced lyrics. The active line glides to the center and lights up. After manual scrolling, auto-follow resumes in about 4 seconds |
+| Search | Instant local filtering of the built-in catalog (Traditional Chinese, pinyin, and initials); press Enter or tap **Search** to query multiple online platforms |
+| Picks | Browse Songs and Artists by category. Picks opens on Classics under Songs the first time. |
 
-搜索框为空时，列表会合并同一歌手、同一歌名的 MV。点「＋」直接点歌，输入歌名搜索可查看不同版本。在推荐页的「歌曲」里按年代、语言、对唱等分类选歌，或在「歌手」里浏览乐队组合等分类。16 个歌曲分类共收录 3,456 首不同歌名。8 个歌手分类涵盖 1,422 位歌手和组合，热门歌手也会出现在地区分类中。每类 216 条，每页 12 条。搜索页可直接输入歌手名。点推荐页的歌曲或歌手，会自动填入关键词，显示本地匹配并立即查询大屏启用的平台。回到推荐页会保留上次的分类和页码。推荐只提供搜索入口，是否有可播放版本取决于当前来源。
+With an empty search box, Search groups videos with the same title and artist. Tap **+** to queue a song or search for its title to see different versions. In Picks, browse Songs by decade, language or theme, or choose a category under Artists. The 16 song categories contain 3,456 distinct titles. Eight artist categories feature 1,422 artists and groups, with some overlap between popular and regional lists. Each category has 216 entries in pages of 12. You can also enter an artist directly in Search. Tap a song or artist in Picks to fill Search, see local matches and query the enabled sources immediately. Picks remembers your category and page when you return. Availability depends on the enabled providers.
 
-点底栏中央的**声波按钮**，从任意页面打开「当前播放」。同步歌词紧跟在歌名下方，进度条下显示「下一首」和点歌人。有权限时点「控歌」向上展开重唱、暂停或继续、切歌按钮。操作后保持展开，再点「控歌」收起。每次打开「当前播放」默认收起。点面板外、右上角的关闭按钮或按 Esc 即可收起，搜索内容和滚动位置会保留。
+Tap the **waveform in the center of the bottom bar** from any tab to open Now Playing. Synced lyrics appear under the title. Up next shows the next song and who added it above the controls. With permission, tap **Playback controls** to reveal Restart, Pause or Resume, and Skip. Controls stay open after use. Tap again to collapse them. Each time you reopen Now Playing, the controls start collapsed. Tap outside the sheet, tap the close button, or press Esc to return to the same search and scroll position.
 
-**允许互动** 仅在播放已授权的 Apple Music 曲目时开放，默认开启。房主可在「房间设置 → 房间权限」关闭「允许互动」，立即停止弹幕、表情特效和音效，清空排队中的互动。重新开启后只接收新互动。YouTube 播放期间，手机保留灰色入口和合规说明，大屏不接收互动。其他来源不显示互动区。
+**Allow interactions** Live comments and emoji reactions are available only during authorized Apple Music playback. They are on by default. Under Room settings → Room permissions, the host can turn off Allow interactions to stop comments, emoji animations and sound effects and clear the queue of interactions. Turning it back on only accepts new interactions. During YouTube playback, phones show disabled controls with an explanation and the host rejects interactions. Other sources hide the interaction section.
 
-互动开启时，直接点任意一个表情（👏 🥳 💗 🌹 🔥 🎉），大屏会显示你的昵称和动画，并播放短音效。关闭共享控歌后，普通成员仍可互动。每个房间每两秒接受一次表情特效。动画从歌词两侧出现。大屏开启「减少动态效果」时，主动发送的互动仍会播放动画。浏览器阻止声音时仍有画面。
+When interactions are on, tap 👏 🥳 💗 🌹 🔥 or 🎉 to show your nickname and an animation with a short sound effect on the big screen. Everyone can react even when shared playback controls are off. Each room accepts one reaction every two seconds. Reactions appear on both sides of the lyrics. Reactions animate even when reduced motion is enabled. The visuals still appear if the browser blocks audio.
 
-**发弹幕** 在「当前播放」先点输入框，再输入文字或点下方表情，按「发送」或回车一起发出。只发同一种内置表情时，数量越多，两侧特效越密集，最多 5 档，音效只播一次。超过 5 个仍完整显示。文字和表情混发只滚动，不触发音效。每条最多 30 个 Unicode 码点，每部手机每 3 秒可发一条，排队期间不能重复发送。昵称和内容在大屏分两行从右向左滚动，有空位就跟上。仅在当前房间临时显示，不保存历史。切歌、返回首页或退出 Apple Music 时清空互动。
+**Live comments** In Now Playing, tap the field first, then type or tap emoji below it. Tap Send or press Enter. Repeating a single built-in emoji increases the effect density up to level 5 and plays the sound once. Extra emoji still appear in full. Text mixed with emoji scrolls silently. Each phone can send one comment of up to 30 Unicode code points every 3 seconds, with only one waiting at a time. Nicknames and comments scroll right to left in two rows as space opens up. Comments stay in memory for this room only. Changing songs, returning home or signing out of Apple Music clears visible and queued interactions.
 
-<img src="docs/phone.png" alt="手机上的歌曲推荐分类和底部播放入口" width="300">
+<img src="docs/phone-en.png" alt="Cross-platform search, track covers, and bottom navigation on phone" width="300">
 
-## 同步歌词
+## Synced Lyrics
 
-房间设置中的「LRCLIB 同步歌词」默认开启。优先使用曲目自带歌词。大屏浏览器向 [LRCLIB](https://lrclib.net/docs) 查询歌名和歌手并核对时长。播放 MV 时，手机显示同步歌词，大屏保留视频自带的字幕。播放 Apple Music 时，大屏在同一位置显示歌词，当前句居中高亮，上下各显示最多五句。房主可在「房间设置 → 大屏歌词字号」用 A− 和 A+ 调整至 80%–140%。当前房间会记住字号，手机不受影响。
+Open **Lyrics** on your phone. The host browser uses embedded track lyrics first. With **Synced lyrics via LRCLIB** enabled in Room Settings (the default), it sends the song title and artist to [LRCLIB](https://lrclib.net/docs) and checks the duration. MVs keep their own captions on the big screen. For Apple Music, the same area shows the current line highlighted in the center, with up to five lines above and below. In Room Settings, the host can use A− and A+ to adjust the big-screen lyrics from 80% to 140%. The room remembers the setting without changing text on phones.
 
-**简体与注音** 手机歌词页和 Apple Music 大屏歌词默认显示简体中文。识别为粤语时，字上方显示粤拼和声调数字。日语保留原文，词上方显示罗马音。切换房间界面语言不会改变注音。MV 画面内的字幕保持原样。
+**Simplified Chinese and pronunciation** The phone Lyrics tab and the Apple Music stage show Chinese lyrics in simplified characters. Cantonese adds Jyutping with tone numbers above each character. Japanese keeps the original text with romaji above words. The room language does not change these readings. Captions embedded in MVs stay as supplied.
 
-浏览器根据版本标记、推荐曲目的歌名和歌手、歌词用字自动判断语种。读音词典按需从本站加载，注音在设备上完成，不向额外服务提交歌词。书面粤语、混合语种、多音字和特殊唱法可能识别不准。词典不可用时仍能看歌词和校准。整首超过 16,000 个 UTF-16 代码单元时，手机仅显示正文，避免大量注音影响滚动。
+The browser checks version labels, title and artist matches in Picks, and the writing in the lyrics. It loads dictionaries from this site on demand and generates readings locally without sending lyrics to another service. Written Cantonese, mixed languages, ambiguous characters and creative pronunciations may be misread. Timing and plain lyrics still work if a dictionary is unavailable. For sheets over 16,000 UTF-16 code units, phones keep plain text to protect scrolling performance.
 
-**手机校准** 在「歌词」页上下拖动，把正在唱的那句移到中间。松手后，等唱到这句开头时点左侧的 ✓。只拖动或点歌词不会校准，停留约 4 秒后会自动回到当前进度。点 ✓ 后立即生效，无需再次确认。也可以每次提前或延后 0.5 秒。调整同步到所有手机，仅对本次播放生效，不影响播放进度。关闭共享控歌后，仅管理员手机可校准。多人同时调整时，以大屏先收到的有效操作为准。其他手机会跟随新进度，需要重新选句才能再次调整。
+**Adjust timing** Drag the lyrics until the line you want is centered. Tap the checkmark on the left as that line starts. Scrolling or tapping the words alone never changes timing. After about 4 seconds of inactivity, the lyrics follow playback again. The checkmark applies the adjustment immediately. You can also adjust the timing in 0.5-second steps. Changes apply to all phones for the current song only and never seek the player. When shared controls are off, only administrators can adjust timing. If several phones adjust the same timing, the first valid change received by the host wins. Other phones follow the new timing and can select a line again.
 
-未匹配、时间轴缺失或服务暂时不可用时，继续原有播放。MV 有前奏、剪辑或现场片段时可能匹配不到。查询不会发送房间邀请、点歌人昵称或歌单，歌词仅用于当前播放，不写入房间记录。关闭此选项后停止查询，已有的曲目自带歌词仍可使用。
+If no match is found, timestamps are missing, or the service is temporarily unavailable, playback continues as usual. MVs with intros, edits, or live segments may not match. Lookups never send room invitations, nicknames, or queues, and fetched lyrics are used only for the current track without being stored. Turning this option off stops lookups while keeping built-in track lyrics available.
 
-## 音乐来源
+## Music Sources
 
-大屏打开「房间设置 → 音乐来源」，可以同时选择多个平台。修改后所有手机都会更新，正在播放的歌曲和待播队列保留。不同来源的同名歌曲可能是不同版本，请按歌手、封面和平台选择。
+Open **Room Settings → Music Sources** on the big screen to enable multiple platforms at once. Changes sync to all phones while keeping the current track and upcoming queue intact. Tracks with the same title from different sources may be different versions—check the artist, cover art, and platform badge.
 
-- **YouTube** 通过手机控歌。大屏隐藏播放器控制栏和可拖动的进度条，关闭播放器快捷键和视频注释。把鼠标停在大屏顶栏，播放时静止 3.5 秒后指针自动隐藏，移动即恢复。视频内的悬停信息、指针和链接由 YouTube 控制，点击画面仍可能暂停或跳转。自动播放受限时，请在大屏视频内点击播放。
-- **Jamendo（可选）** 站点配置 `JAMENDO_CLIENT_ID` 后，房主可启用 Jamendo 音频搜索和播放。
-- **Apple Music（可选）** 服务端配置 MusicKit 密钥后，房主可在「房间设置 → 音乐来源」登录自己已订阅的 Apple Music 账号，在本机大屏播放完整歌曲并自动联动 LRCLIB 在大屏与手机同步歌词。手机访客无需登录 Apple Music。
+- **YouTube** supports phone controls. The screen hides the player controls and seek bar and disables player shortcuts and annotations by default. Park the pointer on the top bar during playback. It hides after 3.5 seconds and returns when moved. YouTube controls hover information, the pointer and links within the video. Clicking there may still pause playback or open a link. If the browser blocks autoplay, click play inside the big-screen video.
+- **Jamendo (optional)** Hosts can enable audio search and playback on sites configured with `JAMENDO_CLIENT_ID`.
+- **Apple Music (optional)** When the server is configured with MusicKit keys, the host can sign in to their own active Apple Music subscription under **Room Settings → Music Sources** to play full tracks on the big screen with LRCLIB synced lyrics on both the screen and phones. Guest phones do not need Apple Music accounts.
 
-只列出支持自动接歌的 MV。匹配度相同的结果优先显示有高清信息的版本，实际画质由平台和网络决定。大屏顶部显示「歌名 · 点歌人」、下一首和点歌码。左上角的 KTV Tower 名称下方显示在线手机数。
+Only MVs that support automatic next-song playback are listed. When relevance ties, versions with HD metadata are prioritized; actual resolution depends on the platform and network. The top bar on the big screen shows **Title · Requester**, Up Next, and the QR code, with the online phone count displayed beneath the KTV Tower brand name on the top left.
 
-有控歌权限的成员可在手机上暂停或继续播放。手机当前歌曲下方显示只读进度条。播放器只返回已播时间时显示计时，未返回时间时隐藏进度条。
+Members with playback control can pause or resume from their phones. A read-only progress bar appears below the current song on mobile. When a player reports elapsed time without total duration, only the timer is shown; when time is unavailable, the progress bar is hidden.
 
-在手机上输入歌名后，按回车或点「搜索」，同时查找常规版本和伴奏。用「原唱」「伴奏」切换结果，无需重新搜索。输入「彩虹 伴奏」等关键词时，「全部」会优先显示匹配的版本，其余标为「其他版本」。没有匹配的伴奏时，可切回「全部」查看其他版本。
+After typing a title on your phone, pressing Enter or tapping **Search** queries both regular and karaoke/instrumental versions in parallel. Switch between **Original** and **Karaoke** without sending another search request. For queries like `彩虹 伴奏`, **All** puts matching versions first and labels remaining results as **Other versions**. If no karaoke match is found, switch back to **All** to browse other versions.
 
-「伴奏」根据曲名中的伴奏、卡拉 OK、Karaoke 等标记和伴奏目录识别。「原唱」排除已标明的伴奏、翻唱及部分改编版。平台信息可能不完整，请核对歌手和版本。
+**Karaoke** matches tracks based on title markers (such as `伴奏`, `卡拉 OK`, `Karaoke`) and karaoke catalogs. **Original** excludes labeled instrumentals, covers, and certain adaptations. Platform metadata may be incomplete—always verify the artist and version.
 
-在线搜索会合并多个公开目录的候选结果，无法保证覆盖平台完整曲库。地区、登录要求、下架或嵌入限制可能导致播放失败。此时可在手机切换版本。本站不要求音乐平台密码或 Cookie。仅使用自有或已获授权的音乐。
+Online search merges candidates from multiple public catalogs and cannot guarantee complete platform coverage. Regional restrictions, login gates, removals, or embed limits may prevent a video from playing; pick another version on your phone if that happens. This site never asks for music platform passwords or cookies. Only play music you own or are authorized to use.
 
-## 管理房间
+## Room Management
 
-- **播放权限** 创建房间的电脑始终是房主。在「房间设置 → 管理成员」可指定多名管理员，也可随时撤销。手机断开后权限自动失效。关闭「允许所有人控歌」后，仅房主和管理员可以控歌，普通成员仍能点歌和删除自己的待播歌曲。
-- **调整待播顺序** 在手机「播放 → 待播」中，带横线的上箭头可将歌曲置顶，普通上箭头可上移一位。第一首只保留删除按钮。默认所有人都可点垃圾桶逐首删除任意成员的待播歌曲。关闭共享控歌后，普通成员只能删除自己点的歌。
-- **管理成员** 大屏设置和管理员手机的「播放」页均可移除普通成员。确认移除后立即释放名额，已点歌曲保留。被移除的人仍可凭原邀请重新加入。关闭「允许新成员加入」可暂时锁房，重新开放沿用原码。要让原邀请失效，房主可在大屏「房间设置」的「返回首页」下方点「更换二维码」，再点「确认更换」。也可点击大屏二维码，展开「邀请设置与隐私」换码。其他在线成员保持连接。
-- **返回首页** 会暂停播放并保持连接，点「回到房间」继续。想换一组人使用时，请先解散原房间。
-- **恢复房间** 使用支持 Web Locks 和本地存储的浏览器时，默认在原浏览器恢复房间。最后一次有效操作后 **1 小时** 过期，自动播放或刷新不会续期。页面关闭期间到期的记录会在下次打开时清理。使用共用电脑时，请在离开前解散房间。恢复旧歌单时会跳过已停用来源的歌曲，保留其余歌曲的顺序。
-- **更新** 页面每 30 秒检查一次新版本，回到前台时也会检查。首页和普通手机自动更新。编辑内容或校准歌词时，手机会暂缓刷新。大屏播放时显示「重新加载」，需要刷新整页的更新会等当前歌曲和待播队列都清空后再自动安装。手动刷新大屏可能暂停播放。整页刷新会短暂重连，管理员权限不会保留。有在线管理员或房间暂停加入且仍有成员时，大屏会等你手动更新。
-- **意见反馈** 在手机顶部点对话框图标，选择「功能建议」或「报告问题」，填写内容后提交。姓名和邮箱均可留空。反馈及你填写的联系方式会发送至开发者邮箱。需要回复时可填写邮箱，请勿附上房间邀请链接或二维码。
+- **Playback Permissions** The computer that created the room is always the host. In **Room Settings → Manage Members**, the host can grant or revoke admin privileges for multiple phones at any time. Admin status is cleared if a phone disconnects. When **Everyone can control playback** is turned off, only the host and admins can control playback, while regular members can still add songs and delete their own queued tracks.
+- **Queue Reordering** In the phone's **Queue** tab, the arrow-to-bar icon moves a song to the top, and the up arrow moves it up one slot. The first upcoming song only keeps the remove button. By default, anyone can tap the trash icon to remove any queued track; when shared controls are turned off, regular members can only remove their own requests.
+- **Member Management** Both the big screen and admin phones' **Queue** tab can remove regular members. Confirm removal to free the slot and keep the queue. The removed member can rejoin with the same invitation. Turning off **Allow new members** suspends admission. Reopening keeps the same code. To invalidate the invitation, open **Room settings** on the host screen, select **Replace QR code** below **Home** and confirm with **Replace**. You can also click the big-screen QR code and expand **Invites and privacy** to replace it. Connected members stay online.
+- **Back to Homepage** Pauses playback while keeping connections open—click **Return to room** to resume. To start fresh with a new group, dissolve the current room first.
+- **Room Recovery** In browsers supporting Web Locks and local storage, rooms recover in the original browser by default. Rooms expire **1 hour** after the last user action; autoplay and page refreshes do not extend the expiry. Records that expire while closed are cleaned up the next time you open the site. On shared computers, dissolve the room before leaving. Restoring an older queue skips tracks from retired sources and preserves the order of the remaining tracks.
+- **Updates** The page checks for updates every 30 seconds and when it returns to the foreground. The homepage and regular guest phones update automatically. Editing or calibrating lyrics delays a phone reload. During playback, the big screen offers **Reload**. Full page updates wait until both the current song and queue are empty. Reloading the host manually can pause playback. Full reloads briefly reconnect devices and drop administrator privileges. The host defers automatic reloads while administrators are connected or joining is locked with guests still present.
+- **Feedback** Tap the speech bubble on your phone, choose a feature request or bug report, then enter a message. Name and email are optional. Your message and any contact details you enter go to the developer’s inbox. Include an email if you’d like a reply. Leave out invitation links and QR codes.
 
-## 连接与隐私
+## Connection & Privacy
 
-邀请中包含密钥，请勿公开截图或链接。手机和电脑都需要联网，无需连接同一个 Wi-Fi。配对、点歌和同步消息均通过加密 WebSocket 中转，音视频由大屏直接播放。手机回到前台时会检查连接，连接中断后会校验邀请，确认房间开放再自动重连。也可以点「重新连接」。更新时若大屏暂时离线，已加入的手机会继续检查并尝试重连。二维码暂时消失时，大屏会自动重试，也可打开「邀请成员」点击「立即重试」。重试保留原邀请和歌单，无需解散房间。邀请失效时可返回首页或扫描新码。
+Invitation links contain encryption keys—do not share screenshots or links publicly. Both the phone and computer need internet access, and do not need to be on the same Wi-Fi network. Pairing, song requests, and sync messages are relayed over WebSockets with end-to-end encryption, while audio and video play directly on the big screen. Returning a phone to the foreground checks the active connection; after a disconnect, the phone verifies the invitation and reconnects automatically if the room is still open, or you can tap **Reconnect**. Phones that have already joined keep checking while the host reloads. If the QR code disappears, the host retries automatically. Use **Invite members → Retry now** to try again immediately without changing the invitation or queue.
 
-**按需同步** 手机浏览曲库、推荐或待播列表，以及页面进入后台时，暂停连续进度更新。打开播放卡片后立即获取大屏最近回报的进度，之后按整秒或歌词变化更新。歌词页在换行时立即同步，长句和间奏每播放 8 秒补发一次进度。暂停或空闲时停止周期性更新。点勾校准时，如果手机收到的进度已超过 1 秒且仍在播放，以大屏收到指令时的播放位置为准。暂停、切歌、权限和队列变化仍会同步。仅人数变化时，已经连上的手机无需重新接收整份歌单。
+**On-demand sync** Phones stop receiving continuous progress while browsing songs, recommendations or the queue, and while in the background. Opening the player immediately fetches the latest reported position. Updates then follow whole seconds or lyric changes. The lyrics tab updates at each line change and every 8 seconds of playback during long lines or instrumental breaks. Paused and idle rooms send no periodic updates. When you confirm a calibration during playback and the last position is over one second old, the screen uses the player position when it receives your request. Playback transitions, permissions and queue changes still reach everyone. A change in attendance alone no longer resends the queue to existing phones.
 
-房间空闲时停止周期性心跳。回到前台、长时间静默后的首次操作或预期中的进度中断时会检查连接。中转使用 [WebSocket Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)，实际休眠由 Cloudflare 调度。版本检查读取静态文件，不经过房间中转。
+Idle rooms stop periodic heartbeats. A phone checks the connection on resume, on interaction after a long silence or when expected progress stops. The relay uses [WebSocket Hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). Cloudflare schedules hibernation. Version checks fetch static files outside the relay.
 
-手机浏览器会在本机记住上次确认的昵称。关闭浏览器、重新扫码或加入其他房间时会自动尝试使用，点顶部昵称可修改。昵称已被使用、换浏览器或清除网站数据后，可能需要再次填写。重连凭据、当前页面和搜索分类只在当前标签页暂存。收到解散或移除通知、主动返回首页时会清除标签页记录，保留本机昵称。搜索词和管理员权限不会随刷新恢复。
+Your phone browser remembers your last accepted nickname locally. It tries that name when you reopen the browser, scan again, or join another room. Tap your nickname at the top to change it. A name conflict, clearing site data, or switching browsers may require entering it again. The reconnect token, current view and search category stay in the current tab and are cleared when the room ends, you are removed, or you return home. The nickname stays on this device. Search terms and administrator permissions are never restored.
 
-**房间数据零留存**指本站服务器转发加密房间消息时，不保存昵称、歌单、点歌历史和互动内容，也不建立用户档案。房间成员可以看到昵称和歌单。房主浏览器在本机保存房间密钥、歌单和进度。
+**Zero room data retention** means our servers relay encrypted room messages without saving nicknames, queues, song history or reactions. We don’t build user profiles. Members can see the queue and nicknames. The host browser saves the room key, queue and playback position locally.
 
-输入时只在手机本地筛选。点击推荐、选择歌手、点「搜索」或按回车后，大屏直接或通过本站接口向搜索平台发送关键词。固定推荐的完整非空搜索结果在大屏内存中最多复用 1 小时、64 项，解散、重载或更换来源时清除。不把搜索词存进手机浏览记录或本机偏好。推荐页的专辑封面和歌手头像由 QQ 音乐图片服务（`y.gtimg.cn`）提供。浏览器按公开图片编号请求和缓存图片，不向该服务发送搜索词或播放请求。本站以规范化关键词共享缓存部分搜索结果，不关联用户或房间。YouTube 接口缓存有效期为 24 小时，Apple Music 为 6 小时，空结果分别为 1 小时和 30 分钟。开启同步歌词后，大屏可能向 LRCLIB 发送歌名和歌手名。
+Typing filters songs on your phone. Choosing a recommendation or artist, tapping Search or pressing Enter sends keywords to search providers through the host, either directly or through this site’s API. The host reuses up to 64 complete, nonempty preset results in memory for one hour. Closing the room, reloading or changing sources clears them. Search terms stay out of phone history and preferences. Picks loads covers and artist portraits from the QQ Music image service (`y.gtimg.cn`). The browser requests and caches images by public ID. No search terms or playback requests go to this image service. Our shared cache uses normalized keywords without linking them to a person or room. YouTube API results have a 24-hour cache lifetime and Apple Music results have a 6-hour lifetime. Empty results expire after one hour and 30 minutes respectively. With synced lyrics enabled, the host may send song titles and artists to LRCLIB.
 
-启用建房保护的站点按公网 IP 的带密钥摘要分组，短时保存请求时间。只有触发验证时，大屏才加载 Cloudflare Turnstile，届时 Cloudflare 可收到 IP 地址和浏览器信息。验证接口只使用公开路由标识，不传邀请密钥。大屏通过后会收到有效期 24 小时的 HttpOnly Cookie，恢复同一邀请时可续期，不改变房间的本地过期时间。手机加入无需验证。
+Sites with room protection briefly store request timestamps grouped by a keyed digest of the public IP. Only a challenge loads Cloudflare Turnstile on the big screen. Cloudflare may then receive the IP address and browser information. The check uses the public route ID and never sends the invitation key. The host receives a renewable 24-hour HttpOnly cookie for the same invitation. This does not extend local room retention. Joining from a phone requires no challenge.
 
-本站统计连接次数、搜索请求量、限流和错误，统计项不含房间号、昵称、搜索词或邀请链接。Cloudflare 托管网站并中转加密消息，可能记录 IP 地址和连接时间。封面和播放平台可收到内容编号和 IP 地址。本站为防止滥用按 IP 地址短时统计请求次数。主动提交的反馈及选填的姓名、邮箱会保留在开发者邮箱中，表单不会自动附上昵称或邀请链接。
+We count connections, search requests, rate limits and errors. These counters exclude room numbers, nicknames, queries and invitations. Cloudflare hosts the site and relays encrypted traffic. It may log IP addresses and connection times. Artwork and playback providers can receive content IDs and IP addresses. We briefly count requests by IP address to limit abuse. Feedback and optional contact details stay in the developer’s inbox. The form does not attach your nickname or invitation.
 
-## 人数与操作限制
+## Room and request limits
 
-- 12 个手机名额由整间房共用。管理员和还没填写昵称的手机也占名额。换码或重新开放加入不会增加名额。满员时等其他人离开后点「重新加入」。只有房主手动换码后，才需要获取新邀请。
-- 最多待播 100 首，其中在线歌曲最多 24 首。当前歌曲和已唱历史不占待播名额。队列满时，可移除待播歌曲或等下一首开始播放。
-- 每部已连接的手机每 10 秒最多发起 8 次点歌、16 次队列编辑和播放控制，每分钟最多在线搜索 30 次。每间房最多同时处理 6 次在线搜索。触发限制时请稍后再试。
+- All invitations share the same 12 phone slots, including admins and phones awaiting a nickname. Rotating the code or reopening a room does not add slots. Retry after someone leaves. Get a new invitation only if the host has changed the QR code.
+- The queue holds up to 100 upcoming tracks including up to 24 online tracks. The current song and history do not count. Remove a queued track or wait for the next song to start to free a slot.
+- Each connected phone can request 8 songs and make 16 combined queue edits and playback commands per 10 seconds, plus 30 online searches per minute. A room can process 6 searches at once. Retry later if you reach these limits.
 
-### 调整限制
+### Adjusting limits
 
-维护者可以编辑 [shared/limits.js](shared/limits.js) 里的正整数。这些值随站点版本发布，房主设置中没有实时调节开关。比如仅将 `addLimit` 从 `8` 改为 `5`，每部手机就只能在 10 秒内请求点歌 5 次，控歌次数保持不变。
+Maintainers can edit the positive integers in [shared/limits.js](shared/limits.js). These are site-wide release settings. Room hosts cannot change them at runtime. For example, changing only `addLimit` from `8` to `5` allows five song requests per phone in ten seconds and leaves the playback allowance unchanged.
 
-| 配置项 | 默认值 | 作用范围和单位 |
+| Setting | Default | Scope and units |
 | --- | ---: | --- |
-| `phoneLimit` | 12 | 每间房同时在线的手机数，大屏不占名额 |
-| `queueLimit` | 100 | 每间房待播总数，含在线歌曲 |
-| `onlineQueueLimit` | 24 | 待播中的在线歌曲上限，同时受总数限制 |
-| `addLimit` | 8 | 每部手机在操作窗口内的点歌请求次数 |
-| `editLimit` | 16 | 每部手机在操作窗口内的排序、删除和播放控制合计次数 |
-| `actionWindowMs` | 10000 | 点歌和控歌各自计数的滚动窗口，毫秒 |
-| `searchLimit` | 30 | 每部手机在搜索窗口内的在线搜索次数 |
-| `searchWindowMs` | 60000 | 搜索滚动窗口，毫秒 |
-| `concurrentSearches` | 6 | 每间房同时处理的在线搜索数，一次搜索可能请求多个平台 |
-| `danmakuChars` | 30 | 每条弹幕最多包含的 Unicode 码点数，含表情 |
-| `danmakuCooldownMs` | 3000 | 每部手机发送弹幕的最短间隔，毫秒 |
-| `reactionLevelLimit` | 5 | 单条弹幕中相同表情触发的最高特效档位 |
-| `reactionCooldownMs` | 2000 | 全房表情间隔，毫秒。也控制按钮恢复和大屏特效清理 |
-| `lyricSyncSeconds` | 8 | 歌词页同一句内补发进度的播放秒数。换行立即同步，建议小于连接探测阈值 15 秒 |
-| `trafficPerMinute` | 120 | 每个公网 IP 每分钟的配对握手和其他非反馈 API 请求，两类独立计数 |
-| `feedbackPerMinute` | 3 | 每个公网 IP 每分钟提交的有效反馈次数 |
-| `hostWindowMs` | 600000 | 可选建房保护按公网 IP 统计的滚动窗口，毫秒 |
-| `hostFreeLimit` | 5 | 每个窗口免验证的新建房间或换码次数 |
-| `hostAttemptLimit` | 10 | 每个窗口免验证次数与验证提交次数之和的上限，含失败提交 |
-| `hostPassSeconds` | 86400 | 同一浏览器对当前房间的建房授权有效期，秒 |
-| `commandBurst` | 12 | 每部手机在短时间窗口内的指令总数，超出后静默丢弃 |
-| `burstWindowMs` | 500 | 指令突发流量的计数窗口，毫秒 |
-| `commandChars` | 512 | 单条解密指令的 JSON 字符串长度上限 |
-| `phoneMessagesPerSecond` | 30 | 每条已配对连接每秒从手机发出的消息数 |
-| `screenMessagesPerSecond` | 120 | 每条已配对连接每秒从大屏发出的消息数 |
-| `phonePacketChars` | 4096 | 手机加密消息和配对阶段消息的字符串长度上限 |
-| `screenPacketChars` | 65536 | 大屏向单部手机发送的加密消息字符串长度上限 |
-| `searchBodyBytes` | 1024 | 单次 `POST /api/search` 请求体的字节数上限 |
+| `phoneLimit` | 12 | Connected phones per room, excluding the host screen |
+| `queueLimit` | 100 | Upcoming songs per room, including online tracks |
+| `onlineQueueLimit` | 24 | Online tracks within the total queue limit |
+| `addLimit` | 8 | Song requests per phone per action window |
+| `editLimit` | 16 | Combined reorders, removals and playback commands per phone per action window |
+| `actionWindowMs` | 10000 | Sliding window in ms for the separate request and edit counters |
+| `searchLimit` | 30 | Online searches per phone per search window |
+| `searchWindowMs` | 60000 | Sliding search window in ms |
+| `concurrentSearches` | 6 | Simultaneous searches per room. One search can query several providers |
+| `danmakuChars` | 30 | Unicode code points per live comment, including emoji |
+| `danmakuCooldownMs` | 3000 | Minimum interval between live comments per phone, in ms |
+| `reactionLevelLimit` | 5 | Highest effect level for a repeated emoji in one comment |
+| `reactionCooldownMs` | 2000 | Room-wide reaction interval in ms. Also controls button reset and effect cleanup |
+| `lyricSyncSeconds` | 8 | Playback seconds between updates on a long line. Line changes sync immediately. Keep below the 15-second connection probe threshold |
+| `trafficPerMinute` | 120 | Pairing handshakes and non-feedback API requests per public IP per minute, counted separately |
+| `feedbackPerMinute` | 3 | Valid feedback submissions per public IP per minute |
+| `hostWindowMs` | 600000 | Rolling window per public IP for optional room protection, in milliseconds |
+| `hostFreeLimit` | 5 | New rooms or QR code changes per window before verification |
+| `hostAttemptLimit` | 10 | Combined limit on unchallenged starts and verification submissions per window, including failures |
+| `hostPassSeconds` | 86400 | Host authorization lifetime for the current room and browser, in seconds |
+| `commandBurst` | 12 | Commands per phone per burst window. Excess commands are dropped silently |
+| `burstWindowMs` | 500 | Command burst window in ms |
+| `commandChars` | 512 | Maximum JSON string length of a decrypted command |
+| `phoneMessagesPerSecond` | 30 | Messages from the phone per paired connection per second |
+| `screenMessagesPerSecond` | 120 | Messages from the screen per paired connection per second |
+| `phonePacketChars` | 4096 | Maximum string length for encrypted phone messages and pairing messages |
+| `screenPacketChars` | 65536 | Maximum string length for an encrypted screen-to-phone message |
+| `searchBodyBytes` | 1024 | Maximum body size in bytes for `POST /api/search` |
 
-**调整前**，注意同一请求可能触发多层限制。只提高 `queueLimit` 不会增加在线歌曲名额。调低队列上限后，恢复房间时会截断超出的待播项。提高人数或歌单上限后，请用满员、满队列和长歌名验证同步。消息过大或发送过快会断开对应连接。除弹幕正文外，字符串长度按 JavaScript 的 UTF-16 码元计算。
+Several limits can apply to the same request. Raising `queueLimit` alone leaves the online cap unchanged. Lowering a queue limit can truncate pending items when a room is restored. After increasing capacity, check synchronization with a full room, a full queue and long titles. Oversized packets or excessive message rates disconnect the affected connection. Except for live comments, string lengths use JavaScript UTF-16 code units.
 
-修改配置后，请同步更新两份 README 和相关边界用例。按[验证改动](#验证改动)运行 `npm run test:all`，再重新构建、部署并让大屏和手机加载新版。浏览器使用各自已加载的代码。IP 限制由[部署脚本](scripts/deployment.mjs)写入 Worker 配置，本地示例默认不绑定 IP 限流器。请勿直接修改生成的部署文件。
+Update both READMEs and the relevant boundary tests with any changes. Follow [Verifying Changes](#verifying-changes) to run `npm run test:all`, then rebuild, deploy and load the new version on both screen and phones. Each browser uses its loaded version. The [deployment script](scripts/deployment.mjs) generates the Worker bindings for IP limits. The local example omits these bindings. Avoid editing generated deployment files directly.
 
-`npm run lint` 可单独检查未定义变量、重复导入、循环依赖和代码格式。完整回归会先执行这项检查。
+Run `npm run lint` to check undefined variables, duplicate imports, dependency cycles and formatting. The full regression suite runs this check first.
 
-## 快速自建与本地开发
+## Quick Self-Host & Local Development
 
-需要 Node.js 22.18 或更新版本。安装依赖：
+Requires Node.js 22.18 or newer. Install dependencies once:
 
 ```sh
 npm ci
 ```
 
-按使用场景任选一种启动方式（均会自动读取根目录可选的 `.env`，不填任何 API 密钥也能直接唱）：
+Choose the simplest mode for your setup (all modes automatically load an optional `.env` file and work out of the box with zero API keys):
 
-### 1. 一键公网开唱（免域名、免账号，最推荐）
+### 1. One-Command Public HTTPS (No Domain, No Account — Recommended)
 
-安装一次 [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)（macOS：`brew install cloudflared`，Windows：`winget install --id Cloudflare.cloudflared`），然后运行：
+Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) once (macOS: `brew install cloudflared`, Windows: `winget install --id Cloudflare.cloudflared`), then run:
 
 ```sh
 npm run share
 ```
 
-脚本会自动构建、启动本地完整服务并打开 `https://xxxx.trycloudflare.com` 公网加密链接，自动在电脑浏览器打开，朋友手机在 Wi-Fi 或 4G/5G 下直接扫码即可加入；按 `Ctrl+C` 同时停止本地服务和隧道（加 `-- --no-open` 可不自动打开浏览器）。
+This builds the app, starts the full local Node server, opens a temporary `https://xxxx.trycloudflare.com` tunnel, and launches it in your browser. Phones on Wi-Fi or cellular can scan the QR code immediately. Press `Ctrl+C` to cleanly stop both the server and tunnel (pass `-- --no-open` to skip opening the browser).
 
-### 2. 本机直接跑（开发或同机多浏览器调试）
+### 2. Local Machine (Development / Same-Machine Preview)
 
 ```sh
 npm start
 ```
 
-打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)，内置完整曲库、在线搜索与配对中转，无需安装 Wrangler。
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173) (or `/en`). Runs the full built-in catalog, online search APIs, and encrypted pairing relay in Node without Wrangler.
 
-### 3. 自有域名或内网部署（VPS / NAS / Tailscale）
+### 3. Your Own Domain or Private LAN (VPS / NAS / Tailscale)
 
-手机端 Web Crypto 端到端加密要求浏览器处于 **HTTPS 安全上下文**（不支持明文 `http://192.168.x.x`）。如果你有自己的域名、家庭 NAS 或 Tailscale，只需指定公网/内网 HTTPS 地址并交给任意反代提供证书：
+Mobile browsers require **HTTPS** for Web Crypto end-to-end encryption (plain `http://192.168.x.x` disables `crypto.subtle`). If you have your own domain, home NAS, or Tailscale, set `KTV_PUBLIC_URL` and put any TLS reverse proxy in front:
 
 ```sh
 HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
 ```
 
-- **自有域名（Caddy 3 行自动免费 HTTPS）**：
+- **Own domain with Caddy (automatic free HTTPS)**:
 
   ```caddy
   ktv.example.com {
@@ -185,99 +185,99 @@ HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
   }
   ```
 
-- **纯内网 / NAS（Tailscale 自动免费内网 HTTPS）**：运行 `tailscale serve 5173`，将 `KTV_PUBLIC_URL` 设为分配的 `https://<机器名>.<tailnet>.ts.net`。
-- **Cloudflare 固定域名隧道**：将 Named Tunnel 指向 `http://127.0.0.1:5173`，并将 `KTV_PUBLIC_URL` 设为你的自定义域名。
+- **Private LAN / Home NAS with Tailscale**: run `tailscale serve 5173` and set `KTV_PUBLIC_URL` to your `https://<host>.<tailnet>.ts.net` address.
+- **Cloudflare Named Tunnel**: point your tunnel to `http://127.0.0.1:5173` and set `KTV_PUBLIC_URL` to your domain.
 
-> 完整的回归测试仍使用下方的本地 HTTPS Worker。
+> For serverless hosting on Cloudflare Workers, see [Deployment and commits](#deployment-and-commits) below.
 
-| 路径 | 用途 |
+| Path | Purpose |
 | --- | --- |
-| `frontend/main.js`、`frontend/home/` | 页面入口、中英文首页（`/` 与 `/en`）和静默预览。创建、恢复或加入房间时才加载点歌台模块 |
-| `frontend/room/` | 大屏、手机、扫码配对、搜索结果与播放器 |
-| `frontend/room/recommendations.json` | 分组排列的公开推荐元数据。歌曲每行填歌名、歌手和 专辑封面编号（`y.gtimg.cn` 的专辑 mid），歌手分类只填名字。头像 mid 放在同目录的 recommendation-art.json。用 node test/recommendations.test.mjs 检查全局去重与编号 |
-| `backend/room/` | 房主浏览器中的 Web Worker，按顺序处理队列、权限与控制冲突 |
-| `backend/services/` | 对接公共曲目元数据，校验编号、筛选来源 |
-| `backend/signaling.js`、`backend/pairing.js` | 配对和加密消息中转 |
-| `shared/` | 连接协议、消息加密、昵称和媒体编号校验 |
-| `public/effects/` | 大屏互动短音效，收到互动时按需加载 |
-| `public/music/` | 可选的授权曲目索引，默认空白 |
+| `frontend/main.js`, `frontend/home/` | Entry point, bilingual homepage (`/` and `/en`), and silent preview; room modules load lazily on create, restore, or join |
+| `frontend/room/` | Big screen, phone remote, QR pairing, search results, and players |
+| `frontend/room/recommendations.json` | Public metadata by category. Give each song a title, artist and album artwork ID (the album mid on `y.gtimg.cn`). Artist lists use names only, with portrait IDs in recommendation-art.json. Run node test/recommendations.test.mjs to check distinct titles and IDs |
+| `backend/room/` | Web Worker in the host browser that serializes queue, permission, and control state |
+| `backend/services/` | Public track metadata providers, ID validation, and source filtering |
+| `backend/signaling.js`, `backend/pairing.js` | Pairing and encrypted message relay |
+| `shared/` | Wire protocol, message encryption, nickname and media ID validation |
+| `public/effects/` | Short reaction sounds loaded on demand by the host |
+| `public/music/` | Optional licensed audio catalog (empty by default) |
 
-页面、房主浏览器里的队列 Worker 和边缘服务之间通过 `shared/` 复用代码。[依赖检查](test/architecture.test.mjs)会读取打包器解析出的导入关系。修改列表或播放状态的显示时，分别查看 [song-list.js](frontend/room/song-list.js) 和 [playback-view.js](frontend/room/playback-view.js)。新增搜索来源时，在 [backend/services/](backend/services/) 中实现平台查询，由 [media.js](backend/services/media.js) 合并结果。
+The UI, the host browser’s queue worker and the edge service share code through `shared/`. The [dependency test](test/architecture.test.mjs) checks the imports resolved by the bundler. For list and playback rendering, see [song-list.js](frontend/room/song-list.js) and [playback-view.js](frontend/room/playback-view.js). Implement provider queries in [backend/services/](backend/services/). The [media router](backend/services/media.js) combines the results.
 
-要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`（模板见 [env.example](env.example)）。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。房主也可以直接在网页端「房间设置 → 音乐来源 → 扩展 YouTube 搜索（可选）」填写自己的免费 Key——仅保存在本机浏览器并直连 Google API，不经由本站服务器。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
+To expand the built-in catalog, edit [songbook.json](frontend/room/songbook.json) with artist, title, aliases, and platform IDs. Commit only public metadata—never commit credentials, temporary stream URLs, or unlicensed media. Online catalogs also include public video metadata from [VocaDB](https://vocadb.net/), [Karaoke Nerds](https://karaokenerds.com/), and Wikipedia song articles. Optional YouTube Data API and Jamendo searches read server-side `YOUTUBE_API_KEY` and `JAMENDO_CLIENT_ID` (see [env.example](env.example)). The server caches YouTube search results by normalized query and briefly trips a cooldown circuit breaker when daily quota limits are hit. Hosts can also paste their own free key directly in Room Settings → Music Sources → Expand YouTube search (optional)—it stays in the host browser only and queries Google directly without touching the server. Optional Apple Music (MusicKit JS) reads server-side secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, and `APPLE_PRIVATE_KEY` to dynamically sign short-lived Developer Tokens without exposing the private key to browsers.
 
-### 扩展 YouTube 搜索：加与不加 `YOUTUBE_API_KEY` 的区别
+### Expanding YouTube Search: With vs. Without `YOUTUBE_API_KEY`
 
-| 对比项 | 不加（默认开箱即用） | 加上免费 `YOUTUBE_API_KEY` |
+| Comparison | Without a key (default) | With a free `YOUTUBE_API_KEY` |
 | --- | --- | --- |
-| **需要配置** | 零配置 | 约 3 分钟免费申请 Google Cloud Key（无需付费） |
-| **曲库覆盖** | 内置曲库 + Karaoke Nerds + VocaDB + 维基百科（热门歌与英文伴奏齐全，冷门或刚出的新歌可能搜不到） | **全网 YouTube 视频均可搜到**，华语/日韩/冷门新歌与伴奏覆盖率大幅提升 |
-| **每日配额** | **无每日上限** | Google 免费送 **10,000 点/天**（未命中缓存约 50 个新歌名/天；命中 24h 缓存不扣额度；用完自动回退公开目录，不扣费） |
-| **播放限制** | 相同（YouTube 播放本身免费不限量） | 相同 |
+| **Setup** | Zero configuration | ~3 min free Google Cloud API key (no billing required) |
+| **Coverage** | Built-in catalog + Karaoke Nerds + VocaDB + Wikipedia (great for popular hits and karaoke tracks; obscure or brand-new releases may be missing) | **Full YouTube catalog search**, dramatically improving coverage for C-pop/J-pop/K-pop, brand-new releases, and obscure karaoke tracks |
+| **Daily quota** | **No daily cap** | **10,000 free units/day** (~50 uncached song titles/day; 24h cache hits cost 0; falls back automatically to public catalogs with no charges) |
+| **Playback** | Identical (embedded YouTube playback has no daily cap) | Identical |
 
-**免费申请步骤**：
-1. 打开 [Google Cloud Console — YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com)，登录 Google 账号、新建项目并点击「启用」。
-2. 在左侧进入「API 和服务 → 凭据 → 创建凭据 → API 密钥」，复制生成的密钥。
-3. **网页直接使用**：贴到大屏「房间设置 → 音乐来源 → 扩展 YouTube 搜索（可选）」（建议在 Google 后台限制该密钥仅允许你的站点域名和 `YouTube Data API v3`）；**自建服务端使用**：复制到 `.env` 的 `YOUTUBE_API_KEY=` 或 Cloudflare Worker Secret 中。
+**How to get a free key**:
+1. Open [Google Cloud Console — YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), sign in, create a project, and click **Enable**.
+2. Go to **APIs & Services → Credentials → Create Credentials → API key**, then copy the key.
+3. **Browser-only (BYOK)**: paste it under Room Settings → Music Sources → Expand YouTube search (optional) (recommended: restrict the key to your site origin and `YouTube Data API v3`); **self-hosted server**: put it in `.env` as `YOUTUBE_API_KEY=...` or set it as a Cloudflare Worker secret.
 
-自建站点如需接收反馈，请配置服务端邮件绑定 `FEEDBACK_MAIL`、已验证的发件地址 `FEEDBACK_FROM`、收件地址密钥 `FEEDBACK_TO` 和限流绑定 `FEEDBACK_LIMIT`。缺少配置时不会发送邮件。
+For self-hosted feedback, configure the server-side mail binding `FEEDBACK_MAIL`, verified sender `FEEDBACK_FROM`, recipient secret `FEEDBACK_TO` and rate limiter `FEEDBACK_LIMIT`. Incomplete configurations do not send mail.
 
-### 部署与提交
+### Deployment and commits
 
-PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.github/pull_request_template.md)依次填写背景、复现与预期、根因或动机、影响、改动、测试证据、风险与回退。
+Write PR titles, descriptions and all commit messages in English. Follow the [PR template](.github/pull_request_template.md) in order. Explain the context, reproduction and expected behavior, root cause or rationale, impact, changes, test evidence, risks and rollback.
 
-本地开发直接使用 [wrangler.example.jsonc](wrangler.example.jsonc)。如需自动部署，在各站点的构建环境中分别设置 `KTV_DEPLOY_CONFIG`。以下是测试站的示例值。
+Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For automatic deployment, set `KTV_DEPLOY_CONFIG` in each site's build environment. A test site might use the following value.
 
 ```json
 {"target":"test","name":"ktv-test","hostname":"ktv-test.example.org","sender":"feedback@mail.example.org","namespace":"101"}
 ```
 
-`npm run build` 在项目根目录生成 `wrangler.test.jsonc`，可用 `npx wrangler deploy --config wrangler.test.jsonc` 部署。正式站将 `target` 改为 `production`，使用独立的服务名、域名和限流编号，部署文件为 `wrangler.production.jsonc`。自动构建时 `main` 仅用于测试，`stable` 仅用于正式发布。收件地址和 API 密钥只放在运行时密钥中。
+`npm run build` generates `wrangler.test.jsonc` at the project root. Deploy with `npx wrangler deploy --config wrangler.test.jsonc`. For production, set `target` to `production`, use a separate service name, hostname and rate limit namespace, and deploy with `wrangler.production.jsonc`. Automated builds reserve `main` for testing and `stable` for production. Store the recipient and API credentials in runtime secrets only.
 
-**可选的建房保护** 默认关闭。本机、NAS 和其他自建部署无需 Cloudflare 账号或 Turnstile 配置。开启后，同一公网 IP 在滚动 10 分钟内前 5 次创建或换码免验证，第 6 次起需验证。免验证次数和提交验证次数合计达到 10 次后需等待。取消换码会保留原邀请。
+Everyone opens a PR to `main` from a working branch. Read the [contribution guide](CONTRIBUTING.en.md), configure a GitHub noreply email and run `git config --local core.hooksPath .githooks`. GitHub Actions scans each proposed commit and runs `npm run test:all` on an isolated HTTPS Worker. Resolve all conversations and pass `KTV full regression` and `KTV review policy`. An administrator must approve the latest commit unless an administrator opened the PR. The suite runs again on `main`. Only administrators may fast-forward `stable` to a commit verified on the test site.
 
-1. 为测试站和正式站的域名分别创建 [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) 托管式组件。将站点密钥和私钥分别存入对应 Worker 的运行时密钥 `TURNSTILE_SITE_KEY` 和 `TURNSTILE_SECRET_KEY`。另设 `HOST_ACCESS_SECRET`，每站独立生成，建议使用 32 个随机字节的十六进制字符串。不要将这些值放入仓库或构建变量。
-2. 在对应站点的构建环境中单独设置 `KTV_TURNSTILE=1`，保留原有 `KTV_DEPLOY_CONFIG`，重新构建并部署。启用后缺少必要配置会拒绝新建房间。需要验证但服务不可用时可稍后重试。
-3. 移除该构建开关或设为 `0` 后重新构建并部署即可关闭。切换开关后请重新打开页面。
+**Optional room protection** is off by default. Local, NAS and other self-hosted installations need no Cloudflare account or Turnstile setup. When enabled, the first five new rooms or QR changes per public IP in a rolling ten-minute window need no challenge. Verification starts on the sixth attempt. After ten unchallenged starts and verification submissions combined, wait for a slot to reopen. Cancelling a code change preserves the invitation.
 
-部署脚本配置 Cloudflare 的 `TRAFFIC_LIMIT`，编号为反馈限流编号加 1000000，部署时请确保各站编号互不冲突。IP 限流按边缘节点分别计数，默认值见[调整限制](#调整限制)。同一网络下的设备可能共享公网 IP。已建立连接的房间消息另有限制。这些计数是近似值，大规模流量防护还需要在托管平台上配置。
+1. Create a Managed [Turnstile widget](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for each test and production hostname. Store its site key and secret key as Worker runtime secrets `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Set a separate `HOST_ACCESS_SECRET` per site, preferably 32 random bytes encoded as hex. Keep these values out of the repository and build environment.
+2. Set the separate build variable `KTV_TURNSTILE=1` alongside the existing `KTV_DEPLOY_CONFIG`, rebuild and deploy. Missing required configuration blocks new rooms when enabled. If a required challenge is unavailable, try again later.
+3. To disable protection, remove the build flag or set it to `0`, rebuild and deploy. Reopen the page after changing the flag.
 
-所有人从工作分支向 `main` 提 PR。先读[贡献指南](CONTRIBUTING.md)，设置 GitHub 隐私邮箱，运行 `git config --local core.hooksPath .githooks`。GitHub Actions 在 PR 上逐提交检查敏感文件，并在独立 HTTPS Worker 运行 `npm run test:all`。合并要求 `KTV full regression`、`KTV review policy` 都通过并解决讨论。普通贡献者须由管理员批准最新提交，管理员自己的 PR 无需第二人批准。合并后重新验证 `main`。仅管理员可将测试站验证过的提交快进发布到 `stable`。
+The deployment script sets up Cloudflare’s `TRAFFIC_LIMIT` with the feedback namespace ID plus 1000000. Reserve both IDs per site. IP limits are approximate and counted at each edge location. See [Adjusting limits](#adjusting-limits) for defaults. Devices on the same network can share an IP. Established connections have separate message limits. Configure network-level protection with your hosting provider for larger traffic spikes.
 
-### 在 Cloudflare 查看用量
+### Viewing usage on Cloudflare
 
-测试站首页、房主大屏和手机连接状态旁显示「测试版」。请在 **Workers & Pages** 中选择对应站点的 Worker，分别查看两个环境。
+The test site displays a badge on the homepage, on the host screen and beside the phone connection status. Select the corresponding Worker in **Workers & Pages** to view each environment separately.
 
-- **Metrics** 可查看请求、错误和 CPU 时间。正式站直接分发静态页面，Worker 请求数不能当作首页访问量。网站整体流量可在域名的 HTTP 流量分析中按主机名查看。
-- **Durable Objects → Pairing → Metrics** 可查看中转请求和执行时长。WebSocket 指标可能延迟，详见[指标说明](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/)。
-- **Observability → Logs** 中打开 [Query Builder](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)，过滤存在 `ktv` 字段的记录，选择 Count 并按 `ktv` 分组。筛选 `status = 429` 查看限流，筛选 `ktv = search` 后按 `status` 分组查看搜索接口的响应分布。
-- **Workers Analytics Engine 与 Grafana**：部署配置会自动绑定 `METRICS`（数据集为 `<worker_name>_metrics`，保留 90 天且不占用每日日志额度），记录匿名事件、状态码、接口延迟、上游音源缓存/配额状态、匿名房间大屏/手机在线数与会话时长/峰值人数，以及仅含音源与错误码的匿名播放/歌词状态（`POST /api/event`，不含房间号、昵称、歌名或搜索词）。可在 Grafana Cloud 中配置 Altinity ClickHouse 数据源（指向 Cloudflare Analytics Engine SQL 接口并使用只读 Account Analytics API Token），直接导入 [Grafana 看板模板](docs/grafana-dashboard.json) 查看实时在线、留存时长、播放健康度、QPS 和报错趋势，站点本身不暴露任何运维后台页面。
+- **Metrics** shows requests, errors and CPU time. Production serves static pages directly, so Worker requests do not measure homepage visits. Filter the domain’s HTTP traffic analytics by hostname for broader traffic data.
+- **Durable Objects → Pairing → Metrics** shows relay requests and duration. WebSocket metrics can lag. See the [metrics guide](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/).
+- In **Observability → Logs**, open [Query Builder](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), filter for the presence of `ktv`, select Count and group by `ktv`. Filter by `status = 429` for rate limits, or filter by `ktv = search` and group by `status` for search responses.
+- **Workers Analytics Engine & Grafana**: Deployment configs automatically bind `METRICS` (dataset `<worker_name>_metrics`, 90-day retention outside the daily log quota), recording anonymous events, status codes, endpoint latency, upstream provider cache/quota outcomes, anonymous room occupancy, session duration/peak phones, and anonymous source-level playback/lyrics outcomes (`POST /api/event`, excluding room numbers, nicknames, song titles, and queries). Point Grafana Cloud's Altinity ClickHouse data source at Cloudflare's Analytics Engine SQL endpoint with a read-only Account Analytics API token and import [docs/grafana-dashboard.json](docs/grafana-dashboard.json) to monitor live occupancy, session retention, playback health, QPS, and errors without exposing any admin route on the site.
 
-| `ktv` | 计数时机 |
+| `ktv` | When an event is counted |
 | --- | --- |
-| `screen` | 大屏成功开启邀请通道，包括重连、换码和重新开放 |
-| `phone` | 手机成功建立加密中转通道，包括重连，不含仅检查邀请 |
-| `search` | `/api/search` 返回响应，包括空结果和失败 |
-| `pair` | 配对被拒或触发限流。404 也可能是大屏离线 |
-| `api`、`feedback`、`socket_error` | 其他接口或反馈返回错误，或中转连接触发错误 |
+| `screen` | A host opens an invitation channel, including reconnects, code rotation and reopening |
+| `phone` | A phone establishes an encrypted relay, including reconnects and excluding invitation checks |
+| `search` | A response from `/api/search`, including empty results and errors |
+| `pair` | Pairing is rejected or rate limited. A 404 can also mean the screen is offline |
+| `api`, `feedback`, `socket_error` | An error response from another API or feedback, or a relay socket error |
 
-这些次数无法推算精确的独立用户数或实时房间数。部署配置关闭逐次调用日志和链路追踪，并移除请求查询参数。自定义事件仅写入固定类别和数字状态码，不记录消息正文或逐帧进度。平台仍可附加请求元数据和异常信息。[Workers Free 日志额度](https://developers.cloudflare.com/workers/platform/pricing/)为每天 20 万条，保留 3 天。可在 [部署配置](scripts/deployment.mjs) 中调整 `observability`。本地示例默认关闭云端日志。
+These counts cannot identify unique users or determine live room totals. Deployment disables invocation logs and tracing and redacts URL queries. Custom events contain only fixed categories and numeric status codes. Message bodies and individual progress updates are excluded. Cloudflare can attach request metadata and exception details. [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) includes 200,000 log events per day with three days of retention. Adjust `observability` in the [deployment configuration](scripts/deployment.mjs). The local example disables cloud logs by default.
 
-### 验证改动
+### Verifying Changes
 
-首次运行先用 `npx playwright install chromium` 安装测试浏览器。执行 `npm test` 验证房间逻辑和接口，执行 `npm run test:browser` 测试本地预览版本。
+On first run, install the test browser with `npx playwright install chromium`. Run `npm test` for room logic and API unit tests, and `npm run test:browser` for the local preview.
 
-完整回归需要两个终端。在第一个终端启动本地 HTTPS 服务。
+The full regression suite uses two terminals. In the first terminal, start the local HTTPS Worker:
 
 ```sh
 npm run build
 npx wrangler dev --config wrangler.example.jsonc --local --local-protocol https --ip 127.0.0.1 --port 8848
 ```
 
-界面改动按[统一尺寸表](test/viewports.mjs)验证窄屏、横屏、平板、电脑和电视，在 PR 的 `Responsive layout evidence` 一节记录实测结果和未覆盖范围。非界面改动说明为何不影响布局。
+For UI changes, check narrow phones, landscape, tablets, desktops and TVs using the [shared viewport list](test/viewports.mjs). Record results and gaps under `Responsive layout evidence` in the PR. For other changes explain why layout is unaffected.
 
-在第二个终端运行 `npm run test:all`。其中的 `npm run test:worker` 通过指定版本的 Wrangler 在 workerd 中测试建房校验，Siteverify 由本地服务模拟，无需登录 Cloudflare 或提供密钥。测试会创建临时房间，覆盖多设备配对、权限、队列冲突、断线、过期、布局及控件交互。外部播放器和搜索使用模拟响应。另可运行 `node test/covers.mjs` 联网验证公开元数据和真实封面，此检查会拦截音视频和播放器请求。
+In the second terminal, run `npm run test:all`. This includes `npm run test:worker`, which uses the pinned Wrangler package to run the host check in workerd with a local Siteverify fixture. No Cloudflare login or credentials are needed. Tests create temporary rooms covering multi-device pairing, permissions, queue conflicts, disconnects, expiry, responsive layouts, and UI controls. External players and search use mocked responses. You can also run `node test/covers.mjs` to verify live public metadata and real cover art (media and player requests are blocked).
 
-## 许可
+## License
 
-代码使用 [GNU AGPL-3.0 许可](LICENSE)（Copyright © 2026 Huawei Lin）。第三方封面、视频和音乐的权利归各自权利人所有。
+Code is licensed under the [GNU AGPL-3.0 License](LICENSE) (Copyright © 2026 Huawei Lin). Third-party cover art, videos, and music remain the property of their respective rights holders.
