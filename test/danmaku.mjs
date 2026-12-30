@@ -1,3 +1,4 @@
+import { checkPlaybackLayout } from './viewports.mjs'
 import assert from 'node:assert/strict'
 import { openPlayer } from './phone.mjs'
 
@@ -73,6 +74,7 @@ export async function checkDanmaku(host, connect, phone, second, other) {
   }
   assert.equal(await items.count(), 0)
   assert.equal(await host.locator('#audience').count(), 0)
+  await checkPlaybackLayout(phone, 'host-disabled')
   await phone.locator('#panel').screenshot({
     path: 'test-results/interaction-off.png',
     mask: [phone.locator('#phoneRoom')],

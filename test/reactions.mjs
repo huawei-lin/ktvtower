@@ -1,3 +1,4 @@
+import { checkPlaybackLayout } from './viewports.mjs'
 import { mockApple, loginApple } from './music-kit.mjs'
 import { checkDanmaku } from './danmaku.mjs'
 import { chromium } from 'playwright'
@@ -224,7 +225,9 @@ try {
       () => window.MusicKit.getInstance().playbackState === window.MusicKit.PlaybackStates.playing
     )
   )
+  await checkPlaybackLayout(phone, 'active')
   await expandControls(phone)
+  await checkPlaybackLayout(phone, 'active')
   for (const [width, height] of [
     [320, 568],
     [667, 375],
