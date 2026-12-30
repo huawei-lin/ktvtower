@@ -1,8 +1,8 @@
 {
-  "title": "KTV Tower — Live Operations & QPS",
+  "title": "KTV Tower — Live Operations, Latency & Rooms",
   "uid": "ktvtower-ops",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "timezone": "browser",
   "time": { "from": "now-6h", "to": "now" },
@@ -30,11 +30,18 @@
   },
   "panels": [
     {
+      "id": 100,
+      "type": "row",
+      "title": "Live Overview",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 }
+    },
+    {
       "id": 1,
       "type": "stat",
-      "title": "Live Online Screens (Active Rooms)",
-      "description": "Latest active host screens across anonymous rooms seen in the last 2 hours.",
-      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "title": "Live Active Rooms",
+      "description": "Active host screens across anonymous rooms seen in the last 2 hours.",
+      "gridPos": { "x": 0, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "green", "value": 1 }] } } },
       "targets": [
@@ -42,7 +49,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT sum(screens) AS screens FROM (SELECT index1, argMax(double1, timestamp) AS screens FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '2' HOUR GROUP BY index1)"
+          "query": "SELECT sum(screens) AS rooms FROM (SELECT index1, argMax(double1, timestamp) AS screens FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '2' HOUR GROUP BY index1)"
         }
       ]
     },
@@ -50,8 +57,8 @@
       "id": 2,
       "type": "stat",
       "title": "Live Online Phones",
-      "description": "Latest paired phones across anonymous rooms seen in the last 2 hours.",
-      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "description": "Paired phones across active rooms seen in the last 2 hours.",
+      "gridPos": { "x": 4, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "purple", "value": null }, { "color": "green", "value": 1 }] } } },
       "targets": [
@@ -66,9 +73,60 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Errors & 429s (Last 1h)",
+      "title": "Avg Phones / Room",
+      "description": "Average number of connected phones per active room.",
+      "gridPos": { "x": 8, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 2 } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT round(if(sum(screens) > 0, sum(phones) / sum(screens), 0.0), 2) AS avg_phones FROM (SELECT index1, argMax(double1, timestamp) AS screens, argMax(double2, timestamp) AS phones FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '2' HOUR GROUP BY index1)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Max Phones in a Room",
+      "description": "Largest current room size (cap is 12 phones).",
+      "gridPos": { "x": 12, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 12 }] } } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT max(phones) AS max_phones FROM (SELECT index1, argMax(double1, timestamp) AS screens, argMax(double2, timestamp) AS phones FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '2' HOUR GROUP BY index1) WHERE screens > 0"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "API Success Rate (1h)",
+      "description": "Percentage of /api/* requests returning HTTP < 400 in the last hour.",
+      "gridPos": { "x": 16, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2, "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 95 }, { "color": "green", "value": 99 }] } } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(sum(_sample_interval) > 0, round(100.0 * sumIf(_sample_interval, double1 < 400) / sum(_sample_interval), 2), 100.0) AS success_pct FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback') AND timestamp >= NOW() - INTERVAL '1' HOUR"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Errors & 429s (1h)",
       "description": "Total HTTP 4xx/5xx API errors, pairing rejections/429s, and WebSocket errors in the last hour.",
-      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 50 }] } } },
       "targets": [
@@ -81,81 +139,148 @@
       ]
     },
     {
-      "id": 4,
-      "type": "stat",
-      "title": "Searches (Last 1h)",
-      "description": "Total /api/search requests in the last hour.",
-      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short" } },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "query": "SELECT sum(_sample_interval) AS searches FROM $dataset WHERE blob1 = 'search' AND timestamp >= NOW() - INTERVAL '1' HOUR"
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "type": "timeseries",
-      "title": "Requests / Minute (QPS × 60) by Event",
-      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "reqpm" } },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, blob1 AS metric, sum(_sample_interval) AS value FROM $dataset WHERE blob1 != 'room' AND $timeFilter GROUP BY t, metric ORDER BY t"
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Search & API Status Codes",
-      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
-      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
-      "fieldConfig": { "defaults": { "unit": "short" } },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "time_series",
-          "rawQuery": true,
-          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, concat(blob1, ' ', toString(toInt32(double1))) AS metric, sum(_sample_interval) AS value FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback', 'pair', 'socket_error') AND $timeFilter GROUP BY t, metric ORDER BY t"
-        }
-      ]
+      "id": 101,
+      "type": "row",
+      "title": "Latency (P50 / P95 / P99) & Endpoint Health",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 5, "w": 24, "h": 1 }
     },
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Peak Active Screens & Phones Over Time (5m buckets)",
-      "gridPos": { "x": 0, "y": 12, "w": 14, "h": 7 },
+      "title": "Search Latency P50 / P95 / P99 (ms)",
+      "gridPos": { "x": 0, "y": 6, "w": 12, "h": 7 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
       "targets": [
         {
           "refId": "A",
           "format": "time_series",
           "rawQuery": true,
-          "query": "SELECT bucket AS t, sum(screens) AS screens, sum(phones) AS phones FROM (SELECT intDiv(toUInt32(timestamp), 300) * 300 AS bucket, index1, max(double1) AS screens, max(double2) AS phones FROM $dataset WHERE blob1 = 'room' AND $timeFilter GROUP BY bucket, index1) GROUP BY bucket ORDER BY t"
+          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, quantileExactWeighted(0.50)(double3, _sample_interval) AS p50, quantileExactWeighted(0.95)(double3, _sample_interval) AS p95, quantileExactWeighted(0.99)(double3, _sample_interval) AS p99 FROM $dataset WHERE blob1 = 'search' AND double3 > 0 AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY t ORDER BY t"
         }
       ]
     },
     {
       "id": 8,
+      "type": "timeseries",
+      "title": "All API Latency P50 / P95 / P99 (ms)",
+      "gridPos": { "x": 12, "y": 6, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, quantileExactWeighted(0.50)(double3, _sample_interval) AS p50, quantileExactWeighted(0.95)(double3, _sample_interval) AS p95, quantileExactWeighted(0.99)(double3, _sample_interval) AS p99 FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback') AND double3 > 0 AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY t ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 9,
       "type": "table",
-      "title": "Activity by Country (Selected Range)",
-      "gridPos": { "x": 14, "y": 12, "w": 10, "h": 7 },
+      "title": "Per-Endpoint Health & Latency Breakdown",
+      "gridPos": { "x": 0, "y": 13, "w": 24, "h": 6 },
       "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
       "targets": [
         {
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT blob2 AS country, sumIf(_sample_interval, blob1 = 'screen') AS screens, sumIf(_sample_interval, blob1 = 'phone') AS phones, sumIf(_sample_interval, blob1 = 'search') AS searches, sumIf(_sample_interval, blob1 = 'pair' AND double1 = 429) AS rate_limits FROM $dataset WHERE blob1 != 'room' AND $timeFilter GROUP BY country ORDER BY screens DESC, searches DESC LIMIT 20"
+          "query": "SELECT blob3 AS endpoint, sum(_sample_interval) AS requests, round(100.0 * sumIf(_sample_interval, double1 < 400) / sum(_sample_interval), 2) AS ok_pct, round(quantileExactWeighted(0.50)(double3, _sample_interval), 0) AS p50_ms, round(quantileExactWeighted(0.95)(double3, _sample_interval), 0) AS p95_ms, round(quantileExactWeighted(0.99)(double3, _sample_interval), 0) AS p99_ms, sumIf(_sample_interval, double1 = 429) AS rate_429, sumIf(_sample_interval, double1 >= 500) AS err_5xx FROM $dataset WHERE blob1 IN ('search', 'api', 'feedback') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY endpoint ORDER BY requests DESC"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "Traffic, QPS & Errors",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 19, "w": 24, "h": 1 }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Real-Time QPS by Event (1m avg)",
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, blob1 AS metric, sum(_sample_interval) / 60 AS qps FROM $dataset WHERE blob1 != 'room' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY t, metric ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Errors, Rejections & Rate Limits (429 / 4xx / 5xx / Socket)",
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "query": "SELECT intDiv(toUInt32(timestamp), 60) * 60 AS t, format('{}:{} {}', blob1, blob3, toUInt32(double1)) AS metric, sum(_sample_interval) AS count FROM $dataset WHERE timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) AND (blob1 = 'socket_error' OR (blob1 IN ('search', 'api', 'feedback', 'pair') AND double1 >= 400)) GROUP BY t, metric ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "Room Dynamics & Geography",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 27, "w": 24, "h": 1 }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Peak Active Rooms, Phones & Full Rooms (5m buckets)",
+      "gridPos": { "x": 0, "y": 28, "w": 12, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "query": "SELECT bucket AS t, sum(screens) AS rooms, sum(phones) AS phones, sum(full) AS full_rooms FROM (SELECT intDiv(toUInt32(timestamp), 300) * 300 AS bucket, index1, max(double1) AS screens, max(double2) AS phones, max(double3) AS full FROM $dataset WHERE blob1 = 'room' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY bucket, index1) GROUP BY bucket ORDER BY t"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Live Room Size Distribution",
+      "description": "Breakdown of currently active rooms by connected phone count.",
+      "gridPos": { "x": 12, "y": 28, "w": 5, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT if(phones = 0, '0 phones (idle)', if(phones <= 2, '1-2 phones', if(phones <= 5, '3-5 phones', '6-12 phones'))) AS size_bucket, count() AS rooms FROM (SELECT index1, argMax(double1, timestamp) AS screens, argMax(double2, timestamp) AS phones FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '2' HOUR GROUP BY index1) WHERE screens > 0 GROUP BY size_bucket ORDER BY size_bucket"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Activity & Search P95 by Country",
+      "gridPos": { "x": 17, "y": 28, "w": 7, "h": 7 },
+      "datasource": { "type": "vertamedia-clickhouse-datasource", "uid": "${datasource}" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT blob2 AS country, sumIf(_sample_interval, blob1 = 'screen') AS rooms, sumIf(_sample_interval, blob1 = 'phone') AS phones, sumIf(_sample_interval, blob1 = 'search') AS searches, sumIf(_sample_interval, blob1 = 'pair' AND double1 = 429) AS rate_429 FROM $dataset WHERE blob1 != 'room' AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY country ORDER BY rooms DESC, searches DESC LIMIT 20"
         }
       ]
     }
