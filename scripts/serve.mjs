@@ -144,7 +144,9 @@ export function server(options = {}) {
                   ? '/music-guide.html'
                   : url.pathname === '/music-guide-en'
                     ? '/music-guide-en.html'
-                    : url.pathname
+                    : url.pathname === '/spotify-callback'
+                      ? '/spotify-callback.html'
+                      : url.pathname
       if (
         path !== '/index.html' &&
         path !== '/en.html' &&
@@ -152,6 +154,7 @@ export function server(options = {}) {
         path !== '/remote.html' &&
         path !== '/music-guide.html' &&
         path !== '/music-guide-en.html' &&
+        path !== '/spotify-callback.html' &&
         path !== '/version.json' &&
         path !== '/LICENSE.txt' &&
         path !== '/llms.txt' &&

@@ -101,7 +101,7 @@ test('self-hosted server exposes APIs, injects wss CSP, and validates publicOrig
   assert.ok(html.includes("connect-src 'self' wss://party-demo.trycloudflare.com"))
 
   const sources = await (await fetch(base + '/api/sources')).json()
-  assert.deepEqual(sources, { jamendo: false, youtube: true, apple: false })
+  assert.deepEqual(sources, { jamendo: false, youtube: true, apple: false, spotify: false })
 
   const ev = await fetch(base + '/api/event', {
     method: 'POST',

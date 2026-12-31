@@ -31,6 +31,7 @@ export const homeCopy = {
     flowSing: '大屏开唱',
     supports: '支持播放',
     subscription: '需订阅',
+    premium: '需 Premium',
     createRoom: '创建房间',
     homeHint: '电脑创建房间，手机扫码或通过邀请链接加入',
     mobileHint: '手机扫码或打开邀请链接加入。',
@@ -69,7 +70,7 @@ export const homeCopy = {
       {
         summary: '支持哪些音乐平台？',
         paragraphs: [
-          'YouTube 提供可自动接歌的 MV。部分站点还支持 Jamendo 音频和 Apple Music。使用 Apple Music 时，房主需登录订阅仍有效的账号。大屏「房间设置 → 音乐来源」会列出可用平台。点击「音乐平台指南」可在新标签页查看图文步骤。',
+          'YouTube 提供可自动接歌的 MV。部分站点还支持 Jamendo 音频、Apple Music 和 Spotify。使用 Apple Music 或 Spotify 时，房主需登录有效订阅账号。大屏「房间设置 → 音乐来源」会列出可用平台。点击「音乐平台指南」可在新标签页查看图文步骤。',
         ],
       },
       {
@@ -144,6 +145,7 @@ export const homeCopy = {
     flowSing: 'Sing together',
     supports: 'Playback',
     subscription: 'Subscription required',
+    premium: 'Premium required',
     createRoom: 'Create Room',
     homeHint: 'Create a room on desktop; join on phones via QR code or invite link',
     mobileHint: 'Scan the QR code or open an invite link to join.',
@@ -182,7 +184,7 @@ export const homeCopy = {
       {
         summary: 'Which music platforms are supported?',
         paragraphs: [
-          'YouTube provides MVs that advance the queue automatically. Some sites also offer Jamendo audio and Apple Music. Apple Music requires the host to sign in with an active subscription. Check Room Settings → Music Sources on the big screen for available platforms. Open the Music platform guide in a new tab for illustrated steps.',
+          'YouTube provides MVs that advance the queue automatically. Some sites also offer Jamendo audio, Apple Music, and Spotify. Apple Music and Spotify require the host to sign in with an active subscription. Check Room Settings → Music Sources on the big screen for available platforms. Open the Music platform guide in a new tab for illustrated steps.',
         ],
       },
       {
@@ -279,6 +281,7 @@ export function renderHome(template, lang = 'zh') {
     flowSing: t.flowSing,
     supports: t.supports,
     subscription: t.subscription,
+    premium: t.premium,
     createRoom: t.createRoom,
     homeHint: t.homeHint,
     privacyLink: t.privacyLink,

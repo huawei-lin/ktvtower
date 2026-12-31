@@ -118,7 +118,7 @@ ${css}
       <div class="guideLayout">
         <nav class="guideNav" aria-label="${escapeHtml(copy.navLabel)}">
           ${renderNavGroup(copy.inRoomGroup, inRoom, lang)}
-          ${renderNavGroup(copy.outsideGroup, outside, lang)}
+          ${outside.length ? renderNavGroup(copy.outsideGroup, outside, lang) : ''}
         </nav>
         <main id="guideMain" class="guideContent">
           ${cards}

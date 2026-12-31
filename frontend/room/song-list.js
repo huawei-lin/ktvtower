@@ -5,7 +5,7 @@ import { presentation } from './live.js'
 
 // A search result can carry fresher artwork than the room snapshot.
 export function appleCover(track, cache) {
-  if (track.provider === 'am')
+  if (track.provider === 'am' || track.provider === 'sp')
     return validArtwork(track.artwork) ? track.artwork : cache.get(track.id)
 }
 
@@ -113,7 +113,7 @@ export function renderSongs(
       meta.append(details)
     }
     const source = tr(
-      { yt: 'YouTube MV', jm: 'Jamendo', am: 'Apple Music' }[t.provider] ||
+      { yt: 'YouTube MV', jm: 'Jamendo', am: 'Apple Music', sp: 'Spotify' }[t.provider] ||
         (t.lyrics ? '同步歌词' : '无歌词')
     )
     const line = [

@@ -15,11 +15,11 @@ test('music platform guide data is complete, bilingual, and backed by local scre
   assert.deepEqual(ids, ['youtube', 'apple', 'jamendo', 'spotify'])
   assert.deepEqual(
     platforms.filter((p) => p.inRoom).map((p) => p.id),
-    ['youtube', 'apple', 'jamendo']
+    ['youtube', 'apple', 'jamendo', 'spotify']
   )
   assert.deepEqual(
     platforms.filter((p) => !p.inRoom).map((p) => p.id),
-    ['spotify']
+    []
   )
   for (const platform of platforms) {
     assert.ok(platform.links.length >= 1, platform.id)

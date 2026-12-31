@@ -16,7 +16,7 @@ try {
   const homePage = await homeCtx.newPage()
   await observe(homePage)
   await mockArt(homePage)
-  let sourceFlags = { apple: true, jamendo: true }
+  let sourceFlags = { apple: true, jamendo: true, spotify: true }
   await homePage.route('**/api/sources', (route) =>
     route.fulfill({
       status: 200,
@@ -27,6 +27,7 @@ try {
   await homePage.goto(site)
   await homePage.waitForSelector('#homeYoutube:visible')
   await homePage.waitForSelector('#homeApple:visible')
+  await homePage.waitForSelector('#homeSpotify:visible')
   await homePage.waitForSelector('#homeJamendo:visible')
   assert.ok(
     await homePage.evaluate(() =>
@@ -38,12 +39,15 @@ try {
   )
   await homePage.goto(new URL('/en', site).href)
   await homePage.waitForSelector('#homeApple:visible')
+  await homePage.waitForSelector('#homeSpotify:visible')
   assert.match(await homePage.textContent('#homeApple'), /Subscription required/)
-  sourceFlags = { apple: false, jamendo: false }
+  assert.match(await homePage.textContent('#homeSpotify'), /Premium required/)
+  sourceFlags = { apple: false, jamendo: false, spotify: false }
   await homePage.goto(site)
   await homePage.waitForSelector('#homeYoutube:visible')
   await homePage.waitForTimeout(200)
   assert.equal(await homePage.isVisible('#homeApple'), false)
+  assert.equal(await homePage.isVisible('#homeSpotify'), false)
   assert.equal(await homePage.isVisible('#homeJamendo'), false)
   await homeCtx.close()
 
@@ -89,7 +93,7 @@ try {
   await guide.keyboard.press('Enter')
   await guide.locator('#status-spotify:visible').waitFor()
   const copiedText = await guide.evaluate(() => window.__copied)
-  assert.match(copiedText, /Spotify Jam/)
+  assert.match(copiedText, /Spotify Developer Dashboard/)
   assert.doesNotMatch(copiedText, /#r=/)
   assert.equal(await guide.isVisible('#manual-spotify'), false)
 

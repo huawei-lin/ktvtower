@@ -106,7 +106,8 @@ export function resultTrack(row) {
     track.label = track.title + ' · ' + track.artist
   }
   if (['VocaDB', 'Karaoke Nerds'].includes(row.source)) track.source = row.source
-  if (track.provider === 'am' && validArtwork(row.artwork)) track.artwork = row.artwork
+  if ((track.provider === 'am' || track.provider === 'sp') && validArtwork(row.artwork))
+    track.artwork = row.artwork
   if (Number.isFinite(row.duration) && row.duration > 0) track.duration = Math.round(row.duration)
   return track
 }
@@ -138,7 +139,7 @@ export function searchFor(peer, touch) {
       current = null
     }
   }
-  async function run({ q, id, mv }, enabled, storefront, lang) {
+  async function run({ q, id, mv }, enabled, storefront, lang, spotifySearch) {
     cancel()
     const reply = (tracks, done, partial, limited) =>
       peer.send({ type: 'results', id, tracks, done, partial, limited })
@@ -182,6 +183,8 @@ export function searchFor(peer, touch) {
         queries.push(vocal(title, signal, enabled), videos(title, signal))
         if (loadYouTubeKey()) queries.push(searchYouTubeLocal(q, signal))
       }
+      if (enabled.includes('sp') && !mv && typeof spotifySearch === 'function')
+        queries.push(spotifySearch(q, signal))
       if (!queries.length) return reply([], true, false)
       const packets = []
       let left = queries.length,

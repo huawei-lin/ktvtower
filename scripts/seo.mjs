@@ -118,7 +118,12 @@ export function robotsTxt(site = null) {
   const stage = isTestSite(site)
   const lines = ['User-agent: *', 'Allow: /']
   // Test pages must be crawlable for search engines to see their noindex directives.
-  if (!stage) lines.push('Disallow: ' + routes.screen, 'Disallow: ' + routes.remote)
+  if (!stage)
+    lines.push(
+      'Disallow: ' + routes.screen,
+      'Disallow: ' + routes.remote,
+      'Disallow: ' + routes.spotifyCallback
+    )
   lines.push('Disallow: /api/', 'Disallow: /pair/')
   if (!stage && site?.hostname) lines.push('', 'Sitemap: https://' + site.hostname + '/sitemap.xml')
   return lines.join('\n') + '\n'
