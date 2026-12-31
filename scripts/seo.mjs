@@ -8,6 +8,17 @@ const escapeAttr = (value) =>
     .replaceAll('"', '&quot;')
 
 const isTestSite = (site) => site?.config?.vars?.FEEDBACK_TEST === '1'
+const siteName = 'KTV Tower'
+
+function structuredData(type, properties) {
+  const json = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': type,
+    name: siteName,
+    ...properties,
+  }).replaceAll('<', '\\u003c')
+  return `<script type="application/ld+json">${json}</script>`
+}
 
 export function seoTags({ lang, copy, site = null, indexable = true }) {
   if (!indexable || isTestSite(site)) return '<meta name="robots" content="noindex, nofollow" />'
@@ -18,7 +29,7 @@ export function seoTags({ lang, copy, site = null, indexable = true }) {
   const origin = site?.hostname ? 'https://' + site.hostname : ''
   const tags = [
     '<meta property="og:type" content="website" />',
-    '<meta property="og:site_name" content="KTV Tower" />',
+    `<meta property="og:site_name" content="${siteName}" />`,
     `<meta property="og:locale" content="${locale}" />`,
     `<meta property="og:locale:alternate" content="${alternateLocale}" />`,
     `<meta property="og:title" content="${title}" />`,
@@ -30,10 +41,8 @@ export function seoTags({ lang, copy, site = null, indexable = true }) {
   if (origin) {
     const pageUrl = origin + copy.path
     const imageUrl = origin + '/og-' + (lang === 'en' ? 'en' : 'zh') + '.png'
-    const jsonLd = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'WebApplication',
-      name: 'KTV Tower',
+    const website = structuredData('WebSite', { url: origin + routes.home })
+    const app = structuredData('WebApplication', {
       url: pageUrl,
       applicationCategory: 'EntertainmentApplication',
       operatingSystem: 'Any',
@@ -42,7 +51,7 @@ export function seoTags({ lang, copy, site = null, indexable = true }) {
       description: copy.description,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       image: imageUrl,
-    }).replaceAll('</', '<\\/')
+    })
     tags.unshift(
       `<link rel="canonical" href="${pageUrl}" />`,
       `<link rel="alternate" hreflang="zh-CN" href="${origin}${routes.home}" />`,
@@ -53,23 +62,25 @@ export function seoTags({ lang, copy, site = null, indexable = true }) {
       `<meta property="og:url" content="${pageUrl}" />`,
       `<meta property="og:image" content="${imageUrl}" />`,
       `<meta name="twitter:image" content="${imageUrl}" />`,
-      `<script type="application/ld+json">${jsonLd}</script>`
+      website,
+      app
     )
   }
   return tags.join('\n    ')
 }
 
+export function assetHeaders(headers, site = null) {
+  if (!isTestSite(site)) return headers
+  return headers.replace(/^\/\*$/m, '/*\n  X-Robots-Tag: noindex, nofollow')
+}
+
 export function robotsTxt(site = null) {
-  if (isTestSite(site)) return 'User-agent: *\nDisallow: /\n'
-  const lines = [
-    'User-agent: *',
-    'Allow: /',
-    'Disallow: ' + routes.screen,
-    'Disallow: ' + routes.remote,
-    'Disallow: /api/',
-    'Disallow: /pair/',
-  ]
-  if (site?.hostname) lines.push('', 'Sitemap: https://' + site.hostname + '/sitemap.xml')
+  const stage = isTestSite(site)
+  const lines = ['User-agent: *', 'Allow: /']
+  // Test pages must be crawlable for search engines to see their noindex directives.
+  if (!stage) lines.push('Disallow: ' + routes.screen, 'Disallow: ' + routes.remote)
+  lines.push('Disallow: /api/', 'Disallow: /pair/')
+  if (!stage && site?.hostname) lines.push('', 'Sitemap: https://' + site.hostname + '/sitemap.xml')
   return lines.join('\n') + '\n'
 }
 

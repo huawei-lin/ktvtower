@@ -234,6 +234,8 @@ PR 标题、正文和每条提交信息都用英文。按[英文 PR 模板](.git
 
 `npm run build` 在项目根目录生成 `wrangler.test.jsonc`，可用 `npx wrangler deploy --config wrangler.test.jsonc` 部署。正式站将 `target` 改为 `production`，使用独立的服务名、域名和限流编号，部署文件为 `wrangler.production.jsonc`。自动构建时 `main` 仅用于测试，`stable` 仅用于正式发布。收件地址和 API 密钥只放在运行时密钥中。
 
+测试版通过 `noindex` 要求搜索引擎不收录页面和静态资源，也不生成站点地图。请保留网页抓取权限，让搜索引擎能读到这条指令。知道网址的人仍可访问测试站。
+
 **可选的建房保护** 默认关闭。本机、NAS 和其他自建部署无需 Cloudflare 账号或 Turnstile 配置。开启后，同一公网 IP 在滚动 10 分钟内前 5 次创建或换码免验证，第 6 次起需验证。免验证次数和提交验证次数合计达到 10 次后需等待。取消换码会保留原邀请。
 
 1. 为测试站和正式站的域名分别创建 [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) 托管式组件。将站点密钥和私钥分别存入对应 Worker 的运行时密钥 `TURNSTILE_SITE_KEY` 和 `TURNSTILE_SECRET_KEY`。另设 `HOST_ACCESS_SECRET`，每站独立生成，建议使用 32 个随机字节的十六进制字符串。不要将这些值放入仓库或构建变量。

@@ -234,6 +234,8 @@ Use [wrangler.example.jsonc](wrangler.example.jsonc) for local development. For 
 
 `npm run build` generates `wrangler.test.jsonc` at the project root. Deploy with `npx wrangler deploy --config wrangler.test.jsonc`. For production, set `target` to `production`, use a separate service name, hostname and rate limit namespace, and deploy with `wrangler.production.jsonc`. Automated builds reserve `main` for testing and `stable` for production. Store the recipient and API credentials in runtime secrets only.
 
+Test builds tell search engines to exclude pages and static assets with `noindex` and omit the sitemap. Keep the pages crawlable so search engines can read that directive. Anyone with the URL can still visit the test site.
+
 Everyone opens a PR to `main` from a working branch. Read the [contribution guide](CONTRIBUTING.en.md), configure a GitHub noreply email and run `git config --local core.hooksPath .githooks`. GitHub Actions scans each proposed commit and runs `npm run test:all` on an isolated HTTPS Worker. Resolve all conversations and pass `KTV full regression` and `KTV review policy`. An administrator must approve the latest commit unless an administrator opened the PR. The suite runs again on `main`. Only administrators may fast-forward `stable` to a commit verified on the test site.
 
 **Optional room protection** is off by default. Local, NAS and other self-hosted installations need no Cloudflare account or Turnstile setup. When enabled, the first five new rooms or QR changes per public IP in a rolling ten-minute window need no challenge. Verification starts on the sixth attempt. After ten unchallenged starts and verification submissions combined, wait for a slot to reopen. Cancelling a code change preserves the invitation.
