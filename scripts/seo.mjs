@@ -69,6 +69,46 @@ export function seoTags({ lang, copy, site = null, indexable = true }) {
   return tags.join('\n    ')
 }
 
+export function guideSeoTags({ lang, copy, site = null }) {
+  if (isTestSite(site)) return '<meta name="robots" content="noindex, nofollow" />'
+  const locale = lang === 'en' ? 'en_US' : 'zh_CN'
+  const alternateLocale = lang === 'en' ? 'zh_CN' : 'en_US'
+  const title = escapeAttr(copy.title)
+  const description = escapeAttr(copy.description)
+  const origin = site?.hostname ? 'https://' + site.hostname : ''
+  const path = lang === 'en' ? routes.guideEnglish : routes.guide
+  const tags = [
+    '<meta property="og:type" content="article" />',
+    `<meta property="og:site_name" content="${siteName}" />`,
+    `<meta property="og:locale" content="${locale}" />`,
+    `<meta property="og:locale:alternate" content="${alternateLocale}" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    '<meta name="twitter:card" content="summary" />',
+    `<meta name="twitter:title" content="${title}" />`,
+    `<meta name="twitter:description" content="${description}" />`,
+  ]
+  if (origin) {
+    const pageUrl = origin + path
+    tags.unshift(
+      `<link rel="canonical" href="${pageUrl}" />`,
+      `<link rel="alternate" hreflang="zh-CN" href="${origin}${routes.guide}" />`,
+      `<link rel="alternate" hreflang="en" href="${origin}${routes.guideEnglish}" />`,
+      `<link rel="alternate" hreflang="x-default" href="${origin}${routes.guide}" />`
+    )
+    tags.push(
+      `<meta property="og:url" content="${pageUrl}" />`,
+      structuredData('TechArticle', {
+        headline: copy.title,
+        url: pageUrl,
+        inLanguage: copy.htmlLang,
+        description: copy.description,
+      })
+    )
+  }
+  return tags.join('\n    ')
+}
+
 export function assetHeaders(headers, site = null) {
   if (!isTestSite(site)) return headers
   return headers.replace(/^\/\*$/m, '/*\n  X-Robots-Tag: noindex, nofollow')
@@ -87,20 +127,23 @@ export function robotsTxt(site = null) {
 export function sitemapXml(site = null) {
   if (!site?.hostname || isTestSite(site)) return null
   const origin = 'https://' + site.hostname
-  const zhUrl = origin + routes.home
-  const enUrl = origin + routes.english
-  const alternates = [
-    `    <xhtml:link rel="alternate" hreflang="zh-CN" href="${zhUrl}" />`,
-    `    <xhtml:link rel="alternate" hreflang="en" href="${enUrl}" />`,
-    `    <xhtml:link rel="alternate" hreflang="x-default" href="${zhUrl}" />`,
-  ].join('\n')
-  const entry = (loc) => `  <url>\n    <loc>${loc}</loc>\n${alternates}\n  </url>`
+  const pair = (zhPath, enPath) => {
+    const zhUrl = origin + zhPath
+    const enUrl = origin + enPath
+    const alternates = [
+      `    <xhtml:link rel="alternate" hreflang="zh-CN" href="${zhUrl}" />`,
+      `    <xhtml:link rel="alternate" hreflang="en" href="${enUrl}" />`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${zhUrl}" />`,
+    ].join('\n')
+    const entry = (loc) => `  <url>\n    <loc>${loc}</loc>\n${alternates}\n  </url>`
+    return entry(zhUrl) + '\n' + entry(enUrl)
+  }
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
-    entry(zhUrl) +
+    pair(routes.home, routes.english) +
     '\n' +
-    entry(enUrl) +
+    pair(routes.guide, routes.guideEnglish) +
     '\n</urlset>\n'
   )
 }

@@ -617,6 +617,8 @@ function phone(resumingUpdate) {
   $('mobile').hidden = false
   $('nickname').hidden = false
   $('nickname').querySelector('span').textContent = nickname
+  attribute($('nickname'), 'title', '修改昵称')
+  attribute($('nickname'), 'aria-label', nickname ? '修改昵称 · {0}' : '填写昵称', nickname)
   const tabs = document.querySelector('#mobile .tabs')
   const card = $('playbackCard')
   const now = $('nowPlaying')
@@ -776,6 +778,7 @@ function phone(resumingUpdate) {
       nickname = msg.name
       memory.remember(nickname, ticket, msg.request === 'restore')
       $('nickname').querySelector('span').textContent = nickname
+      attribute($('nickname'), 'aria-label', '修改昵称 · {0}', nickname)
     }
     if (msg.request === 'restore' && msg.error) {
       memory.clear()
@@ -830,6 +833,7 @@ function phone(resumingUpdate) {
     myId = msg.id
     admin = msg.admin
     label($('nickname').querySelector('span'), '填写昵称')
+    attribute($('nickname'), 'aria-label', '填写昵称')
     const saved = memory.previous
     const preferred = memory.preferredName
     if (saved && ticket)
@@ -1117,7 +1121,8 @@ function show(page, query = '') {
         '</div>'
     )
     bindTemplate(area)
-    $(page === 'history' ? 'sung' : 'waiting').setAttribute('aria-pressed', 'true')
+    $('waiting').setAttribute('aria-pressed', String(page !== 'history'))
+    $('sung').setAttribute('aria-pressed', String(page === 'history'))
     $('waiting').onclick = () => show('queue')
     $('sung').onclick = () => show('history')
     if (admin) $('phoneManage').onclick = () => openMembers((id) => send('kick', id))
@@ -1562,6 +1567,9 @@ $('settings').onclick =
       label($('memberCount'), '房间成员 · {0} 人在线', peers.size)
       const languages = { zh: $('roomZh'), en: $('roomEn') }
       function syncLanguage() {
+        const guide = session.data.language === 'en' ? routes.guideEnglish : routes.guide
+        $('musicGuide').href = guide
+        $('ytKeyGuideLink').href = guide + '#youtube'
         for (const [lang, button] of Object.entries(languages))
           button.setAttribute('aria-pressed', String(lang === session.data.language))
       }

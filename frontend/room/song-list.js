@@ -66,12 +66,15 @@ function action(key, label, op, onClick) {
   return button
 }
 
-function queueButtons(item, first, control, myId, send) {
+function queueButtons(item, track, first, control, myId, send) {
   const actions = document.createElement('div')
   actions.className = 'queueActions'
   const available = presentation.queueActions(first, control, control || item.peer === myId)
+  const suffix = ' ' + track.title + (item.name ? ' · ' + item.name : '')
   for (const [key, label, op] of available) {
-    actions.append(action(key, label, op, () => send(op, item.seq)))
+    const button = action(key, label, op, () => send(op, item.seq))
+    button.setAttribute('aria-label', tr(label) + suffix)
+    actions.append(button)
   }
   return actions
 }
@@ -89,6 +92,8 @@ export function renderSongs(
     const row = document.createElement('div')
     row.className = 'row'
     const t = browsing ? item : tracks.get(item.id)
+    row.dataset.trackId = t.id
+    if (view === 'queue') row.dataset.seq = String(item.seq)
     const meta = document.createElement('div')
     meta.className = 'meta'
     meta.innerHTML = '<strong></strong><small></small>'
@@ -104,6 +109,7 @@ export function renderSongs(
       details.rel = 'noopener noreferrer'
       details.target = '_blank'
       details.textContent = tr('查看许可 ↗')
+      details.setAttribute('aria-label', tr('查看许可 ↗') + ' ' + t.title)
       meta.append(details)
     }
     const source = tr(
@@ -122,7 +128,7 @@ export function renderSongs(
       ? line.filter(Boolean).join(' · ')
       : tr('来自 {0}', item.name)
     if (view === 'queue') {
-      const actions = queueButtons(item, item === state.queue[0], control, myId, send)
+      const actions = queueButtons(item, t, item === state.queue[0], control, myId, send)
       if (actions.childElementCount) row.append(actions)
     } else {
       const b = action(current || queued ? 'Check' : 'Plus', tr('点歌 {0}', t.title), 'add', () =>

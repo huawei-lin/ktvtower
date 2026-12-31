@@ -56,6 +56,8 @@ Open **Room Settings → Music Sources** on the big screen to enable multiple pl
 - **Jamendo (optional)** Hosts can enable audio search and playback on sites configured with `JAMENDO_CLIENT_ID`.
 - **Apple Music (optional)** When the server is configured with MusicKit keys, the host can sign in to their own active Apple Music subscription under **Room Settings → Music Sources** to play full tracks on the big screen with LRCLIB synced lyrics on both the screen and phones. Guest phones do not need Apple Music accounts.
 
+Open **Music platform guide ↗** under **Room Settings → Music Sources** (or visit `/music-guide` in Chinese and `/music-guide-en` in English) to read illustrated steps, troubleshooting, official references and safe browser-agent prompts in a new tab without interrupting playback. The guide works without JavaScript, and `/llms.txt` documents public pages, interactive control labels and human-in-the-loop boundaries for browser agents.
+
 Only MVs that support automatic next-song playback are listed. When relevance ties, versions with HD metadata are prioritized; actual resolution depends on the platform and network. The top bar on the big screen shows **Title · Requester**, Up Next, and the QR code, with the online phone count displayed beneath the KTV Tower brand name on the top left.
 
 Members with playback control can pause or resume from their phones. A read-only progress bar appears below the current song on mobile. When a player reports elapsed time without total duration, only the timer is shown; when time is unavailable, the progress bar is hidden.
@@ -192,7 +194,8 @@ HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
 
 | Path | Purpose |
 | --- | --- |
-| `frontend/main.js`, `frontend/home/` | Entry point, bilingual homepage (`/` and `/en`), and silent preview; room modules load lazily on create, restore, or join |
+| `frontend/main.js`, `frontend/home/` | Entry point, bilingual homepage (`/` and `/en`), supported-platform badges, and silent preview; room modules load lazily on create, restore, or join |
+| `frontend/guide/` | Standalone bilingual music platform guide (`/music-guide`, `/music-guide-en`) with illustrated steps, official references, and copyable browser-agent prompts |
 | `frontend/room/` | Big screen, phone remote, QR pairing, search results, and players |
 | `frontend/room/recommendations.json` | Public metadata by category. Give each song a title, artist and album artwork ID (the album mid on `y.gtimg.cn`). Artist lists use names only, with portrait IDs in recommendation-art.json. Run node test/recommendations.test.mjs to check distinct titles and IDs |
 | `backend/room/` | Web Worker in the host browser that serializes queue, permission, and control state |
