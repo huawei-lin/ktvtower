@@ -70,9 +70,12 @@ const main = named('main')
 modules.set('main.js', 'import "./' + main + '"')
 modules.set('app.js', 'export * from "./' + named('app') + '"')
 modules.set('chunk.js', modules.get(named('chunk')))
-const homeTemplate = await readFile('frontend/home/index.html', 'utf8')
+const brand =
+  'data:image/svg+xml,' + encodeURIComponent((await readFile('frontend/brand.svg', 'utf8')).trim())
+const readTemplate = async (path) => (await readFile(path, 'utf8')).replace('./brand.svg', brand)
+const homeTemplate = await readTemplate('frontend/home/index.html')
 const stage = await readFile('frontend/room/stage.html', 'utf8')
-const template = await readFile('frontend/index.html', 'utf8')
+const template = await readTemplate('frontend/index.html')
 const shell = hostCheckShell(
   site
     ? template.replace("connect-src 'self'", "connect-src 'self' wss://" + site.hostname)

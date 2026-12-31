@@ -129,15 +129,8 @@ body:not(.landing) #home {
   color: var(--ink);
   margin: 24px 0 17px;
 }
-.pitch .roomWord {
-  display: inline-block;
-  white-space: nowrap;
-  background: linear-gradient(112deg, #b8baff, #ead5ff 56%, #f9c2ed);
-  background-clip: text;
-  color: transparent;
-}
+:lang(en) .pitch [data-t='heroStart'],
 .pitch em {
-  font-family: var(--ui);
   display: inline-block;
   font-style: normal;
   letter-spacing: -0.025em;
@@ -147,19 +140,96 @@ body:not(.landing) #home {
 }
 :lang(en) .pitch h1 {
   font-size: clamp(32px, 4.8vw, 72px);
-  text-wrap: balance;
-  max-width: 22ch;
-  margin-inline: auto;
 }
-.pitch p {
-  font-size: clamp(17px, 1.5vw, 21px);
-  color: var(--muted);
-  letter-spacing: 0.025em;
-  line-height: 1.7;
-  margin: 0;
-}
-.narrow {
+:lang(zh-CN) .pitch h1 br {
   display: none;
+}
+.roomCapacity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: clamp(30px, 5vh, 52px) auto 0;
+  font-size: clamp(13px, 1.45vw, 17px);
+  font-weight: 550;
+  color: #eee8ff;
+  text-wrap: balance;
+}
+.roomCapacity svg {
+  width: 1.3em;
+  height: 1.3em;
+  color: #ebbfff;
+  flex-shrink: 0;
+}
+.roomCapacity strong {
+  white-space: nowrap;
+  color: #ffcaec;
+  font-size: 1.15em;
+}
+.singSteps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  padding: 0;
+  max-width: 720px;
+  margin: 22px auto 0;
+  color: #eee9ff;
+  font-weight: 550;
+  font-size: clamp(13px, 1.5vw, 16px);
+}
+.singSteps li {
+  --size: clamp(40px, 5vw, 54px);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  position: relative;
+  gap: 10px;
+  text-wrap: balance;
+}
+.singSteps svg {
+  width: var(--size);
+  height: var(--size);
+  padding: calc(var(--size) * 0.24);
+  border: 1px solid #e2cfff38;
+  color: #c5b7ff;
+  border-radius: 50%;
+  background: #cdbaff0f;
+  stroke-width: 1.8;
+}
+.singSteps li:nth-child(2) svg {
+  color: #d3baff;
+}
+.singSteps li:nth-child(3) svg {
+  color: #e1baff;
+}
+.singSteps li:last-child svg {
+  color: #ffbfed;
+}
+.singSteps li:not(:last-child)::after,
+.singSteps li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--size) / 2);
+  right: calc(-50% + var(--size) * 0.72);
+  border-top: 1px solid #bfb1e48c;
+}
+.singSteps li:not(:last-child)::before {
+  width: calc(100% - var(--size) * 1.44);
+}
+.singSteps li:not(:last-child)::after {
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid #bfb1e48c;
+  transform: translateY(-45%) rotate(45deg);
+}
+@media (max-width: 540px) {
+  .singSteps {
+    margin-inline: -6px;
+    font-size: 13px;
+  }
+  .singSteps span {
+    max-width: 9ch;
+  }
 }
 .homeActions {
   display: flex;
@@ -341,7 +411,8 @@ body:not(.landing) #home {
 .phoneBar svg:first-of-type {
   margin-left: auto;
 }
-.phoneDemo svg {
+.phoneDemo svg,
+.demoBrand img {
   width: 1.35em;
   height: 1.35em;
 }
@@ -350,7 +421,6 @@ body:not(.landing) #home {
   letter-spacing: -0.04em;
   margin: 1.35em 0 1em;
 }
-.demoBrand svg,
 .demoNow span {
   color: #e2bbff;
 }
@@ -555,8 +625,11 @@ body:not(.landing) #home {
   .homeBar a:first-of-type {
     display: none;
   }
-  .narrow {
-    display: block;
+  :lang(zh-CN) .pitch h1 br {
+    display: initial;
+  }
+  :lang(zh-CN) .pitch [data-t='heroJoin'] {
+    display: none;
   }
   .pitch h1 {
     font-size: min(10vw, 58px);
@@ -564,10 +637,6 @@ body:not(.landing) #home {
   }
   :lang(en) .pitch h1 {
     font-size: min(8.2vw, 44px);
-    max-width: 18ch;
-  }
-  .pitch p {
-    font-size: 16px;
   }
   .homeActions {
     gap: 10px;
@@ -774,7 +843,6 @@ header #update button {
 .landing:has(#update:not([hidden])) .pitch {
   padding-top: max(90px, 10vh);
 }
-.pitch p,
 #homeHint,
 .homePreview figcaption {
   text-wrap: balance;
@@ -791,10 +859,6 @@ header #update button {
   }
   .demoWords b {
     font-size: 4.55em;
-  }
-  .pitch p {
-    font-size: clamp(14px, 4vw, 16px);
-    letter-spacing: 0;
   }
   .homeActions {
     flex-wrap: wrap;
