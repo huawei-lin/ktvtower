@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <g transform="translate(20 20) skewX(-9)" stroke-linecap="round" stroke-width="4.5">
+    <path d="M-14-4v8" stroke="#f3bef7"/>
+    <path d="M-7-9v18" stroke="#e8bbff"/>
+    <path d="M0-13.5v27" stroke="#d6aeff"/>
+    <path d="M7-8v16" stroke="#c19eff"/>
+    <path d="M14-3v6" stroke="#ad98ff"/>
+  </g>
+</svg>

@@ -21,15 +21,9 @@
         ><span data-t="eyebrow2">{{eyebrow2}}</span>
       </div>
       <h1>
-        <span data-t="heroBefore">{{heroBefore}}</span
-        ><span class="roomWord" data-t="heroPlace">{{heroPlace}}</span
-        ><span data-t="heroAfter">{{heroAfter}}</span><em>KTV</em>
+        <span data-t="heroStart">{{heroStart}}</span><span data-t="heroJoin">{{heroJoin}}</span
+        ><br /><span data-t="heroLead">{{heroLead}}</span><em data-t="heroEnd">{{heroEnd}}</em>
       </h1>
-      <p>
-        <span data-t="heroSub1">{{heroSub1}}</span><br class="narrow" /><span data-t="heroSub2"
-          >{{heroSub2}}</span
-        >
-      </p>
       <div class="homeActions">
         <button id="createRoom">
           <span data-t="createRoom">{{createRoom}}</span> <i data-lucide="arrow-right"></i>
@@ -39,6 +33,32 @@
       <a class="privacyLink" href="#privacy"
         ><i data-lucide="lock-keyhole"></i><span data-t="privacyLink">{{privacyLink}}</span></a
       >
+      <div class="roomCapacity">
+        <i data-lucide="users-round" aria-hidden="true"></i>
+        <span
+          ><span data-t="inviteFriends">{{inviteFriends}}</span
+          ><strong data-t="phoneCapacity">{{phoneCapacity}}</strong
+          ><span data-t="capacitySuffix">{{capacitySuffix}}</span></span
+        >
+      </div>
+      <ol class="singSteps">
+        <li>
+          <i data-lucide="monitor" aria-hidden="true"></i
+          ><span data-t="flowCreate">{{flowCreate}}</span>
+        </li>
+        <li>
+          <i data-lucide="qr-code" aria-hidden="true"></i
+          ><span data-t="flowJoin">{{flowJoin}}</span>
+        </li>
+        <li>
+          <i data-lucide="smartphone" aria-hidden="true"></i
+          ><span data-t="flowQueue">{{flowQueue}}</span>
+        </li>
+        <li>
+          <i data-lucide="mic-vocal" aria-hidden="true"></i
+          ><span data-t="flowSing">{{flowSing}}</span>
+        </li>
+      </ol>
     </div>
     <figure class="homePreview" aria-label="{{previewLabel}}">
       <div class="devices">
@@ -61,7 +81,7 @@
           <div class="phoneBar">
             9:41 <span></span><i data-lucide="wifi"></i><i data-lucide="battery-full"></i>
           </div>
-          <div class="demoBrand"><i data-lucide="audio-lines"></i>KTV Tower</div>
+          <div class="demoBrand"><img src="./brand.svg" alt="" />KTV Tower</div>
           <div class="demoNow">
             <span><i data-lucide="audio-lines"></i> {{nowPlaying}}</span>
             <b id="demoTitle"></b>

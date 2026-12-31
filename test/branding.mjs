@@ -10,7 +10,49 @@ const local = new URL(site).hostname === '127.0.0.1'
 const testSite = process.env.KTV_TEST_BADGE === '1'
 const browser = await chromium.launch()
 
+async function checkMark(page, home = false) {
+  const { skew, colors, strokes, corners, tilt } = await page.evaluate(async (home) => {
+    const mark = document.querySelector(home ? '.homeBar .mark' : 'header .mark')
+    const icon = new Image()
+    icon.src = document.querySelector('link[rel="icon"]').href
+    await icon.decode()
+    if (home) {
+      const demo = document.querySelector('.demoBrand img')
+      if (demo?.src !== icon.src) throw Error('Preview and tab should share the brand mark')
+      await demo.decode()
+    }
+    const svg = new DOMParser().parseFromString(
+      decodeURIComponent(icon.src.slice(icon.src.indexOf(',') + 1)),
+      'image/svg+xml'
+    )
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(icon, 0, 0, 40, 40)
+    const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3]
+    // Only the tallest bar reaches these two rows.
+    const center = (y) => {
+      const row = Array.from({ length: 40 }, (_, x) => alpha(x, y))
+      return row.reduce((sum, a, x) => sum + a * x, 0) / row.reduce((a, b) => a + b)
+    }
+    return {
+      skew: new DOMMatrix(getComputedStyle(mark).transform).c,
+      colors: [...mark.children].map((bar) => {
+        ctx.fillStyle = getComputedStyle(bar).backgroundColor
+        return ctx.fillStyle
+      }),
+      strokes: [...svg.querySelectorAll('path')].map((bar) => bar.getAttribute('stroke')),
+      corners: [alpha(4, 4), alpha(35, 4), alpha(4, 35), alpha(35, 35)],
+      tilt: (center(7) - center(32)) / 25,
+    }
+  }, home)
+  assert.equal(colors.length, 5)
+  assert.deepEqual(strokes, colors)
+  assert.deepEqual(corners, [0, 0, 0, 0])
+  assert.ok(Math.abs(skew + Math.tan(Math.PI / 20)) < 0.001)
+  assert.ok(Math.abs(tilt + skew) < 0.02)
+}
+
 async function check(page, mobile) {
+  await checkMark(page)
   const badge = page.locator('#roomTestSite')
   assert.equal(await badge.count(), Number(testSite))
   if (testSite) assert.equal(await badge.textContent(), '测试版')
@@ -99,6 +141,7 @@ try {
     )
   }
   await host.goto(site)
+  await checkMark(host, true)
   assert.equal(await host.isVisible('#testSite'), testSite)
   await host.click('#createRoom')
   await host.waitForSelector('#pinCode:visible')

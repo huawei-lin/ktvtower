@@ -1,3 +1,4 @@
+import { phoneLimit } from '../shared/limits.js'
 import { sizes } from './viewports.mjs'
 import { mockCatalog } from './silence.mjs'
 import { mockArt } from './phone.mjs'
@@ -46,15 +47,73 @@ async function inspect(area, selectors) {
   )
   for (const e of errors) failures.push(p.viewportSize().width + ' ' + e)
 }
+async function checkIntro(english) {
+  assert.equal(
+    (await p.textContent('.pitch h1')).trim(),
+    english ? 'Karaoke with friends, anytime, anywhere' : '随时随地，一起卡拉 OK'
+  )
+  assert.equal(await p.locator('.pitch p').count(), 0)
+  assert.equal(
+    (await p.textContent('.roomCapacity')).trim(),
+    english
+      ? `Invite friends · Up to ${phoneLimit} phones per room`
+      : `邀请朋友一起唱，最多可连接 ${phoneLimit} 部手机`
+  )
+  assert.ok(await p.isVisible('.roomCapacity svg'))
+  assert.deepEqual(
+    await p.locator('.singSteps span').allTextContents(),
+    english
+      ? ['Create a room', 'Scan to join', 'Queue songs', 'Sing together']
+      : ['电脑建房', '扫码加入', '手机点歌', '大屏开唱']
+  )
+  assert.deepEqual(
+    await p
+      .locator('.singSteps svg')
+      .evaluateAll((icons) => icons.map((el) => el.getAttribute('data-lucide'))),
+    ['monitor', 'qr-code', 'smartphone', 'mic-vocal']
+  )
+}
+
+async function checkIntroLayout(width, english) {
+  const lines = await p
+    .locator('.pitch h1')
+    .evaluate((el) => Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)))
+  assert.equal(lines, english || width <= 760 ? 2 : 1, 'headline lines at width ' + width)
+  const badgesFit = await p
+    .locator('.eyebrow span')
+    .evaluateAll((labels) =>
+      labels.every((el) => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)
+    )
+  assert.ok(badgesFit, 'intro labels must fit on one line at width ' + width)
+  const aligned = await p.locator('.singSteps li').evaluateAll((steps) => {
+    const rects = steps.map((el) => el.getBoundingClientRect())
+    return steps.every((el, i) => {
+      const box = rects[i]
+      const label = el.querySelector('span').getBoundingClientRect()
+      const icon = el.querySelector('svg').getBoundingClientRect()
+      return (
+        box.top === rects[0].top &&
+        (!i || box.left >= rects[i - 1].right - 1) &&
+        icon.width > 0 &&
+        icon.bottom <= label.top &&
+        label.left >= box.left - 1 &&
+        label.right <= box.right + 1
+      )
+    })
+  })
+  assert.ok(aligned, 'four aligned steps at width ' + width)
+}
 try {
   await mkdir('test-results', { recursive: true })
   await p.goto(url)
   p.setDefaultTimeout(7000)
   assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN')
+  await checkIntro(false)
   assert.equal(await p.textContent('#langSwitch'), 'English')
   assert.equal(await p.getAttribute('#langSwitch', 'href'), '/en')
   await Promise.all([p.waitForURL('**/en'), p.click('#langSwitch')])
   assert.equal(await p.getAttribute('html', 'lang'), 'en')
+  await checkIntro(true)
   assert.equal(await p.textContent('#langSwitch'), '中文')
   assert.equal(await p.getAttribute('#langSwitch', 'href'), '/')
   assert.equal(
@@ -64,9 +123,11 @@ try {
   await p.reload()
   assert.equal(new URL(p.url()).pathname, '/en')
   assert.equal(await p.getAttribute('html', 'lang'), 'en')
+  await checkIntro(true)
   await p.goto(url + 'en/')
   assert.equal(new URL(p.url()).pathname, '/en')
   assert.equal(await p.getAttribute('html', 'lang'), 'en')
+  await checkIntro(true)
   await p.setViewportSize({ width: 1440, height: 900 })
   await snap('home-en')
   await p.setViewportSize({ width: 390, height: 844 })
@@ -111,15 +172,12 @@ try {
       }),
       'English demo overlaps the pitch at width ' + width
     )
-    assert.equal(
-      await p.locator('.roomWord').evaluate((el) => el.getClientRects().length),
-      1,
-      'living room wrapped at width ' + width
-    )
+    await checkIntroLayout(width, true)
   }
   await p.setViewportSize({ width: 1280, height: 720 })
   await Promise.all([p.waitForURL(url), p.click('#langSwitch')])
   assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN')
+  await checkIntro(false)
   assert.equal(await p.textContent('#homeHint'), '电脑创建房间，手机扫码或通过邀请链接加入')
   await p.context().route('https://github.com/**', (r) => r.fulfill({ body: 'GitHub' }))
   const [repository] = await Promise.all([p.waitForEvent('popup'), p.click('.source')])
@@ -173,6 +231,7 @@ try {
       }),
       'demo overlaps the pitch at width ' + width
     )
+    await checkIntroLayout(width, false)
     assert.equal(await p.locator('#joinRoom,#raw').count(), 0)
     assert.equal(await p.locator('.homeActions button').count(), 1)
   }
