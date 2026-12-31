@@ -106,12 +106,19 @@ export function server(options = {}) {
   )
   const music = new Set(readdirSync(dir + '/music').map((f) => '/music/' + f))
   const effects = new Set(readdirSync(dir + '/effects').map((f) => '/effects/' + f))
+  const guideImages = new Set(
+    existsSync(dir + '/guide') ? readdirSync(dir + '/guide').map((f) => '/guide/' + f) : []
+  )
   return localPair(
     http.createServer((req, res) => {
       const publicOrigin = resolvePublicOrigin()
       const requestOrigin = publicOrigin || 'http://' + (req.headers.host || '127.0.0.1')
       const url = new URL(req.url, requestOrigin)
       if (url.pathname === '/en/') return res.writeHead(302, { Location: '/en' }).end()
+      if (url.pathname === '/music-guide/')
+        return res.writeHead(302, { Location: '/music-guide' }).end()
+      if (url.pathname === '/music-guide-en/')
+        return res.writeHead(302, { Location: '/music-guide-en' }).end()
       if (url.pathname.startsWith('/api/')) {
         if (api) {
           handleApi(req, res, requestOrigin, env).catch(() => {
@@ -133,20 +140,28 @@ export function server(options = {}) {
               ? '/screen.html'
               : url.pathname === '/remote'
                 ? '/remote.html'
-                : url.pathname
+                : url.pathname === '/music-guide'
+                  ? '/music-guide.html'
+                  : url.pathname === '/music-guide-en'
+                    ? '/music-guide-en.html'
+                    : url.pathname
       if (
         path !== '/index.html' &&
         path !== '/en.html' &&
         path !== '/screen.html' &&
         path !== '/remote.html' &&
+        path !== '/music-guide.html' &&
+        path !== '/music-guide-en.html' &&
         path !== '/version.json' &&
         path !== '/LICENSE.txt' &&
+        path !== '/llms.txt' &&
         path !== '/robots.txt' &&
         path !== '/sitemap.xml' &&
         path !== '/og-zh.png' &&
         path !== '/og-en.png' &&
         !music.has(path) &&
         !effects.has(path) &&
+        !guideImages.has(path) &&
         !modules.has(path)
       )
         return res.writeHead(404).end()

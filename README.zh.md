@@ -56,6 +56,8 @@
 - **Jamendo（可选）** 站点配置 `JAMENDO_CLIENT_ID` 后，房主可启用 Jamendo 音频搜索和播放。
 - **Apple Music（可选）** 服务端配置 MusicKit 密钥后，房主可在「房间设置 → 音乐来源」登录自己已订阅的 Apple Music 账号，在本机大屏播放完整歌曲并自动联动 LRCLIB 在大屏与手机同步歌词。手机访客无需登录 Apple Music。
 
+在大屏「房间设置 → 音乐来源」点击「音乐平台指南 ↗」（或直接访问中文 `/music-guide`、英文 `/music-guide-en`），可在新标签页查看图文步骤、常见问题、官方资料与安全的浏览器 Agent 提示词，不会打断当前播放。指南无需 JavaScript 即可完整阅读，公开的 `/llms.txt` 则汇总了页面入口、网页控件状态约定与安全边界。
+
 只列出支持自动接歌的 MV。匹配度相同的结果优先显示有高清信息的版本，实际画质由平台和网络决定。大屏顶部显示「歌名 · 点歌人」、下一首和点歌码。左上角的 KTV Tower 名称下方显示在线手机数。
 
 有控歌权限的成员可在手机上暂停或继续播放。手机当前歌曲下方显示只读进度条。播放器只返回已播时间时显示计时，未返回时间时隐藏进度条。
@@ -192,7 +194,8 @@ HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
 
 | 路径 | 用途 |
 | --- | --- |
-| `frontend/main.js`、`frontend/home/` | 页面入口、中英文首页（`/` 与 `/en`）和静默预览。创建、恢复或加入房间时才加载点歌台模块 |
+| `frontend/main.js`、`frontend/home/` | 页面入口、中英文首页（`/` 与 `/en`）、支持平台标识和静默预览。创建、恢复或加入房间时才加载点歌台模块 |
+| `frontend/guide/` | 独立的中英文音乐平台图文指南（`/music-guide`、`/music-guide-en`），包含配置截图、官方资料与可复制的浏览器 Agent 提示词 |
 | `frontend/room/` | 大屏、手机、扫码配对、搜索结果与播放器 |
 | `frontend/room/recommendations.json` | 分组排列的公开推荐元数据。歌曲每行填歌名、歌手和 专辑封面编号（`y.gtimg.cn` 的专辑 mid），歌手分类只填名字。头像 mid 放在同目录的 recommendation-art.json。用 node test/recommendations.test.mjs 检查全局去重与编号 |
 | `backend/room/` | 房主浏览器中的 Web Worker，按顺序处理队列、权限与控制冲突 |

@@ -43,10 +43,7 @@ export function roomSettings(hasTrack) {
       <details id="ytKeyBox">
         <summary id="ytKeySummary">扩展 YouTube 搜索（可选）</summary>
         <div class="ytKeyBody">
-          <p class="help">
-            不加：免费搜内置与公开目录，无每日上限；加上：直连 YouTube
-            搜索全网新歌与冷门伴奏（Google 免费额度约 50 个新歌名/天，用完自动回退不扣费）。
-          </p>
+          <p class="help">默认搜索无需密钥。自建站点的维护者可在这里扩展搜索。</p>
           <div class="ytKeyRow">
             <input
               type="password"
@@ -60,21 +57,9 @@ export function roomSettings(hasTrack) {
             <button id="clearYtKey" class="secondary" hidden>清除</button>
           </div>
           <p id="ytKeyStatus" hidden role="status" class="help"></p>
-          <ol class="ytKeyGuide">
-            <li>
-              <span>打开</span>
-              <a
-                id="ytKeyGuideLink"
-                href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Google Cloud Console</a
-              >
-              <span>新建项目并启用 YouTube Data API v3；</span>
-            </li>
-            <li>进入「凭据 → 创建凭据 → API 密钥」，复制密钥粘贴到上方；</li>
-            <li>建议在密钥设置中限制仅允许当前域名与 YouTube Data API v3。</li>
-          </ol>
+          <a id="ytKeyGuideLink" target="_blank" rel="noopener noreferrer"
+            ><span>查看 YouTube 图文指南</span> <span aria-hidden="true">↗</span></a
+          >
         </div>
       </details>
       <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
@@ -105,6 +90,9 @@ export function roomSettings(hasTrack) {
         登录信息仅保存在本机浏览器，不上传服务器，也不会同步给房间内手机；仅用于搜歌与本机播放，不读取个人歌单、资料库或听歌偏好。
       </p>
     </section>
+    <a id="musicGuide" target="_blank" rel="noopener noreferrer"
+      ><span>音乐平台指南</span><span aria-hidden="true">↗</span></a
+    >
     <h3>播放与歌词</h3>
     <section class="settingsGroup">
       <div class="bar">

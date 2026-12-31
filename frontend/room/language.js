@@ -22,9 +22,9 @@ export function label(element, key, ...values) {
   element.replaceChildren(node)
 }
 
-export function attribute(element, name, key) {
+export function attribute(element, name, key, ...values) {
   element.setAttribute(name, key)
-  bind(element.getAttributeNode(name), key, [])
+  bind(element.getAttributeNode(name), key, values)
 }
 
 function visit(root, handle) {

@@ -4,9 +4,12 @@ import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises'
 import { japaneseDictionary } from './japanese.mjs'
 import { deployment, hostCheckShell } from './deployment.mjs'
-import { assetHeaders, seoTags, robotsTxt, sitemapXml } from './seo.mjs'
+import { assetHeaders, seoTags, guideSeoTags, robotsTxt, sitemapXml } from './seo.mjs'
+import { llmsTxt } from './llms.mjs'
 import { routes } from '../frontend/routes.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
+import { guideCopy } from '../frontend/guide/platforms.js'
+import { renderGuide } from '../frontend/guide/render.js'
 
 const bundle = async (entry, define = {}) =>
   (
@@ -72,8 +75,12 @@ modules.set('app.js', 'export * from "./' + named('app') + '"')
 modules.set('chunk.js', modules.get(named('chunk')))
 const brand =
   'data:image/svg+xml,' + encodeURIComponent((await readFile('frontend/brand.svg', 'utf8')).trim())
+const inlinePng = async (path) =>
+  'data:image/png;base64,' + (await readFile(path)).toString('base64')
 const readTemplate = async (path) => (await readFile(path, 'utf8')).replace('./brand.svg', brand)
-const homeTemplate = await readTemplate('frontend/home/index.html')
+const homeTemplate = (await readTemplate('frontend/home/index.html'))
+  .replace('./youtube.png', await inlinePng('frontend/home/youtube.png'))
+  .replace('./apple-music.png', await inlinePng('frontend/home/apple-music.png'))
 const stage = await readFile('frontend/room/stage.html', 'utf8')
 const template = await readTemplate('frontend/index.html')
 const shell = hostCheckShell(
@@ -204,6 +211,47 @@ if (sitemap) await writeFile('dist/sitemap.xml', sitemap)
 else await rm('dist/sitemap.xml', { force: true })
 await cp('docs/home.png', 'dist/og-zh.png')
 await cp('docs/home-en.png', 'dist/og-en.png')
+
+const guideClient = (
+  await build({
+    entryPoints: ['frontend/guide/client.js'],
+    charset: 'utf8',
+    bundle: true,
+    format: 'esm',
+    outdir: 'dist',
+    entryNames: 'guide-[hash]',
+    minify: true,
+    platform: 'browser',
+    target: 'es2022',
+    legalComments: 'inline',
+    write: false,
+  })
+).outputFiles[0]
+const guideScript = basename(guideClient.path)
+const guideCss = await readFile('frontend/guide/style.css', 'utf8')
+await writeFile('dist/' + guideScript, guideClient.contents)
+await writeFile(
+  'dist' + routes.guide + '.html',
+  renderGuide({
+    lang: 'zh',
+    brand,
+    css: guideCss,
+    script: guideScript,
+    seo: guideSeoTags({ lang: 'zh', copy: guideCopy.zh, site }),
+  }) + creditComment
+)
+await writeFile(
+  'dist' + routes.guideEnglish + '.html',
+  renderGuide({
+    lang: 'en',
+    brand,
+    css: guideCss,
+    script: guideScript,
+    seo: guideSeoTags({ lang: 'en', copy: guideCopy.en, site }),
+  }) + creditComment
+)
+await writeFile('dist/llms.txt', llmsTxt(site))
+await cp('frontend/guide/images', 'dist/guide', { recursive: true })
 
 await cp('LICENSE', 'dist/LICENSE.txt')
 await cp('public/music', 'dist/music', { recursive: true })

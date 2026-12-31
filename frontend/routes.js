@@ -4,6 +4,8 @@ export const routes = {
   english: '/en',
   screen: '/screen',
   remote: '/remote',
+  guide: '/music-guide',
+  guideEnglish: '/music-guide-en',
 }
 
 export function invitationUrl(token, origin = location.origin) {

@@ -9,7 +9,7 @@ export function phoneLyrics(area, align) {
         <button id="delayLine">延后 0.5 秒</button>
         <button id="advanceLine">提前 0.5 秒</button>
       </div>
-      <div id="timingHint"></div>
+      <div id="timingHint" role="status"></div>
     </section>
     <div class="lyricPane">
       <div id="phoneLyrics" role="region" aria-label="同步歌词" tabindex="0"></div>

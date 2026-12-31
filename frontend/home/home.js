@@ -54,6 +54,18 @@ export function home(create, options = {}) {
     refreshPreview()
     return
   }
+  // The built-in YouTube catalog works even without a server search key.
+  fetch('/api/sources', {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(5000),
+  })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((sources) => {
+      $('homeApple').hidden = sources?.apple !== true
+      $('homeJamendo').hidden = sources?.jamendo !== true
+    })
+    .catch(() => {})
   drawWave()
   landscape($('view'))
   // Silent preview. No external player is created.

@@ -1573,15 +1573,28 @@ body.theater #presence {
 .ytKeySaved {
   color: #9df0c4;
 }
-.ytKeyGuide {
-  margin: 2px 0 0;
-  padding-left: 18px;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-.ytKeyGuide a {
+#ytKeyGuideLink,
+#musicGuide {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
   color: var(--accent);
+  text-decoration: none;
+}
+#ytKeyGuideLink {
+  font-size: 14px;
+}
+#musicGuide {
+  justify-content: space-between;
+  border: 1px solid var(--rim);
+  background: #cab0ff0b;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-top: 12px;
+}
+#ytKeyGuideLink:hover,
+#musicGuide:hover {
   text-decoration: underline;
 }
 .sourcesGroup > .privacyNote {

@@ -949,3 +949,44 @@ header #update button {
   min-height: 0;
   padding: 4px 15px;
 }
+.supportedMusic {
+  margin: 24px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 20px;
+  font-size: 15px;
+}
+.supportedMusic span,
+.supportedMusic small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.supportedMusic a:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 600;
+}
+.supportedMusic small {
+  font-weight: 400;
+  margin-left: -4px;
+}
+.supportedMusic span {
+  border-right: 1px solid #fff3;
+  padding-right: 20px;
+}
+@media (max-width: 590px) {
+  .supportedMusic {
+    gap: 0 14px;
+    margin-top: 16px;
+    font-size: 14px;
+  }
+  .supportedMusic span {
+    width: 100%;
+    border: none;
+    padding: 0;
+  }
+}
