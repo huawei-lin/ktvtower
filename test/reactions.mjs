@@ -180,8 +180,18 @@ try {
   await loginApple(host)
   await host.click('#settings')
   assert.ok(await host.isHidden('#interactionSetting'))
+  const beforeSources = traffic.get(phone).received
   await host.uncheck('#sourceYT')
   await host.click('#close')
+  await new Promise((resolve, reject) => {
+    const deadline = Date.now() + 5000
+    const check = () => {
+      if (traffic.get(phone).received > beforeSources) resolve()
+      else if (Date.now() > deadline) reject(Error('Timed out waiting for sources update on phone'))
+      else setTimeout(check, 20)
+    }
+    check()
+  })
   await phone.fill('#search', '互动测试')
   await phone.press('#search', 'Enter')
   for (const name of [/点歌 互动测试甲 .*Apple Music/, /点歌 互动测试乙 .*Apple Music/])

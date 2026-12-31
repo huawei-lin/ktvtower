@@ -5,7 +5,7 @@ export const guideCopy = {
     htmlLang: 'zh-CN',
     title: '音乐平台指南 · KTV Tower',
     description:
-      'KTV Tower 房间内可用音乐来源（YouTube MV、Apple Music、Jamendo）与站外平台（Spotify）图文配置步骤、常见问题与安全 Agent 提示词。',
+      'KTV Tower 房间内音乐来源（YouTube MV、Apple Music、Jamendo、Spotify）图文配置步骤、常见问题与安全 Agent 提示词。',
     homeLabel: '返回首页',
     langLabel: 'English',
     llmsLabel: 'Agent 文档 (/llms.txt)',
@@ -38,7 +38,7 @@ export const guideCopy = {
     htmlLang: 'en',
     title: 'Music Platform Guide · KTV Tower',
     description:
-      'Illustrated setup steps, official links, troubleshooting and safe browser-agent prompts for in-room KTV Tower sources (YouTube MV, Apple Music, Jamendo) and outside-app options (Spotify).',
+      'Illustrated setup steps, official links, troubleshooting and safe browser-agent prompts for KTV Tower music sources (YouTube MV, Apple Music, Jamendo, Spotify).',
     homeLabel: 'Homepage',
     langLabel: '中文',
     llmsLabel: 'Agent docs (/llms.txt)',
@@ -297,14 +297,13 @@ export const platforms = [
   {
     id: 'spotify',
     name: { zh: 'Spotify', en: 'Spotify' },
-    inRoom: false,
-    provider: null,
+    inRoom: true,
+    provider: 'sp',
     links: [
-      ['Spotify Jam 操作说明', 'Spotify Jam guide', 'https://support.spotify.com/us/article/jam/'],
       [
-        'Spotify 歌词说明',
-        'Spotify lyrics guide',
-        'https://support.spotify.com/us/article/lyrics/',
+        'Spotify 开发者控制台',
+        'Spotify Developer Dashboard',
+        'https://developer.spotify.com/dashboard',
       ],
       [
         'Web API 接入层级',
@@ -312,72 +311,69 @@ export const platforms = [
         'https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers',
       ],
       [
-        'Spotify 开发者控制台',
-        'Spotify Developer Dashboard',
-        'https://developer.spotify.com/dashboard',
+        'Web Playback SDK 文档',
+        'Web Playback SDK docs',
+        'https://developer.spotify.com/documentation/web-playback-sdk',
       ],
-      [
-        '开发者条款',
-        'Developer terms',
-        'https://developer.spotify.com/personal/documentation/terms',
-      ],
+      ['开发者政策与条款', 'Developer policy & terms', 'https://developer.spotify.com/policy'],
+      ['Spotify Jam 说明', 'Spotify Jam guide', 'https://support.spotify.com/us/article/jam/'],
     ],
     zh: {
-      lead: '当前 KTV Tower 未接入 Spotify。想和朋友马上同场点歌，直接用官方 Spotify Jam 即可，无需申请 Key；歌单和歌词不会同步到 KTV Tower。',
+      lead: '站点配置 SPOTIFY_CLIENT_ID 后可在房间内使用。只有房主需要 Spotify Premium 账号，朋友在手机上免登录即可搜歌、点歌与控歌。',
       steps: [
         {
-          title: '用 Spotify Jam 同场点歌（推荐，免申请）',
-          body: '房主在大屏电脑打开 Spotify 并登录自己的 Premium 账号，选好出声设备。在桌面版右键单曲或歌单，选择「开始 Jam」，再点「邀请」让同场朋友扫码加入（同场朋友可用免费账号，远程加入需 Premium）。',
+          title: '维护者配置应用与回调地址（仅自建站点做一次）',
+          body: '在 Spotify 开发者控制台创建应用，勾选 Web API 与 Web Playback SDK，将 Redirect URI 设为「<你的站点域名>/spotify-callback」（本地开发用 http://127.0.0.1:5173/spotify-callback），并把 Client ID 写入服务端环境变量 SPOTIFY_CLIENT_ID（PKCE 无需 Client Secret）。个人应用还需在 User Management 中添加房主 Premium 邮箱白名单（最多 5 人）。',
+        },
+        {
+          title: '在大屏设置通过弹窗登录授权',
+          body: '打开大屏「房间设置 → 音乐来源」，在 Spotify 一行点击「登录」。在弹出的 Spotify 官方窗口中本人完成登录并确认权限，授权完成后弹窗自动关闭，原房间歌单和已连接手机不断线。',
+        },
+        {
+          title: '手机搜歌、大屏播歌与歌词同步',
+          body: '确认 Spotify 复选框已勾选。朋友在手机搜索歌名，核对封面与 Spotify 标签后点加号即可由大屏 Web Playback SDK 全曲播放，支持暂停、重唱、切歌、自动接歌、LRCLIB 同步歌词与弹幕互动。',
+        },
+        {
+          title: '离开共享电脑前退出账号',
+          body: '回到大屏设置点击「退出 Spotify」，清除本机浏览器中的 OAuth 令牌并断开 Web Playback SDK 设备。如果当前站点未配置 Spotify，也可直接使用官方 Spotify Jam 同场点歌。',
           image: 'spotify.png',
           alt: 'Spotify 官方帮助页面的 Start and share a Jam 折叠入口，包含 Desktop、Mobile 与 TV 设备说明',
-          caption: '官方帮助页 · 按所用设备展开 Desktop / Mobile / TV 查看开启与邀请步骤。',
-        },
-        {
-          title: '确认队列、歌词与结束方式',
-          body: '朋友在 Spotify 中加歌后，确认歌曲出现在队列并从房主设备播放；在桌面播放栏可点「歌词」图标。聚会结束后在 Spotify 中结束 Jam。请勿把 Jam 邀请链接发给 Agent。',
-        },
-        {
-          title: '何时才考虑开发者应用（仅自建独立项目）',
-          body: 'KTV Tower 没有 Spotify 授权入口或回调地址。只有在维护你自己的独立个人项目时，才需核对官方接入层级、准备项目真实回调地址后前往开发者控制台创建应用（网页应用用 OAuth + PKCE）。',
-        },
-        {
-          title: '遵守条款与密钥边界',
-          body: '同一公开站不能让每位房主各自申请个人凭证替代产品审核；条款也限制第三方歌词整合。切勿将主页、房间邀请或第三方网址填作回调地址，也不要把 Client Secret 填进网页或发给 Agent。',
+          caption: '未配置站点接入时 · 也可参考官方帮助页直接用 Spotify Jam 同场点歌。',
         },
       ],
       trouble:
-        'Spotify Jam 与 KTV Tower 房间彼此独立，无法自动接歌或共享 KTV Tower 队列。部分曲目或设备不提供歌词。若缺少真实独立项目的回调地址，请停止申请开发者应用。',
+        '未出现登录弹窗时请允许浏览器弹出窗口。无 Premium 订阅时无法开启来源。个人应用仅限白名单内最多 5 名房主，面向公众的公开站点需通过 Spotify Business 企业审核，且开启前请留意 Spotify 开发者政策关于第三方歌词的限制。',
       prompt:
-        '请帮我在同一地点和朋友使用 Spotify Jam。先打开 https://support.spotify.com/us/article/jam/ ，根据我用的设备告诉我从哪里开始 Jam、邀请朋友、查看队列和打开歌词。默认不申请开发者应用。登录、扫码、分享邀请和确认授权由我本人完成。不要查看、截屏或转发我的二维码、邀请链接、账号数据或凭证。\n\n仅当我明确说明在配置自己的独立应用时，再在 https://developer.spotify.com/dashboard 帮我核对创建条件，按我提供的真实用途和项目给出的完整回调地址准备普通表单；缺少回调地址时立即停止，不猜测地址。条款、创建和授权由我确认。不得为 KTV Tower 公共站申请个人凭证，不要读取或搬运 Client Secret、令牌或任何 Key。最后只报告完成了哪一步及还需我做什么。',
+        '请先帮我检查 KTV Tower 大屏「房间设置 → 音乐来源」中是否已显示 Spotify 入口；如果我是自建站点维护者，帮我核对 Spotify Developer Dashboard 中 Web API、Web Playback SDK、Redirect URI（<origin>/spotify-callback）与 Personal 层白名单要求。登录、同意条款、OAuth 授权与环境变量配置均由我本人完成。不要读取、复制、截屏或转发我的 Client Secret、OAuth 令牌、账号数据或房间邀请链接。',
     },
     en: {
-      lead: 'KTV Tower does not integrate Spotify. To queue songs together right away, use Spotify Jam directly—no API key needed. Queues and lyrics stay inside Spotify.',
+      lead: 'Available in rooms on sites configured with SPOTIFY_CLIENT_ID. Only the host needs Spotify Premium; guests search, queue, and control playback from phones without signing in.',
       steps: [
         {
-          title: 'Sing together with Spotify Jam (no key needed)',
-          body: 'On the big-screen computer, open Spotify with a Premium account and select the output device. Right-click a track or playlist, choose Start a Jam, and invite friends in person via QR code or link (in-person guests can use Free accounts; remote guests need Premium).',
+          title: 'Configure the Spotify app and callback (site maintainers only)',
+          body: 'Create an app in the Spotify Developer Dashboard with Web API and Web Playback SDK enabled, register `<your-origin>/spotify-callback` as the Redirect URI (use `http://127.0.0.1:5173/spotify-callback` locally), and set `SPOTIFY_CLIENT_ID` on the server (PKCE requires no Client Secret). Personal apps also need host Premium emails added under User Management (up to 5 users).',
+        },
+        {
+          title: 'Sign in via the OAuth popup on the big screen',
+          body: 'Open Room settings → Music sources on the big screen and click Sign in next to Spotify. Complete sign-in and consent yourself in the Spotify popup; it returns to `/spotify-callback` and closes automatically without interrupting the room or disconnecting phones.',
+        },
+        {
+          title: 'Search by phone and play on the big screen',
+          body: 'Confirm the Spotify checkbox is enabled. Friends can search by phone, verify album artwork and the Spotify badge, and tap plus to play full tracks through the Web Playback SDK with phone playback controls, auto-advance, LRCLIB synced lyrics, and interactions.',
+        },
+        {
+          title: 'Sign out on shared computers',
+          body: 'Click Sign out of Spotify in Room settings to clear local OAuth tokens and disconnect the browser playback device. On sites without Spotify configured, you can still use Spotify Jam directly in the official Spotify app.',
           image: 'spotify.png',
           alt: 'Spotify support page showing Start and share a Jam sections for Desktop, Mobile and TV',
           caption:
-            'Official support page · Expand Desktop, Mobile or TV for device-specific Jam steps.',
-        },
-        {
-          title: 'Verify queue, lyrics and ending the Jam',
-          body: 'Confirm added tracks appear in Spotify’s queue and play on the host device. Open Lyrics from the desktop playback bar when available, and end the Jam in Spotify when finished. Keep Jam invite links private from agents.',
-        },
-        {
-          title: 'Developer apps are for separate personal projects only',
-          body: 'KTV Tower has no Spotify sign-in or callback URL. Only if you maintain your own separate application should you check Spotify’s access tiers, obtain your project’s real redirect URI and open the Developer Dashboard (use OAuth Authorization Code + PKCE for web apps).',
-        },
-        {
-          title: 'Respect terms and credential boundaries',
-          body: 'Public sites cannot ask each host to supply personal developer credentials instead of proper app review, and Spotify policy restricts third-party lyrics aggregation. Never use KTV Tower URLs or room invites as redirect URIs, and never expose a Client Secret to a browser or agent.',
+            'Fallback option · Use Spotify Jam directly in Spotify when a site has not configured SPOTIFY_CLIENT_ID.',
         },
       ],
       trouble:
-        'Spotify Jam is completely separate from KTV Tower rooms and cannot sync queues or lyrics into KTV Tower. Some tracks or devices do not display lyrics. Stop developer app setup if you do not have a real redirect URI for your own project.',
+        'Allow browser popups if the sign-in window is blocked. Non-Premium accounts cannot enable playback. Personal apps are limited to the owner plus up to 5 allowlisted Premium hosts; public deployments require Spotify Business access, and maintainers should review Spotify developer policy regarding third-party lyrics.',
       prompt:
-        'Help me use Spotify Jam with friends in the same room. First open https://support.spotify.com/us/article/jam/ and tell me where to start a Jam, invite friends, check the queue and open lyrics on my device. Do not create a developer app by default. I will handle sign-in, QR scanning, sharing invites and authorization myself. Never inspect, screenshot or forward my QR codes, invite links, account data or credentials.\n\nOnly if I explicitly say I am configuring my own separate app, check requirements at https://developer.spotify.com/dashboard and prepare non-sensitive fields using the real purpose and full redirect URI I provide—stop immediately if no redirect URI exists and never guess one. I will review terms, create the app and authorize access. Never request personal credentials for a public KTV Tower site, and never read or copy any Client Secret, token or key. Report only what step is done and what I need to do next.',
+        'First check whether Spotify appears under Room settings → Music sources on this KTV Tower site. If I operate my own deployment, help verify the Spotify Developer Dashboard settings for Web API, Web Playback SDK, the `<origin>/spotify-callback` Redirect URI, and Personal-tier user allowlist requirements. I will handle sign-in, terms, OAuth consent, and server environment variables myself. Never view, copy, screenshot, or forward any Client Secret, OAuth token, account data, or room invite link.',
     },
   },
 ]

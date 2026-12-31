@@ -22,7 +22,7 @@ export function danmakuInput(submit) {
       label(
         $('reactionHint'),
         mode === 'youtube'
-          ? '为遵守 YouTube 播放器规则，弹幕和表情互动仅在播放 Apple Music 时开放。'
+          ? '为遵守 YouTube 播放器规则，弹幕和表情互动仅在播放 Apple Music 或 Spotify 时开放。'
           : '房主已关闭互动'
       )
       return

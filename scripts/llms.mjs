@@ -23,12 +23,16 @@ export function llmsTxt(site = null) {
       (p) =>
         `- **${p.name.en}** ([zh](${link(routes.guide + '#' + p.id)}), [en](${link(routes.guideEnglish + '#' + p.id)})): ${p.en.lead}`
     ),
-    '',
-    '### Outside KTV Tower (separate official apps / tools)',
-    ...outside.map(
-      (p) =>
-        `- **${p.name.en}** ([zh](${link(routes.guide + '#' + p.id)}), [en](${link(routes.guideEnglish + '#' + p.id)})): ${p.en.lead}`
-    ),
+    ...(outside.length
+      ? [
+          '',
+          '### Outside KTV Tower (separate official apps / tools)',
+          ...outside.map(
+            (p) =>
+              `- **${p.name.en}** ([zh](${link(routes.guide + '#' + p.id)}), [en](${link(routes.guideEnglish + '#' + p.id)})): ${p.en.lead}`
+          ),
+        ]
+      : []),
     '',
     '## Browser Agent Operating Guide',
     'Agents using a browser can operate every interactive control using the same standard HTML controls, ARIA roles, accessible names, and states as human users. Permissions follow the current session role (host, admin, or regular guest).',
@@ -43,7 +47,7 @@ export function llmsTxt(site = null) {
     '### Key Controls by View',
     '- **Homepage**: `#createRoom` (desktop only), `#langSwitch`, `#demoSongs button` (`aria-pressed`), `.supportedMusic a`, `#faq summary`.',
     '- **Host top bar & stage**: `#screenMode` (`aria-label` toggles Fullscreen / Exit fullscreen), `#settings`, `#invite`, `#pin`, `#online`, `#guideSettings`, `#guideCopy`, `#guideFullscreen`, `#collapseGuide`, `#showGuide`.',
-    '- **Host room settings (`#settings`)**: `#roomZh` / `#roomEn` (`aria-pressed`), `#backHome`, `#settingsRotate` (`aria-expanded`), `#sourceYT`, `#sourceJM`, `#sourceAM`, `#ytKeySummary` / `#ytKey` / `#saveYtKey` / `#clearYtKey`, `#appleLogin` / `#appleLang` / `#appleLogout`, `#musicGuide`, `#ytKeyGuideLink`, `#volume`, `#localRestart` / `#localPlay` / `#localSkip`, `#lrclib`, `#smallerLyrics` / `#lyricSize` / `#largerLyrics`, `#shared`, `#allowInteractions`, `#allowNew`, `#manage`, `#openGuide`, `#end`.',
+    '- **Host room settings (`#settings`)**: `#roomZh` / `#roomEn` (`aria-pressed`), `#backHome`, `#settingsRotate` (`aria-expanded`), `#sourceYT`, `#sourceJM`, `#sourceAM`, `#sourceSP`, `#ytKeySummary` / `#ytKey` / `#saveYtKey` / `#clearYtKey`, `#appleLogin` / `#appleLang` / `#appleLogout`, `#spotifyLogin` / `#spotifyLogout`, `#musicGuide`, `#ytKeyGuideLink`, `#volume`, `#localRestart` / `#localPlay` / `#localSkip`, `#lrclib`, `#smallerLyrics` / `#lyricSize` / `#largerLyrics`, `#shared`, `#allowInteractions`, `#allowNew`, `#manage`, `#openGuide`, `#end`.',
     '- **Phone navigation**: `#pending` (Queue), `#lyricsTab` (Lyrics), `#nowPlaying` (Now Playing modal, `aria-expanded`), `#pick` (Search), `#recommend` (Picks). Active tab sets `aria-current="page"`.',
     '- **Phone header**: `#nickname` (edit nickname), `#feedback` (feedback form), `#phoneShare` (share QR / copy invite, disabled when locked or disconnected).',
     '- **Phone Search & Picks**: `#search` + `#onlineSearch` (or press Enter), `#filters button[data-mode]` (`aria-pressed`), `#more`; in Picks: `[data-action="pickTab"]` / `[data-action="pickGroup"]` (`aria-pressed`), `#previousPicks`, `#nextPicks`, `[data-action="pickSong"]`, `[data-action="pickArtist"]`.',

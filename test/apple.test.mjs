@@ -95,7 +95,12 @@ test('Apple developer token signs valid ES256 JWT bound to public origin and cac
     APPLE_PRIVATE_KEY: pem,
   }
   const sources = await mediaRequest(new Request('https://ktv.example.org/api/sources'), env)
-  assert.deepEqual(await sources.json(), { jamendo: false, youtube: false, apple: true })
+  assert.deepEqual(await sources.json(), {
+    jamendo: false,
+    youtube: false,
+    apple: true,
+    spotify: false,
+  })
 
   const tokenResp = await mediaRequest(new Request('https://ktv.example.org/api/apple/token'), env)
   assert.equal(tokenResp.status, 200)

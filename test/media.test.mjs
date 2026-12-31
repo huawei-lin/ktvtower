@@ -139,8 +139,10 @@ test('metadata endpoints only address approved hosts, never follow arbitrary red
     jamendo: false,
     youtube: false,
     apple: false,
+    spotify: false,
   })
   assert.equal((await req('apple/token')).status, 404)
+  assert.equal((await req('spotify/config')).status, 404)
   assert.equal((await req('jamendo?q=abc')).status, 404)
   assert.equal((await req('title?id=bad')).status, 404)
   assert.equal(mock.mock.calls.length, 0)

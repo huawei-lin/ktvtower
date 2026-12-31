@@ -97,6 +97,11 @@ async function search(request, env) {
   return json({ tracks, partial }, failedAll ? 502 : 200)
 }
 
+const spotifyClientId = (env) => {
+  const id = typeof env?.SPOTIFY_CLIENT_ID === 'string' ? env.SPOTIFY_CLIENT_ID.trim() : ''
+  return /^[A-Za-z0-9]{20,64}$/.test(id) ? id : ''
+}
+
 // Lookup is deliberately separate from room signaling. No room parameters or cookies
 // are forwarded, and the server only contacts fixed provider endpoints.
 export async function mediaRequest(request, env) {
@@ -112,7 +117,13 @@ export async function mediaRequest(request, env) {
         jamendo: !!env.JAMENDO_CLIENT_ID,
         youtube: !!env.YOUTUBE_API_KEY,
         apple: hasApple(env),
+        spotify: !!spotifyClientId(env),
       })
+    if (route === '/api/spotify/config') {
+      const clientId = spotifyClientId(env)
+      if (!clientId) return json({}, 404)
+      return json({ clientId })
+    }
     if (route === '/api/apple/token') {
       if (!hasApple(env)) return json({}, 404)
       return json(await appleDeveloperToken(env, url.origin))

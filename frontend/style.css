@@ -1600,9 +1600,36 @@ body.theater #presence {
 .sourcesGroup > .privacyNote {
   margin: 0;
   padding: 10px 0 14px;
+  border-top: 1px solid var(--rim);
   font-size: 12px;
   line-height: 1.5;
   color: #b9afd4;
+}
+.sourceBlock {
+  padding: 12px 0;
+  border-top: 1px solid var(--rim);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sourceBlock[hidden] {
+  display: none;
+}
+.sourceBlock > .bar,
+.sourceBlock > #ytKeyBox,
+.sourceBlock > .actions {
+  border-top: 0;
+  padding: 0;
+  margin: 0;
+}
+.sourceBlock .subRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sourceBlock .subRow[hidden] {
+  display: none;
 }
 .appleInfo {
   flex: 1;

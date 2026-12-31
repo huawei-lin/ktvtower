@@ -39,54 +39,72 @@ export function roomSettings(hasTrack) {
     <h3>音乐来源</h3>
     <section class="settingsGroup sourcesGroup" id="platforms">
       <p class="help">优先显示高清 MV。关闭来源不影响已点歌曲。</p>
-      <label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt" /></label>
-      <details id="ytKeyBox">
-        <summary id="ytKeySummary">扩展 YouTube 搜索（可选）</summary>
-        <div class="ytKeyBody">
-          <p class="help">默认搜索无需密钥。自建站点的维护者可在这里扩展搜索。</p>
-          <div class="ytKeyRow">
-            <input
-              type="password"
-              id="ytKey"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="粘贴 YouTube Data API v3 Key"
-              aria-label="YouTube Data API v3 Key"
-            />
-            <button id="saveYtKey" class="secondary">保存</button>
-            <button id="clearYtKey" class="secondary" hidden>清除</button>
+      <div class="sourceBlock">
+        <label class="bar">YouTube<input type="checkbox" id="sourceYT" value="yt" /></label>
+        <details id="ytKeyBox">
+          <summary id="ytKeySummary">扩展 YouTube 搜索（可选）</summary>
+          <div class="ytKeyBody">
+            <p class="help">默认搜索无需密钥。自建站点的维护者可在这里扩展搜索。</p>
+            <div class="ytKeyRow">
+              <input
+                type="password"
+                id="ytKey"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="粘贴 YouTube Data API v3 Key"
+                aria-label="YouTube Data API v3 Key"
+              />
+              <button id="saveYtKey" class="secondary">保存</button>
+              <button id="clearYtKey" class="secondary" hidden>清除</button>
+            </div>
+            <p id="ytKeyStatus" hidden role="status" class="help"></p>
+            <a id="ytKeyGuideLink" target="_blank" rel="noopener noreferrer"
+              ><span>查看 YouTube 图文指南</span> <span aria-hidden="true">↗</span></a
+            >
           </div>
-          <p id="ytKeyStatus" hidden role="status" class="help"></p>
-          <a id="ytKeyGuideLink" target="_blank" rel="noopener noreferrer"
-            ><span>查看 YouTube 图文指南</span> <span aria-hidden="true">↗</span></a
-          >
-        </div>
-      </details>
-      <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
-      <div hidden id="appleRow" class="bar appleRow">
-        <div class="appleInfo">
-          <label class="appleLabel"
-            >Apple Music<input type="checkbox" id="sourceAM" value="am"
-          /></label>
-          <small id="appleStatus" role="status" class="help"></small>
-        </div>
-        <button id="appleLogin" class="secondary appleInlineBtn">登录</button>
+        </details>
       </div>
-      <label hidden id="appleLangRow" class="bar"
-        ><span>Apple Music 语言</span
-        ><select id="appleLang" aria-label="Apple Music 语言">
-          <option value="zh-Hans-CN">简体中文</option>
-          <option value="zh-Hant-TW">繁體中文</option>
-          <option value="en-US">English</option>
-          <option value="ja-JP">日本語</option>
-          <option value="ko-KR">한국어</option>
-        </select></label
-      >
-      <div id="appleActions" hidden class="actions">
-        <button id="appleLogout" class="secondary">退出 Apple Music</button>
+      <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
+      <div hidden id="appleBlock" class="sourceBlock">
+        <div id="appleRow" class="bar appleRow">
+          <div class="appleInfo">
+            <label class="appleLabel"
+              >Apple Music<input type="checkbox" id="sourceAM" value="am"
+            /></label>
+            <small id="appleStatus" role="status" class="help"></small>
+          </div>
+          <button id="appleLogin" class="secondary appleInlineBtn">登录</button>
+        </div>
+        <label hidden id="appleLangRow" class="subRow"
+          ><span>Apple Music 搜索语言</span
+          ><select id="appleLang" aria-label="Apple Music 搜索语言">
+            <option value="zh-Hans-CN">简体中文</option>
+            <option value="zh-Hant-TW">繁體中文</option>
+            <option value="en-US">English</option>
+            <option value="ja-JP">日本語</option>
+            <option value="ko-KR">한국어</option>
+          </select></label
+        >
+        <div id="appleActions" hidden class="actions">
+          <button id="appleLogout" class="secondary">退出 Apple Music</button>
+        </div>
+      </div>
+      <div hidden id="spotifyBlock" class="sourceBlock">
+        <div id="spotifyRow" class="bar appleRow">
+          <div class="appleInfo">
+            <label class="appleLabel"
+              >Spotify<input type="checkbox" id="sourceSP" value="sp"
+            /></label>
+            <small id="spotifyStatus" role="status" class="help"></small>
+          </div>
+          <button id="spotifyLogin" class="secondary appleInlineBtn">登录</button>
+        </div>
+        <div id="spotifyActions" hidden class="actions">
+          <button id="spotifyLogout" class="secondary">退出 Spotify</button>
+        </div>
       </div>
       <p class="help privacyNote">
-        YouTube API Key 与 Apple Music
+        YouTube API Key、Apple Music 与 Spotify
         登录信息仅保存在本机浏览器，不上传服务器，也不会同步给房间内手机；仅用于搜歌与本机播放，不读取个人歌单、资料库或听歌偏好。
       </p>
     </section>
@@ -139,7 +157,8 @@ export function roomSettings(hasTrack) {
         ><span
           ><span id="allowInteractionsTitle">允许互动</span>
           <small class="help" id="interactionsHint"
-            >仅限 Apple Music。关闭后停用弹幕、表情特效和音效，并清空当前和排队中的互动。</small
+            >仅限 Apple Music 与
+            Spotify。关闭后停用弹幕、表情特效和音效，并清空当前和排队中的互动。</small
           >
         </span>
         <input
