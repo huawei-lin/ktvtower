@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises'
 import { japaneseDictionary } from './japanese.mjs'
 import { deployment, hostCheckShell } from './deployment.mjs'
-import { seoTags, robotsTxt, sitemapXml } from './seo.mjs'
+import { assetHeaders, seoTags, robotsTxt, sitemapXml } from './seo.mjs'
 import { routes } from '../frontend/routes.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
 
@@ -197,7 +197,7 @@ const roomDoc =
   ) + creditComment
 for (const route of [routes.screen, routes.remote])
   await writeFile('dist' + route + '.html', roomDoc)
-await writeFile('dist/_headers', await readFile('public/_headers'))
+await writeFile('dist/_headers', assetHeaders(await readFile('public/_headers', 'utf8'), site))
 await writeFile('dist/robots.txt', robotsTxt(site))
 const sitemap = sitemapXml(site)
 if (sitemap) await writeFile('dist/sitemap.xml', sitemap)

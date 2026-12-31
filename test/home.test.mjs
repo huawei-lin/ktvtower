@@ -4,9 +4,10 @@ import { routes, invitationUrl } from '../frontend/routes.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { providers } from '../shared/media.js'
+import { phoneLimit } from '../shared/limits.js'
 import { roomSettings } from '../frontend/room/settings.js'
 import { homeCopy, renderHome } from '../frontend/home/copy.js'
-import { seoTags, robotsTxt, sitemapXml } from '../scripts/seo.mjs'
+import { assetHeaders, seoTags, robotsTxt, sitemapXml } from '../scripts/seo.mjs'
 
 test('bilingual homepage copy renders cleanly without missing tokens', () => {
   const template = readFileSync('frontend/home/index.html', 'utf8')
@@ -167,6 +168,37 @@ test('license metadata and bilingual docs stay aligned on AGPL-3.0', () => {
   assert.doesNotMatch(enReadme, /MIT License/)
 })
 
+test('both languages identify one KTV Tower website and keep the localized application metadata', () => {
+  const site = { hostname: 'sing.example.org' }
+  const root = 'https://sing.example.org/'
+  for (const lang of ['zh', 'en']) {
+    const copy = homeCopy[lang]
+    const tags = seoTags({ lang, copy, site })
+    const entities = [
+      ...tags.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g),
+    ].map(([, json]) => JSON.parse(json))
+    const websites = entities.filter((entry) => entry['@type'] === 'WebSite')
+    assert.equal(websites.length, 1)
+    assert.equal(websites[0]['@context'], 'https://schema.org')
+    assert.equal(websites[0].name, 'KTV Tower')
+    assert.equal(websites[0].url, root)
+    const app = entities.find((entry) => entry['@type'] === 'WebApplication')
+    assert.equal(app.name, websites[0].name)
+    assert.equal(app.url, new URL(copy.path, root).href)
+    assert.equal(app.inLanguage, copy.htmlLang)
+    assert.equal(app.description, copy.description)
+    assert.ok(tags.includes('property="og:site_name" content="KTV Tower"'))
+    for (const key of ['title', 'description']) {
+      assert.ok(tags.includes(`property="og:${key}" content="${copy[key]}"`))
+      assert.ok(tags.includes(`name="twitter:${key}" content="${copy[key]}"`))
+    }
+    assert.ok(
+      copy.description.includes(lang === 'zh' ? `${phoneLimit} 部手机` : `${phoneLimit} phones`)
+    )
+    assert.doesNotMatch(seoTags({ lang, copy }), /application\/ld\+json/)
+  }
+})
+
 test('SEO metadata indexes production homepages, hides room routes and blocks test-site indexing', () => {
   assert.match(homeCopy.en.title, /Karaoke/i)
   assert.match(homeCopy.en.description, /karaoke/i)
@@ -198,7 +230,22 @@ test('SEO metadata indexes production homepages, hides room routes and blocks te
   )
   assert.match(robotsTxt(prod), /Disallow: \/screen\nDisallow: \/remote/)
   assert.match(robotsTxt(prod), /Sitemap: https:\/\/ktvtower\.example\.org\/sitemap\.xml/)
-  assert.equal(robotsTxt(stage), 'User-agent: *\nDisallow: /\n')
+  const headers = readFileSync('public/_headers', 'utf8')
+  assert.equal(assetHeaders(headers), headers)
+  assert.equal(assetHeaders(headers, prod), headers)
+  assert.doesNotMatch(headers, /noindex/i)
+  assert.match(assetHeaders(headers, stage), /^\/\*\n  X-Robots-Tag: noindex, nofollow\n/)
+  assert.match(assetHeaders(headers, stage), /Referrer-Policy: no-referrer/)
+  // Crawlers must be able to fetch the pages to observe noindex.
+  assert.equal(robotsTxt(stage), 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /pair/\n')
+  for (const lang of ['zh', 'en']) {
+    for (const indexable of [true, false]) {
+      assert.equal(
+        seoTags({ lang, copy: homeCopy[lang], site: stage, indexable }),
+        '<meta name="robots" content="noindex, nofollow" />'
+      )
+    }
+  }
   assert.match(sitemapXml(prod), /<loc>https:\/\/ktvtower\.example\.org\/<\/loc>/)
   assert.match(sitemapXml(prod), /<loc>https:\/\/ktvtower\.example\.org\/en<\/loc>/)
   assert.equal(sitemapXml(stage), null)

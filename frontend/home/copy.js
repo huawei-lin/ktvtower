@@ -1,13 +1,14 @@
 import { phoneLimit } from '../../shared/limits.js'
 import { routes } from '../routes.js'
 
+const englishPhoneCapacity = `${phoneLimit} ${phoneLimit === 1 ? 'phone' : 'phones'}`
+
 export const homeCopy = {
   zh: {
     htmlLang: 'zh-CN',
     path: routes.home,
-    title: 'KTV Tower · 免费网页 KTV — 手机扫码点歌，大屏投屏开唱',
-    description:
-      '在电脑浏览器创建免费 KTV 房间，用手机扫码点歌、看同步歌词，投屏到电视和朋友一起唱。开源、免安装、无需注册。',
+    title: 'KTV Tower - 免费在线卡拉 OK，和朋友一起唱',
+    description: `无需安装，无需注册。手机扫码点歌，大屏同步播放，最多支持 ${phoneLimit} 部手机同时加入。`,
     updateReady: '新版本已就绪',
     reload: '重新加载',
     reloadTitle: '重新加载 KTV Tower',
@@ -117,9 +118,8 @@ export const homeCopy = {
   en: {
     htmlLang: 'en',
     path: routes.english,
-    title: 'KTV Tower · Free Browser Karaoke — Queue on Phone, Sing on TV',
-    description:
-      'Free browser karaoke party in one click. Create a room on your computer or TV, scan a QR code to queue songs and follow synced lyrics on phones. Open source, no install, no sign-up.',
+    title: 'KTV Tower - Free Online Karaoke with Friends',
+    description: `Sing karaoke with friends on the big screen. Scan the QR code to queue songs from up to ${englishPhoneCapacity} per room. No install or sign-up required.`,
     updateReady: 'Update ready',
     reload: 'Reload',
     reloadTitle: 'Reload KTV Tower',
@@ -134,7 +134,7 @@ export const homeCopy = {
     heroLead: '',
     heroEnd: 'anytime, anywhere',
     inviteFriends: 'Invite friends · Up to ',
-    phoneCapacity: `${phoneLimit} ${phoneLimit === 1 ? 'phone' : 'phones'}`,
+    phoneCapacity: englishPhoneCapacity,
     capacitySuffix: ' per room',
     flowCreate: 'Create a room',
     flowJoin: 'Scan to join',

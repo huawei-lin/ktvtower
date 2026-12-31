@@ -49,6 +49,14 @@ async function inspect(area, selectors) {
 }
 async function checkIntro(english) {
   assert.equal(
+    await p.title(),
+    english
+      ? 'KTV Tower - Free Online Karaoke with Friends'
+      : 'KTV Tower - 免费在线卡拉 OK，和朋友一起唱'
+  )
+  const description = await p.getAttribute('meta[name="description"]', 'content')
+  assert.ok(description.includes(english ? `${phoneLimit} phones` : `${phoneLimit} 部手机`))
+  assert.equal(
     (await p.textContent('.pitch h1')).trim(),
     english ? 'Karaoke with friends, anytime, anywhere' : '随时随地，一起卡拉 OK'
   )
