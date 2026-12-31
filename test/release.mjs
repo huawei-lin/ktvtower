@@ -1,7 +1,42 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 
 export const checkUpdate = (page) => page.evaluate(() => window.dispatchEvent(new Event('online')))
+
+// An older poll may still be in flight. The client coalesces overlapping checks.
+// Stop waking it as soon as the new manifest is requested, before asset validation.
+async function requestManifest(page, respond, options) {
+  const requested = Promise.withResolvers()
+  let seen = false
+  await page.route(
+    '**/version.json',
+    (route) => {
+      seen = true
+      requested.resolve()
+      return respond(route)
+    },
+    options
+  )
+  for (let attempt = 0; !seen && attempt < 30; attempt++) {
+    await checkUpdate(page)
+    await Promise.race([requested.promise, delay(100)])
+  }
+  assert.ok(seen, 'the browser requested the staged manifest')
+}
+
+export async function stageDuringPoll(page) {
+  const previous = Promise.withResolvers()
+  await requestManifest(
+    page,
+    async (route) => {
+      await previous.promise
+      await route.continue()
+    },
+    { times: 1 }
+  )
+  await Promise.all([stageRelease(page, { auto: true }), delay(300).then(previous.resolve)])
+}
 
 // Simulate a second deployment, using the actual built scripts and a distinct CSS marker.
 export async function stageRelease(page, { interrupt = false, auto = false } = {}) {
@@ -11,7 +46,6 @@ export async function stageRelease(page, { interrupt = false, auto = false } = {
     .replace(current.version, version)
     .replace('</style>', ':root{--test-release:ready}</style>')
   let corrupt = interrupt
-  await page.route('**/version.json', (r) => r.fulfill({ json: { ...current, version } }))
   await page.route('**/', (r) =>
     r.request().resourceType() === 'fetch'
       ? r.fulfill({ body: html, contentType: 'text/html' })
@@ -31,17 +65,24 @@ export async function stageRelease(page, { interrupt = false, auto = false } = {
       contentType: 'text/javascript',
     })
   })
+  const app = '**/' + Object.keys(current.files).find((name) => name.startsWith('app-'))
   if (interrupt) {
-    const app = '**/' + Object.keys(current.files).find((name) => name.startsWith('app-'))
     await page.route(app, (r) =>
       corrupt ? r.fulfill({ body: 'partial', contentType: 'text/javascript' }) : r.fallback()
     )
-    await Promise.all([page.waitForResponse(app), checkUpdate(page)])
+  }
+  // Install the routes and observers before making the release discoverable.
+  const live = page.waitForRequest('**/live-' + version + '.js')
+  const partial = interrupt && page.waitForResponse(app)
+  await requestManifest(page, (r) => r.fulfill({ json: { ...current, version } }))
+  if (interrupt) {
+    await partial
     await page.waitForTimeout(200)
     assert.equal(await page.isVisible('#upgrade'), false)
     corrupt = false
+    await checkUpdate(page)
   }
-  await Promise.all([page.waitForRequest('**/live-' + version + '.js'), checkUpdate(page)])
+  await live
   assert.equal(await page.isVisible('#upgrade'), false)
   unblock()
   if (auto) {

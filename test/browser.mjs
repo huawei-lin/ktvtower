@@ -1,5 +1,5 @@
 import { openPlayer, closePlayer, expandControls, identify, mockArt } from './phone.mjs'
-import { stageRelease, applyRelease, checkUpdate } from './release.mjs'
+import { stageRelease, stageDuringPoll, applyRelease, checkUpdate } from './release.mjs'
 import { mockCatalog } from './silence.mjs'
 import { observe } from './controls.mjs'
 import { chromium } from 'playwright'
@@ -178,7 +178,7 @@ try {
     await p.locator('#phoneRoom').filter({ hasText: room }).waitFor({ state: 'attached' })
   await identify(phone, '小林')
   assert.equal(new URL(phone.url()).pathname, '/remote')
-  await stageRelease(phone, { auto: true })
+  await stageDuringPoll(phone)
   await identify(admin, '房主测试')
   await host.click('#settings')
   assert.equal(await host.locator('#admin').count(), 0)
