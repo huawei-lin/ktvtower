@@ -636,7 +636,7 @@ body:not(.landing) #home {
     letter-spacing: -0.025em;
   }
   :lang(en) .pitch h1 {
-    font-size: min(8.2vw, 44px);
+    font-size: min(7.4vw, 44px);
   }
   .homeActions {
     gap: 10px;
@@ -870,8 +870,23 @@ header #update button {
 @media (max-width: 400px) {
   :lang(en) .eyebrow {
     font-size: clamp(11px, 3.1vw, 12px);
-    gap: 5px;
+    gap: 4px;
+    letter-spacing: -0.025em;
     padding-inline: 8px;
+  }
+  :lang(en) .roomCapacity {
+    display: block;
+  }
+  :lang(en) .roomCapacity svg {
+    vertical-align: -0.25em;
+    margin-right: 4px;
+  }
+  :lang(en) .roomCapacity [data-t='inviteFriends'] {
+    display: inline-block;
+    margin-right: 0.3em;
+  }
+  :lang(en) .roomCapacity strong {
+    display: inline-block;
   }
 }
 @media (max-width: 350px) {

@@ -79,6 +79,12 @@ async function checkIntroLayout(width, english) {
     .locator('.pitch h1')
     .evaluate((el) => Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)))
   assert.equal(lines, english || width <= 760 ? 2 : 1, 'headline lines at width ' + width)
+  const badgesFit = await p
+    .locator('.eyebrow span')
+    .evaluateAll((labels) =>
+      labels.every((el) => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)
+    )
+  assert.ok(badgesFit, 'intro labels must fit on one line at width ' + width)
   const aligned = await p.locator('.singSteps li').evaluateAll((steps) => {
     const rects = steps.map((el) => el.getBoundingClientRect())
     return steps.every((el, i) => {
