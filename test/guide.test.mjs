@@ -12,14 +12,14 @@ import { server } from '../scripts/serve.mjs'
 
 test('music platform guide data is complete, bilingual, and backed by local screenshots', () => {
   const ids = platforms.map((p) => p.id)
-  assert.deepEqual(ids, ['youtube', 'apple', 'jamendo', 'spotify', 'qq', 'netease'])
+  assert.deepEqual(ids, ['youtube', 'apple', 'jamendo', 'spotify'])
   assert.deepEqual(
     platforms.filter((p) => p.inRoom).map((p) => p.id),
     ['youtube', 'apple', 'jamendo']
   )
   assert.deepEqual(
     platforms.filter((p) => !p.inRoom).map((p) => p.id),
-    ['spotify', 'qq', 'netease']
+    ['spotify']
   )
   for (const platform of platforms) {
     assert.ok(platform.links.length >= 1, platform.id)
@@ -90,7 +90,7 @@ test('llms.txt documents public routes, all platforms, interactive controls, and
   assert.match(localDoc, /#commentText/)
   assert.match(localDoc, /human user|Human-in-the-Loop/)
   const prodDoc = llmsTxt({ hostname: 'sing.example.org' })
-  assert.match(prodDoc, /https:\/\/sing\.example\.org\/music-guide#netease/)
+  assert.match(prodDoc, /https:\/\/sing\.example\.org\/music-guide#spotify/)
   assert.match(prodDoc, /https:\/\/sing\.example\.org\/en/)
   assert.doesNotMatch(prodDoc, /#r=[A-Za-z0-9]/)
 })

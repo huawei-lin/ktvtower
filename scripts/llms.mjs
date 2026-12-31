@@ -53,7 +53,7 @@ export function llmsTxt(site = null) {
     '',
     '### Security & Human-in-the-Loop Boundaries',
     '- Never view, copy, store, log, or forward room invitation URLs (`#r=...`), room QR codes, API keys, passwords, or private keys.',
-    '- Always hand control back to the human user for third-party sign-in (Apple Music, Google Cloud, Spotify, QQ Music, NetEase), Cloudflare Turnstile challenges, OAuth consent, identity verification, payment/subscription prompts, and pasting API keys.',
+    '- Always hand control back to the human user for third-party sign-in (Apple Music, Google Cloud, Spotify), Cloudflare Turnstile challenges, OAuth consent, identity verification, payment/subscription prompts, and pasting API keys.',
     '- Check `disabled`, `readonly`, and `hidden` attributes before interacting; do not attempt to bypass permission checks or server rate limits.',
     '',
   ]

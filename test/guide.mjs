@@ -51,8 +51,8 @@ try {
   const noJsCtx = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false })
   const noJsPage = await noJsCtx.newPage()
   await noJsPage.goto(new URL('/music-guide', site).href)
-  assert.equal(await noJsPage.locator('.platformCard').count(), 6)
-  for (const id of ['youtube', 'apple', 'jamendo', 'spotify', 'qq', 'netease']) {
+  assert.equal(await noJsPage.locator('.platformCard').count(), 4)
+  for (const id of ['youtube', 'apple', 'jamendo', 'spotify']) {
     assert.ok((await noJsPage.textContent('#prompt-' + id)).length > 40, id)
   }
   const llmsResp = await noJsPage.request.get(new URL('/llms.txt', site).href)
@@ -158,7 +158,7 @@ try {
         `Guide touch target too small on ${label} ${width}x${height}: ${metrics.minTarget}`
       )
       assert.ok(
-        metrics.allImagesOk && metrics.imageCount >= 6,
+        metrics.allImagesOk && metrics.imageCount >= 4,
         `Guide images on ${label} ${width}x${height}`
       )
       if (label === 'zh' && width === 1280)

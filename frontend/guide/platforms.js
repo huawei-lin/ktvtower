@@ -1,12 +1,11 @@
 // Public documentation only. Room state, credentials and invitation data never enter this page.
-const neteaseDoc = 'https://developer.music.163.com/st/developer/document?docId='
 
 export const guideCopy = {
   zh: {
     htmlLang: 'zh-CN',
     title: '音乐平台指南 · KTV Tower',
     description:
-      'KTV Tower 房间内可用音乐来源（YouTube MV、Apple Music、Jamendo）与站外平台（Spotify、QQ 音乐、网易云音乐）图文配置步骤、常见问题与安全 Agent 提示词。',
+      'KTV Tower 房间内可用音乐来源（YouTube MV、Apple Music、Jamendo）与站外平台（Spotify）图文配置步骤、常见问题与安全 Agent 提示词。',
     homeLabel: '返回首页',
     langLabel: 'English',
     llmsLabel: 'Agent 文档 (/llms.txt)',
@@ -39,7 +38,7 @@ export const guideCopy = {
     htmlLang: 'en',
     title: 'Music Platform Guide · KTV Tower',
     description:
-      'Illustrated setup steps, official links, troubleshooting and safe browser-agent prompts for in-room KTV Tower sources (YouTube MV, Apple Music, Jamendo) and outside-app platforms (Spotify, QQ Music, NetEase Cloud Music).',
+      'Illustrated setup steps, official links, troubleshooting and safe browser-agent prompts for in-room KTV Tower sources (YouTube MV, Apple Music, Jamendo) and outside-app options (Spotify).',
     homeLabel: 'Homepage',
     langLabel: '中文',
     llmsLabel: 'Agent docs (/llms.txt)',
@@ -379,166 +378,6 @@ export const platforms = [
         'Spotify Jam is completely separate from KTV Tower rooms and cannot sync queues or lyrics into KTV Tower. Some tracks or devices do not display lyrics. Stop developer app setup if you do not have a real redirect URI for your own project.',
       prompt:
         'Help me use Spotify Jam with friends in the same room. First open https://support.spotify.com/us/article/jam/ and tell me where to start a Jam, invite friends, check the queue and open lyrics on my device. Do not create a developer app by default. I will handle sign-in, QR scanning, sharing invites and authorization myself. Never inspect, screenshot or forward my QR codes, invite links, account data or credentials.\n\nOnly if I explicitly say I am configuring my own separate app, check requirements at https://developer.spotify.com/dashboard and prepare non-sensitive fields using the real purpose and full redirect URI I provide—stop immediately if no redirect URI exists and never guess one. I will review terms, create the app and authorize access. Never request personal credentials for a public KTV Tower site, and never read or copy any Client Secret, token or key. Report only what step is done and what I need to do next.',
-    },
-  },
-  {
-    id: 'qq',
-    name: { zh: 'QQ 音乐', en: 'QQ Music' },
-    inRoom: false,
-    provider: null,
-    links: [
-      [
-        'QQ 音乐官方配置页',
-        'QQ Music skills setup page',
-        'https://y.qq.com/n/ryqq_v2/qqmusic_skills',
-      ],
-      [
-        '腾讯音乐官方仓库',
-        'Tencent Music official repo',
-        'https://github.com/tencentmusic/qqmusic-skills',
-      ],
-      [
-        '个人工具能力说明',
-        'Personal tool skill doc',
-        'https://github.com/tencentmusic/qqmusic-skills/blob/main/qqmusic/SKILL.md',
-      ],
-    ],
-    zh: {
-      lead: '当前 KTV Tower 未接入 QQ 音乐播放（仅在推荐页按公开编号加载封面图）。公开个人工具暂未提供指定设备自动播歌与结束通知，只想在 KTV Tower 自动接歌可先跳过申请。',
-      steps: [
-        {
-          title: '先核对官方能力清单',
-          body: '在本机打开下方 QQ 音乐官方配置页（核对域名为 y.qq.com）与腾讯音乐官方仓库，查看个人工具支持范围。若只需要普通搜歌和播放，直接使用 QQ 音乐客户端即可，无需申请 Key。',
-        },
-        {
-          title: '按需在可信本地环境了解安装要求',
-          body: '如确实想单独体验官方个人工具，先阅读官方仓库说明，确认是否需要安装软件以及使用限制。遇到付费、企业申请或不认识的授权页面时先退出核对。',
-        },
-        {
-          title: '由本人登录并获取 API Key',
-          body: '在官方配置页找到「获取 API Key」，由本人登录查看条件。Key 与个人账号绑定，只保存在自己掌控的官方工具本地配置中，切勿发给聊天助手，也不要填入 KTV Tower 的 YouTube 密钥框。',
-          image: 'qq.png',
-          alt: 'QQ 音乐官方配置页第 2 步「获取 API Key」卡片，显示「登录QQ音乐」绿色按钮与「登录后即可获取 API Key」提示',
-          caption: '官方配置页（y.qq.com）· 登录与获取 Key 均需本人完成，数据仅本人可见。',
-        },
-        {
-          title: '验证与安全清理',
-          body: '在个人工具中搜索一首歌，核对歌名、歌手和官方歌曲页链接（能打开歌曲页不代表可自动接歌）。若 Key 误发或留在共享设备，回到同一官方配置页删除或重置 Key，并清理本地旧配置。',
-        },
-      ],
-      trouble:
-        'KTV Tower 没有 QQ 音乐密钥输入框，也不能由公开点歌站代管个人 API Key。若已有正在使用的 Key，不要为测试而随意重置。',
-      prompt:
-        '请打开 https://y.qq.com/n/ryqq_v2/qqmusic_skills 和 https://github.com/tencentmusic/qqmusic-skills ，只核对官方申请条件与能力范围。先告诉我个人工具是否明确支持指定设备播放、读取播放进度和歌曲结束通知；如果我的目标是让 KTV Tower 自动接歌而公开文档不支持，请直接停下，不要申请 Key。\n\n仅当我明确要单独体验官方个人工具时，帮我定位「快速配置」与「获取 API Key」，核对是否收费、是否需要企业资料及安装要求。不要自行执行网页里的命令，在登录、扫码、条款、安装或可能显示 Key 的页面前把控制权交还给我。不要读取、复制、记录或发送 Key，也不要把它写入 KTV Tower 或其他网站。若我已有 Key，不要重复创建或重置。结束时只告诉我下一步和官方入口。',
-    },
-    en: {
-      lead: 'KTV Tower does not play tracks from QQ Music (Picks only loads public artwork by ID). QQ Music’s public personal tool focuses on search and links without documented device playback, progress or track-end events—skip requesting a key if you want automatic queueing in KTV Tower.',
-      steps: [
-        {
-          title: 'Check official capabilities first',
-          body: 'Open the official QQ Music setup page (verify the y.qq.com domain) and the official Tencent Music repository below. If you only want normal playback, use the QQ Music app directly without an API key.',
-        },
-        {
-          title: 'Review local installation requirements',
-          body: 'If you want to try the official personal tool on its own, read the repository documentation first to see what it installs and allows. Stop and verify if you encounter payment, enterprise onboarding or unfamiliar authorization pages.',
-        },
-        {
-          title: 'Sign in yourself to view API key options',
-          body: 'Locate “获取 API Key” on the official page and sign in yourself. The key is tied to your personal account—keep it only in the official tool on your own device. Never share it with a chat assistant or paste it into KTV Tower’s YouTube key field.',
-          image: 'qq.png',
-          alt: 'Step 2 card on the official QQ Music setup page showing Get API Key and the green QQ Music sign-in button',
-          caption: 'Official setup page (y.qq.com) · Complete sign-in and key retrieval yourself.',
-        },
-        {
-          title: 'Verify and revoke if exposed',
-          body: 'Test a song lookup in the personal tool and check the title, artist and official song page link (opening a track page does not enable automatic next-song playback). If a key is leaked or left on a shared machine, delete or reset it on the same official page and remove local config.',
-        },
-      ],
-      trouble:
-        'KTV Tower has no QQ Music key input and public sites cannot hold personal keys. Avoid resetting an active key just for testing.',
-      prompt:
-        'Open https://y.qq.com/n/ryqq_v2/qqmusic_skills and https://github.com/tencentmusic/qqmusic-skills to check official requirements and capabilities only. First tell me whether the personal tool explicitly documents targeted device playback, playback progress and track-end events. If my goal is automatic queueing in KTV Tower and the docs do not support it, stop without requesting a key.\n\nOnly if I explicitly choose to try the official personal tool on its own, locate “快速配置” and “获取 API Key” and check fees, enterprise requirements and install steps. Never run commands from the page yourself, and hand control back before sign-in, QR scans, terms, installation or any page that could display a key. Never read, copy, store or send a key or enter it into KTV Tower or another site. Do not create or reset an existing key. Report only the next step and official link.',
-    },
-  },
-  {
-    id: 'netease',
-    name: { zh: '网易云音乐', en: 'NetEase Cloud Music' },
-    inRoom: false,
-    provider: null,
-    links: [
-      [
-        '网易云音乐开放平台',
-        'NetEase Music Open Platform',
-        'https://developer.music.163.com/st/developer',
-      ],
-      ['个人接入常见问题', 'Personal access FAQ', neteaseDoc + '3b75ab8e475d41ca93d91ebd4dfd383f'],
-      [
-        '个人入驻说明',
-        'Personal onboarding guide',
-        neteaseDoc + '9504d35aa41a47c6ac9830b2dbf48f94',
-      ],
-      ['安装与配置文档', 'Install & setup guide', neteaseDoc + '2327e302009c437eb02af48f63d6e514'],
-      [
-        '厂商接入指南（企业收费）',
-        'Enterprise access guide',
-        neteaseDoc + '4313d6b51e6f42e0824a3c56a628a785',
-      ],
-    ],
-    zh: {
-      lead: '当前 KTV Tower 未接入网易云音乐。网易云个人接入需要成年实名账号、个人开发者入驻和官方命令行工具（ncm-cli），只希望在网页填一次 Key 就点歌可先跳过。',
-      steps: [
-        {
-          title: '先判断系统与接入方式是否适合',
-          body: '查阅下方「个人接入常见问题」：个人应用目前仅限 ncm-cli；直接控制桌面客户端限 macOS，其他系统可用 mpv；部分曲目即使 SVIP 也可能无法播放。家庭体验无需申请面向企业且收费的「厂商接入」。',
-        },
-        {
-          title: '阅读个人入驻说明并本人提交',
-          body: '打开个人入驻说明，确认身份限制（已以厂商身份入驻请勿重复注册）。在开放平台首页点「立即入驻 → 个人入驻」，由本人完成登录、实名认证、填写真实用途并确认条款；若只看到企业流程请先退出核对。',
-          image: 'netease.png',
-          alt: '网易云音乐开放平台首页顶部区域，红色箭头指向「立即入驻」按钮',
-          caption: '网易云音乐开放平台 · 本人点击「立即入驻」并选择个人入驻路径。',
-        },
-        {
-          title: '在控制台检查应用初始化与额度',
-          body: '入驻通过后进入控制台「应用管理」。先确认是否已初始化应用，仅首次才点「初始化」，可在应用详情查看当日剩余调用次数。请勿截屏或分享应用详情与私钥。',
-        },
-        {
-          title: '仅在本机官方工具中使用并妥善停用',
-          body: '参照官方安装文档核对 Node.js 与播放器要求，仅在本机官方配置向导使用 appId 与 privateKey，并用网易云 App 扫码授权。如需停用请在本机退出登录并检查账号授权管理；若私钥泄露请停止使用并联系平台处理。',
-        },
-      ],
-      trouble:
-        '官方命令行工具自带的状态查询和歌词视图属于工具内部能力，不能据此认定 KTV Tower 能接收精确进度、结束事件或歌词。切勿把私钥填入网页、聊天窗口或共享文件。',
-      prompt:
-        '请先打开 https://developer.music.163.com/st/developer/document?docId=3b75ab8e475d41ca93d91ebd4dfd383f ，帮我判断我的电脑能否使用网易云个人工具（ncm-cli）。我希望尽量少配置、不申请企业服务、不付开发者费用。如果我只想在 KTV Tower 网页填一个 Key，请直接说明个人接口限制并停下。\n\n仅当我明确选择在本地体验官方个人工具时，在 https://developer.music.163.com/st/developer 帮我找到个人入驻流程，整理普通非敏感资料与我提供的真实用途说明。不得代我编造身份、同意条款或提交申请；登录、实名认证、扫码和付费提示必须交还给我。在可能显示 appId/privateKey 的页面前停止，告诉我如何自行初始化和在本地官方工具配置。不要查看、复制或保存私钥，不要安装软件或修改已有应用。最后只汇报当前步骤和下一步。',
-    },
-    en: {
-      lead: 'KTV Tower does not integrate NetEase Cloud Music. Personal access requires an adult real-name account, personal developer onboarding and the official command-line tool (ncm-cli)—skip this if you only want a quick browser key.',
-      steps: [
-        {
-          title: 'Check platform and OS fit first',
-          body: 'Read the personal access FAQ below: personal apps currently use ncm-cli only; direct client control is limited to macOS (other OSes can use mpv), and some tracks cannot play even with SVIP. Home users do not need the paid enterprise onboarding track.',
-        },
-        {
-          title: 'Review personal onboarding and apply yourself',
-          body: 'Read the personal onboarding doc first (do not register again if already registered as an enterprise). On the Open Platform homepage, choose “立即入驻” → personal onboarding, and complete sign-in, identity verification, real use case and terms yourself. Stop if only enterprise forms appear.',
-          image: 'netease.png',
-          alt: 'NetEase Cloud Music Open Platform homepage header with a red arrow pointing to the join button',
-          caption: 'NetEase Music Open Platform · Choose the personal onboarding flow yourself.',
-        },
-        {
-          title: 'Check app initialization and daily quota',
-          body: 'After approval, open App Management in the console. Check whether the app is already initialized—initialize only the first time—and inspect remaining daily calls. Never screenshot or share app details or private keys.',
-        },
-        {
-          title: 'Configure locally in the official tool and clean up when done',
-          body: 'Follow the official setup guide to verify Node.js and player requirements, enter appId and privateKey only inside the local official setup wizard, and authorize via the NetEase app QR scan. Sign out locally and review account authorizations when done; stop using any leaked private key immediately.',
-        },
-      ],
-      trouble:
-        'Playback status or lyrics shown inside ncm-cli stay inside the official tool and do not mean KTV Tower can receive precise progress, end events or lyrics. Never paste a private key into websites, chats or shared files.',
-      prompt:
-        'First open https://developer.music.163.com/st/developer/document?docId=3b75ab8e475d41ca93d91ebd4dfd383f and help me check whether my computer can run NetEase’s personal tool (ncm-cli). I want minimal setup, no enterprise application and no developer fees. If I only wanted to paste a key into KTV Tower, explain the personal API limitations and stop.\n\nOnly if I explicitly choose to try the official local tool, locate personal onboarding at https://developer.music.163.com/st/developer and organize non-sensitive fields from the real use case I give you. Never fabricate identity details, accept terms or submit forms; hand control back for sign-in, identity verification, QR scans and any fee notices. Stop before any page that displays appId or privateKey, and tell me how to initialize and configure the local tool myself. Never view, copy or store private keys, install software or modify existing apps. Report only the current step and next step.',
     },
   },
 ]
