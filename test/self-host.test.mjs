@@ -17,7 +17,7 @@ test('loadEnv parses optional .env files without overriding existing process var
       [
         '# Comment line',
         'YOUTUBE_API_KEY=yt-from-file',
-        'JAMENDO_CLIENT_ID="jm-quoted"',
+        'QUOTED_VAL="quoted-val"',
         "SINGLE='single-val'",
         'APPLE_PRIVATE_KEY="LINE1\\nLINE2"',
         'ALREADY_SET=ignored',
@@ -25,7 +25,7 @@ test('loadEnv parses optional .env files without overriding existing process var
     )
     const env = loadEnv(file, { ALREADY_SET: 'kept' })
     assert.equal(env.YOUTUBE_API_KEY, 'yt-from-file')
-    assert.equal(env.JAMENDO_CLIENT_ID, 'jm-quoted')
+    assert.equal(env.QUOTED_VAL, 'quoted-val')
     assert.equal(env.SINGLE, 'single-val')
     assert.equal(env.APPLE_PRIVATE_KEY, 'LINE1\nLINE2')
     assert.equal(env.ALREADY_SET, 'kept')
@@ -101,7 +101,7 @@ test('self-hosted server exposes APIs, injects wss CSP, and validates publicOrig
   assert.ok(html.includes("connect-src 'self' wss://party-demo.trycloudflare.com"))
 
   const sources = await (await fetch(base + '/api/sources')).json()
-  assert.deepEqual(sources, { jamendo: false, youtube: true, apple: false, spotify: false })
+  assert.deepEqual(sources, { youtube: true, apple: false })
 
   const ev = await fetch(base + '/api/event', {
     method: 'POST',

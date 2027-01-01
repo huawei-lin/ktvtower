@@ -12,10 +12,10 @@ import { server } from '../scripts/serve.mjs'
 
 test('music platform guide data is complete, bilingual, and backed by local screenshots', () => {
   const ids = platforms.map((p) => p.id)
-  assert.deepEqual(ids, ['youtube', 'apple', 'jamendo', 'spotify'])
+  assert.deepEqual(ids, ['youtube', 'apple'])
   assert.deepEqual(
     platforms.filter((p) => p.inRoom).map((p) => p.id),
-    ['youtube', 'apple', 'jamendo', 'spotify']
+    ['youtube', 'apple']
   )
   assert.deepEqual(
     platforms.filter((p) => !p.inRoom).map((p) => p.id),
@@ -84,13 +84,13 @@ test('static guide HTML renders full bilingual content without JavaScript and en
 test('llms.txt documents public routes, all platforms, interactive controls, and security boundaries', () => {
   const localDoc = llmsTxt()
   assert.match(localDoc, /\/music-guide#youtube/)
-  assert.match(localDoc, /\/music-guide-en#spotify/)
+  assert.match(localDoc, /\/music-guide-en#apple/)
   assert.match(localDoc, /dialog#panel\[open\]/)
   assert.match(localDoc, /#createRoom/)
   assert.match(localDoc, /#commentText/)
   assert.match(localDoc, /human user|Human-in-the-Loop/)
   const prodDoc = llmsTxt({ hostname: 'sing.example.org' })
-  assert.match(prodDoc, /https:\/\/sing\.example\.org\/music-guide#spotify/)
+  assert.match(prodDoc, /https:\/\/sing\.example\.org\/music-guide#apple/)
   assert.match(prodDoc, /https:\/\/sing\.example\.org\/en/)
   assert.doesNotMatch(prodDoc, /#r=[A-Za-z0-9]/)
 })

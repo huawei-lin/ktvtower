@@ -24,7 +24,7 @@ export async function observe(page) {
       else if (el.tagName === 'SUMMARY')
         window.recordControl(el.closest('#faq') ? 'faq' : 'details')
       else if (el.tagName === 'A')
-        window.recordControl(el.hash || (el.matches('.source') ? 'github' : 'licence'))
+        window.recordControl(el.hash || (el.matches('.source') ? 'github' : 'unknown'))
       else window.recordControl('unknown')
     }
     document.addEventListener('click', record, true)
@@ -53,7 +53,6 @@ export function verify() {
     'faq',
     'details',
     'github',
-    'licence',
     'kick',
     'grant',
     'revoke',

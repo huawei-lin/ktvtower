@@ -10,7 +10,6 @@ import {
 } from './apple.js'
 import { media, parseShare, validQuery } from '../../shared/media.js'
 import { youtubeTracks } from './youtube.js'
-import { jamendoTracks } from './jamendo.js'
 import { recordProvider } from '../usage.js'
 export { resetYouTubeCache } from './youtube.js'
 
@@ -44,7 +43,7 @@ async function search(request, env) {
   const query = body?.q
   if (!validQuery(query)) return json({}, 400)
   const options = { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(4800) }
-  const enabled = Array.isArray(body.enabled) ? body.enabled : ['yt', 'jm']
+  const enabled = Array.isArray(body.enabled) ? body.enabled : ['yt']
   const queries = []
   const { title, preference } = editionQuery(query)
   // Only the submitted song gets an additional lookup. A tag change is local.
@@ -77,11 +76,6 @@ async function search(request, env) {
   }
   if (env.YOUTUBE_API_KEY && enabled.includes('yt'))
     for (const term of terms) queries.push(youtubeTracks(term, env.YOUTUBE_API_KEY, observe))
-  if (env.JAMENDO_CLIENT_ID && enabled.includes('jm') && !body.mv)
-    for (const term of terms)
-      queries.push(
-        tracked('jm_ok', 'jm_err', () => jamendoTracks(env.JAMENDO_CLIENT_ID, { search: term }))
-      )
 
   const results = await Promise.allSettled(queries)
   const tracks = [
@@ -97,11 +91,6 @@ async function search(request, env) {
   return json({ tracks, partial }, failedAll ? 502 : 200)
 }
 
-const spotifyClientId = (env) => {
-  const id = typeof env?.SPOTIFY_CLIENT_ID === 'string' ? env.SPOTIFY_CLIENT_ID.trim() : ''
-  return /^[A-Za-z0-9]{20,64}$/.test(id) ? id : ''
-}
-
 // Lookup is deliberately separate from room signaling. No room parameters or cookies
 // are forwarded, and the server only contacts fixed provider endpoints.
 export async function mediaRequest(request, env) {
@@ -114,16 +103,9 @@ export async function mediaRequest(request, env) {
   try {
     if (route === '/api/sources')
       return json({
-        jamendo: !!env.JAMENDO_CLIENT_ID,
         youtube: !!env.YOUTUBE_API_KEY,
         apple: hasApple(env),
-        spotify: !!spotifyClientId(env),
       })
-    if (route === '/api/spotify/config') {
-      const clientId = spotifyClientId(env)
-      if (!clientId) return json({}, 404)
-      return json({ clientId })
-    }
     if (route === '/api/apple/token') {
       if (!hasApple(env)) return json({}, 404)
       return json(await appleDeveloperToken(env, url.origin))
@@ -148,17 +130,6 @@ export async function mediaRequest(request, env) {
       const result = await fetch('https://www.youtube.com/oembed?' + params, options)
       if (!result.ok) return json({}, 404)
       return json({ title: media(get('id'), (await result.json()).title).title })
-    }
-    if (route === '/api/jamendo' && env.JAMENDO_CLIENT_ID) {
-      const single = media(get('id'))?.provider === 'jm'
-      const search = get('q').trim()
-      if (!single && (!search || search.length > 80)) return json({}, 400)
-      const tracks = await jamendoTracks(env.JAMENDO_CLIENT_ID, {
-        id: single ? get('id') : undefined,
-        search,
-        metadataOnly: get('metadata') === '1',
-      })
-      return json({ tracks })
     }
     return json({}, 404)
   } catch {

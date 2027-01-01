@@ -63,8 +63,6 @@ export function home(create, options = {}) {
     .then((response) => (response.ok ? response.json() : null))
     .then((sources) => {
       $('homeApple').hidden = sources?.apple !== true
-      $('homeSpotify').hidden = sources?.spotify !== true
-      $('homeJamendo').hidden = sources?.jamendo !== true
     })
     .catch(() => {})
   drawWave()

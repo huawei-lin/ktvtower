@@ -1,7 +1,7 @@
 // An MV must expose an end event to join a room queue. Keep parsing legacy
 // identifiers for migration, but never return them to the picker or player.
 export const videoProviders = ['yt']
-export const providers = [...videoProviders, 'jm', 'am', 'sp']
+export const providers = [...videoProviders, 'am']
 
 // Only compact, canonical identifiers cross the room protocol. Never load a guest URL.
 export function media(id, label) {
@@ -10,9 +10,7 @@ export function media(id, label) {
   let artist
   if (/^yt:[a-zA-Z0-9_-]{11}$/.test(id)) artist = 'YouTube'
   else if (/^bv:BV[A-Za-z0-9]{10}:[1-9]\d{0,2}$/.test(id)) artist = '哔哩哔哩'
-  else if (/^jm:[1-9]\d{0,9}$/.test(id)) artist = 'Jamendo'
   else if (/^am:[1-9]\d{0,15}$/.test(id)) artist = 'Apple Music'
-  else if (/^sp:[A-Za-z0-9]{22}$/.test(id)) artist = 'Spotify'
   else return
   const name =
     typeof label === 'string'
@@ -63,14 +61,6 @@ export function parseShare(value) {
       path === '/watch' ? params.get('v') : path.match(/^\/(?:shorts|live|embed)\/([^/]+)\/?$/)?.[1]
   }
   if (code) return media('yt:' + code, name)
-  if (host === 'www.jamendo.com' || host === 'jamendo.com') {
-    const track = path.match(/^\/(?:[a-z]{2}\/)?track\/(\d+)(?:\/|$)/)?.[1]
-    if (track) return media('jm:' + track, name)
-  }
-  if (host === 'open.spotify.com') {
-    const track = path.match(/^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})(?:\/|$)/)?.[1]
-    if (track) return media('sp:' + track, name)
-  }
 }
 
 export function frameURL(id, origin, start = 0, autoplay = true) {
@@ -116,8 +106,6 @@ export function validArtwork(value) {
       /^is\d-ssl\.mzstatic\.com$/.test(url.hostname) &&
       /^\/image\/thumb\/[\w./%-]+\.(?:jpg|jpeg|png|webp)$/i.test(url.pathname)
     )
-      return true
-    if (url.hostname === 'i.scdn.co' && /^\/image\/[A-Za-z0-9_-]{16,64}$/.test(url.pathname))
       return true
     return false
   } catch {

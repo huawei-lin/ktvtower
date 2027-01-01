@@ -6,7 +6,6 @@ export const routes = {
   remote: '/remote',
   guide: '/music-guide',
   guideEnglish: '/music-guide-en',
-  spotifyCallback: '/spotify-callback',
 }
 
 export function invitationUrl(token, origin = location.origin) {

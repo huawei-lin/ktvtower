@@ -104,53 +104,69 @@ test('YouTube search enters cooldown after quota exhaustion while still serving 
 })
 
 test('metadata search forwards only the query to selected providers and handles partial failure', async (t) => {
+  resetYouTubeCache()
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const u = new URL(url)
     calls.push(u.hostname)
-    if (u.hostname === 'karaokenerds.com') assert.equal(options.cache, 'no-store')
+    if (u.hostname === 'karaokenerds.com') {
+      assert.equal(options.cache, 'no-store')
+      assert.equal(options.headers, undefined)
+    } else {
+      assert.deepEqual(options.headers, { 'X-Goog-Api-Key': 'test-yt-key' })
+    }
     assert.equal(options.redirect, 'manual')
-    assert.equal(options.headers, undefined)
     assert.ok(!url.includes('private'))
     if (u.hostname === 'karaokenerds.com')
       return new Response(
         '<select name="webFilter"></select><tr class="group"><a href="/Song/Hello/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
       )
-    assert.equal(u.hostname, 'api.jamendo.com')
-    if (u.searchParams.get('search').startsWith('Error')) throw Error('provider unavailable')
+    assert.equal(u.hostname, 'www.googleapis.com')
+    if (u.pathname.endsWith('/videos'))
+      return Response.json({
+        items: [
+          {
+            id: 'TestVideo02',
+            status: { embeddable: true },
+            contentDetails: { definition: 'hd', duration: 'PT3M30S' },
+          },
+        ],
+      })
+    if (u.searchParams.get('q').startsWith('Error')) throw Error('provider unavailable')
     return Response.json({
-      headers: { status: 'success' },
-      results: [
-        { id: '12', name: 'Hello', artist_name: 'Artist' },
-        { id: 'bad', name: 'bad' },
+      items: [
+        {
+          id: { videoId: 'TestVideo02' },
+          snippet: { title: 'Hello Official', channelTitle: 'Artist' },
+        },
+        { id: { videoId: 'bad' }, snippet: { title: 'bad' } },
       ],
     })
   })
-  const search = (q, enabled) =>
+  const search = (q, enabled, env = { YOUTUBE_API_KEY: 'test-yt-key' }) =>
     mediaRequest(
       new Request('https://example.org/api/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: 'private' },
         body: JSON.stringify({ q, enabled, room: 'private' }),
       }),
-      { JAMENDO_CLIENT_ID: 'test' }
+      env
     )
   for (const q of ['', '   ', 123, '#r=abc', 'https://example.com', 'x'.repeat(81)])
     assert.equal((await search(q)).status, 400)
   assert.equal(calls.length, 0)
-  assert.deepEqual((await (await search('Hello', ['qq'])).json()).tracks, [])
+  assert.deepEqual((await (await search('Hello', ['qq', 'jm', 'sp'])).json()).tracks, [])
   assert.equal(calls.length, 0)
-  const response = await search('Hello', ['qq', 'jm', 'yt'])
-  assert.ok(!calls.some((host) => host.endsWith('qq.com')))
+  const response = await search('Hello', ['qq', 'jm', 'sp', 'yt'])
+  assert.ok(!calls.some((host) => host.endsWith('qq.com') || host.includes('jamendo')))
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual(
     (await response.json()).tracks.map((x) => x.id),
-    ['yt:TestVideo01', 'jm:12']
+    ['yt:TestVideo01', 'yt:TestVideo02']
   )
-  assert.equal((await (await search('Error', ['jm', 'yt'])).json()).partial, true)
-  assert.equal((await search('Error', ['jm'])).status, 502)
+  assert.equal((await (await search('Error', ['yt'])).json()).partial, true)
   calls.length = 0
-  await search('Hello', ['yt'])
+  await search('Hello', ['yt'], {})
   assert.deepEqual(calls, ['karaokenerds.com'])
   assert.throws(() => frameURL('qq:TestVideo01'))
   assert.equal(artwork('qq:TestVideo01'), undefined)
@@ -170,15 +186,15 @@ test('a canceled lookup cannot publish results, track metadata is isolated per p
     return Response.json({
       tracks: [
         { id: 'qq:TestVideo01', title: 'retired' },
-        { id: 'jm:12', title: q, stream: 'private' },
+        { id: 'am:12', title: q, stream: 'private' },
         { id: 'yt:TestVideo01', title: 'disabled' },
       ],
     })
   })
   const a = searchFor({ send: (x) => first.push(x) }, () => {})
   const b = searchFor({ send: (x) => second.push(x) }, () => {})
-  const job = a.run({ id: 1, q: 'first' }, ['jm'])
-  await b.run({ id: 1, q: 'second' }, ['jm'])
+  const job = a.run({ id: 1, q: 'first' }, ['am'])
+  await b.run({ id: 1, q: 'second' }, ['am'])
   a.cancel()
   finish()
   await job
@@ -260,6 +276,7 @@ test('accompaniment intent ranks karaoke before alternatives, independent of son
 })
 
 test('a submitted accompaniment search checks the requested version and the base title, with provider filtering and deduplication', async (t) => {
+  resetYouTubeCache()
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url) => {
     const u = new URL(url)
@@ -269,14 +286,28 @@ test('a submitted accompaniment search checks the requested version and the base
         '<select name="webFilter"></select><tr class="group"><a href="/Song/Fire/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
       )
     }
-    assert.equal(u.hostname, 'api.jamendo.com')
-    calls.push(u.searchParams.get('search'))
+    assert.equal(u.hostname, 'www.googleapis.com')
+    if (u.pathname.endsWith('/videos'))
+      return Response.json({
+        items: [
+          {
+            id: 'TestVideo02',
+            status: { embeddable: true },
+            contentDetails: { definition: 'hd', duration: 'PT3M30S' },
+          },
+        ],
+      })
+    calls.push(u.searchParams.get('q'))
     return Response.json({
-      headers: { status: 'success' },
-      results: [{ id: '1', name: 'Fire', artist_name: 'Artist' }],
+      items: [
+        {
+          id: { videoId: 'TestVideo02' },
+          snippet: { title: u.searchParams.get('q'), channelTitle: 'Artist' },
+        },
+      ],
     })
   })
-  const search = async (enabled, q = 'Fire 伴奏') =>
+  const search = async (enabled, q = 'Fire 伴奏', env = { YOUTUBE_API_KEY: 'demo-key' }) =>
     (
       await mediaRequest(
         new Request('https://example.org/api/search', {
@@ -284,22 +315,22 @@ test('a submitted accompaniment search checks the requested version and the base
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ q, enabled }),
         }),
-        { JAMENDO_CLIENT_ID: 'demo' }
+        env
       )
     ).json()
-  const both = await search(['jm', 'yt'])
+  const both = await search(['yt'])
   assert.deepEqual(calls, ['Fire', 'Fire', 'Fire 伴奏'])
   assert.equal(both.tracks.length, 2)
   assert.equal(searchSongs([], 'Fire 伴奏', 'mv', both.tracks)[0].source, 'Karaoke Nerds')
   calls.length = 0
-  await search(['yt'])
+  await search(['yt'], 'Fire 伴奏', {})
   assert.deepEqual(calls, ['Fire'])
   calls.length = 0
-  await search(['jm'], '夜空')
-  assert.deepEqual(calls, ['夜空', '夜空 伴奏'])
+  await search(['yt'], '夜空')
+  assert.deepEqual(calls, ['夜空', '夜空', '夜空 伴奏'])
   calls.length = 0
-  await search(['jm'], 'Moon')
-  assert.deepEqual(calls, ['Moon', 'Moon karaoke'])
+  await search(['yt'], 'Moon')
+  assert.deepEqual(calls, ['Moon', 'Moon', 'Moon karaoke'])
 })
 
 test('version tabs filter both local and remote results and exclude known covers from originals', () => {

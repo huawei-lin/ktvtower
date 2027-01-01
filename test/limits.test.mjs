@@ -21,7 +21,7 @@ test('100 pending tracks across guests, edits and reload, excluding current and 
   for (let i = 0; i <= 100; i++) assert.equal(add(i), undefined)
   const original = structuredClone(room.snapshot())
   assert.match(add(101), /已满 100 首/)
-  assert.match(room.apply('a', { op: 'add', id: 'jm:123', value: '标题' }), /已满 100 首/)
+  assert.match(room.apply('a', { op: 'add', id: 'am:123', value: '标题' }), /已满 100 首/)
   assert.deepEqual(room.snapshot(), original)
   const restored = new Room()
   restored.tracks = tracks
@@ -38,7 +38,7 @@ test('100 pending tracks across guests, edits and reload, excluding current and 
   assert.equal(add(102), undefined)
   assert.equal(room.queue.length, 100)
   const online = new Room()
-  const entries = Array.from({ length: 40 }, (_, i) => ({ id: 'jm:' + (i + 1), title: '测试' }))
+  const entries = Array.from({ length: 40 }, (_, i) => ({ id: 'am:' + (i + 1), title: '测试' }))
   online.restore({ media: entries, queue: entries, history: [] })
   assert.equal(online.queue.length, 24)
 })
@@ -66,12 +66,12 @@ test('each search sender gets an independent allowance and receives upstream lim
     b = sender()
   for (let i = 0; i < 31; i++) {
     now += 500
-    await a.run({ id: i, q: '测试' }, ['jm'])
+    await a.run({ id: i, q: '测试' }, ['am'])
   }
   assert.equal(requests, 30)
   assert.equal(responses[0].limited, true)
   assert.equal(responses.at(-1).limited, true)
-  await b.run({ id: 32, q: '测试' }, ['jm'])
+  await b.run({ id: 32, q: '测试' }, ['am'])
   assert.equal(requests, 31)
   assert.equal(responses.at(-1).limited, false)
 })

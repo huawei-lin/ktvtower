@@ -28,7 +28,7 @@
 
 点底栏中央的**声波按钮**，从任意页面打开「当前播放」。同步歌词紧跟在歌名下方，进度条下显示「下一首」和点歌人。有权限时点「控歌」向上展开重唱、暂停或继续、切歌按钮。操作后保持展开，再点「控歌」收起。每次打开「当前播放」默认收起。点面板外、右上角的关闭按钮或按 Esc 即可收起，搜索内容和滚动位置会保留。
 
-**允许互动** 在播放已授权的 Apple Music 或 Spotify 曲目时开放，默认开启。房主可在「房间设置 → 房间权限」关闭「允许互动」，立即停止弹幕、表情特效和音效，清空排队中的互动。重新开启后只接收新互动。YouTube 播放期间，手机保留灰色入口和合规说明，大屏不接收互动。其他来源不显示互动区。
+**允许互动** 在播放已授权的 Apple Music 曲目时开放，默认开启。房主可在「房间设置 → 房间权限」关闭「允许互动」，立即停止弹幕、表情特效和音效，清空排队中的互动。重新开启后只接收新互动。YouTube 播放期间，手机保留灰色入口和合规说明，大屏不接收互动。其他来源不显示互动区。
 
 互动开启时，直接点任意一个表情（👏 🥳 💗 🌹 🔥 🎉），大屏会显示你的昵称和动画，并播放短音效。关闭共享控歌后，普通成员仍可互动。每个房间每两秒接受一次表情特效。动画从歌词两侧出现。大屏开启「减少动态效果」时，主动发送的互动仍会播放动画。浏览器阻止声音时仍有画面。
 
@@ -53,9 +53,7 @@
 大屏打开「房间设置 → 音乐来源」，可以同时选择多个平台。修改后所有手机都会更新，正在播放的歌曲和待播队列保留。不同来源的同名歌曲可能是不同版本，请按歌手、封面和平台选择。
 
 - **YouTube** 通过手机控歌。大屏隐藏播放器控制栏和可拖动的进度条，关闭播放器快捷键和视频注释。把鼠标停在大屏顶栏，播放时静止 3.5 秒后指针自动隐藏，移动即恢复。视频内的悬停信息、指针和链接由 YouTube 控制，点击画面仍可能暂停或跳转。自动播放受限时，请在大屏视频内点击播放。
-- **Jamendo（可选）** 站点配置 `JAMENDO_CLIENT_ID` 后，房主可启用 Jamendo 音频搜索和播放。
 - **Apple Music（可选）** 服务端配置 MusicKit 密钥后，房主可在「房间设置 → 音乐来源」登录自己已订阅的 Apple Music 账号，在本机大屏播放完整歌曲并自动联动 LRCLIB 在大屏与手机同步歌词。手机访客无需登录 Apple Music。
-- **Spotify（可选）** 服务端配置 `SPOTIFY_CLIENT_ID`（并在 Spotify 开发者后台将 `<你的域名>/spotify-callback` 登记为回调地址）后，房主可在「房间设置 → 音乐来源」通过弹窗 OAuth PKCE 登录自己的 Spotify Premium 账号，实现手机搜歌、大屏 Web Playback SDK 全曲播放、控歌、自动接歌并联动 LRCLIB 同步歌词，手机无需登录。Spotify 个人应用（Personal 层）仅限创建者及白名单内最多 5 名 Premium 房主自用；公开站点面向公众开放需通过企业审核，开启前请留意 Spotify 开发者政策关于第三方歌词的限制。
 
 在大屏「房间设置 → 音乐来源」点击「音乐平台指南 ↗」（或直接访问中文 `/music-guide`、英文 `/music-guide-en`），可在新标签页查看图文步骤、常见问题、官方资料与安全的浏览器 Agent 提示词，不会打断当前播放。指南无需 JavaScript 即可完整阅读，公开的 `/llms.txt` 则汇总了页面入口、网页控件状态约定与安全边界。
 
@@ -208,7 +206,7 @@ HOST=0.0.0.0 PORT=5173 KTV_PUBLIC_URL=https://ktv.example.com npm start
 
 页面、房主浏览器里的队列 Worker 和边缘服务之间通过 `shared/` 复用代码。[依赖检查](test/architecture.test.mjs)会读取打包器解析出的导入关系。修改列表或播放状态的显示时，分别查看 [song-list.js](frontend/room/song-list.js) 和 [playback-view.js](frontend/room/playback-view.js)。新增搜索来源时，在 [backend/services/](backend/services/) 中实现平台查询，由 [media.js](backend/services/media.js) 合并结果。
 
-要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 和 Jamendo 查询分别读取服务端的 `YOUTUBE_API_KEY` 和 `JAMENDO_CLIENT_ID`（模板见 [env.example](env.example)）。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。房主也可以直接在网页端「房间设置 → 音乐来源 → 扩展 YouTube 搜索（可选）」填写自己的免费 Key——仅保存在本机浏览器并直连 Google API，不经由本站服务器。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
+要扩充内置索引，请编辑 [songbook.json](frontend/room/songbook.json)，添加歌手、歌名、别名和平台编号。只提交公开元数据，勿提交个人凭据、临时播放地址或未经授权的媒体。在线目录还包括 [VocaDB](https://vocadb.net/)、[Karaoke Nerds](https://karaokenerds.com/) 和维基百科歌曲页面中的公开视频信息。可选的 YouTube Data API 查询读取服务端的 `YOUTUBE_API_KEY`（模板见 [env.example](env.example)）。服务端会对 YouTube 搜索结果按规范化关键词缓存，并在触发配额上限时短暂熔断以节省每日免费额度。房主也可以直接在网页端「房间设置 → 音乐来源 → 扩展 YouTube 搜索（可选）」填写自己的免费 Key——仅保存在本机浏览器并直连 Google API，不经由本站服务器。可选的 Apple Music（MusicKit JS）支持读取服务端环境变量 `APPLE_TEAM_ID`、`APPLE_KEY_ID` 和 `APPLE_PRIVATE_KEY` 动态签发短期 Developer Token，绝不将私钥下发至浏览器。
 
 ### 扩展 YouTube 搜索：加与不加 `YOUTUBE_API_KEY` 的区别
 

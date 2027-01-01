@@ -19,10 +19,13 @@ test('share text becomes a canonical ID and drops tracking and playlist paramete
   assert.equal(track.id, bv)
   assert.equal(track.title, '示例')
   assert.equal(parseShare('https://b23.tv/example?abc').short, 'example')
-  assert.equal(parseShare('https://www.jamendo.com/track/1234/example').id, 'jm:1234')
+  assert.equal(parseShare('https://www.jamendo.com/track/1234/example'), undefined)
+  assert.equal(parseShare('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT'), undefined)
   assert.equal(frameURL(yt, 'https://example.org', 12.2).searchParams.get('start'), '12')
   assert.throws(() => frameURL(bv, 'https://example.org'))
   assert.throws(() => frameURL('qq:TestVideo01', 'https://example.org'))
+  assert.throws(() => frameURL('jm:1234', 'https://example.org'))
+  assert.throws(() => frameURL('sp:4cOdK2wGLETKBW3PvgPWqT', 'https://example.org'))
   assert.equal(frameURL(yt, 'https://example.org').searchParams.get('autoplay'), '1')
   assert.equal(media(yt, 'a\u202eb\n').title, 'a b')
 })
@@ -53,7 +56,8 @@ test('untrusted links and malformed identifiers never become iframe sources', ()
   for (const id of [
     'yt:TestVideo01?bad',
     'bv:BV1test00001:0',
-    'jm:122?key',
+    'jm:122',
+    'sp:4cOdK2wGLETKBW3PvgPWqT',
     'https://example.org',
     'yt:TestVideo01:2',
     {},
@@ -73,11 +77,13 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   assert.equal(add('b', yt), '歌曲已在歌单中')
   assert.match(add('b', bv), /自动接歌/)
   assert.equal(add('b', 'qq:TestVideo01'), '未找到歌曲')
+  assert.equal(add('b', 'jm:1234'), '未找到歌曲')
+  assert.equal(add('b', 'sp:4cOdK2wGLETKBW3PvgPWqT'), '未找到歌曲')
   assert.equal(add('b', 'yt:TestVideo02'), undefined)
   assert.equal(add('b', 'yt:notvalid'), '未找到歌曲')
   assert.equal(room.apply('b', { op: 'remove', id: room.queue[0].seq }), undefined)
   assert.equal(room.snapshot().tracks.length, 2)
-  for (let i = 1; i <= 24; i++) assert.equal(add('a', 'jm:' + i), undefined)
+  for (let i = 1; i <= 24; i++) assert.equal(add('a', 'am:' + i), undefined)
   assert.match(add('b', 'yt:TestVideo02'), /24/)
   assert.equal(add('b', 'original'), undefined)
   const restored = new Room()
@@ -87,16 +93,18 @@ test('mixed queue is serialized, bounded, restored without URLs and pruned', () 
   assert.equal(restored.queue.length, 25)
   assert.deepEqual(restored.snapshot().tracks, room.tracks)
 })
-test('retired videos are dropped from the current song, queue, history and saved media', () => {
+test('retired sources (qq, jm, sp) are dropped from the current song, queue, history and saved media', () => {
   const room = new Room()
   const retired = { id: 'qq:TestVideo01' }
+  const retiredJm = { id: 'jm:123' }
+  const retiredSp = { id: 'sp:4cOdK2wGLETKBW3PvgPWqT' }
   const next = { id: yt }
-  const last = { id: 'jm:123' }
+  const last = { id: 'am:123' }
   room.restore({
     current: retired,
-    queue: [next, retired, last],
-    history: [retired, last],
-    media: [retired, next, last],
+    queue: [next, retired, retiredJm, retiredSp, last],
+    history: [retired, retiredJm, retiredSp, last],
+    media: [retired, retiredJm, retiredSp, next, last],
   })
   assert.equal(room.current.id, yt)
   assert.deepEqual(
@@ -107,11 +115,12 @@ test('retired videos are dropped from the current song, queue, history and saved
     room.history.map((t) => t.id),
     [last.id]
   )
-  assert.ok(!room.snapshot().tracks.some((t) => t.id === retired.id))
+  assert.ok(
+    !room.snapshot().tracks.some((t) => [retired.id, retiredJm.id, retiredSp.id].includes(t.id))
+  )
 })
 test('metadata endpoints only address approved hosts, never follow arbitrary redirects or expose credentials', async (t) => {
   const req = (path, env = {}) => mediaRequest(new Request('https://example.org/api/' + path), env)
-  const env = { JAMENDO_CLIENT_ID: 'test-credential' }
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(options.redirect, 'manual')
     if (url === 'https://b23.tv/test')
@@ -119,27 +128,11 @@ test('metadata endpoints only address approved hosts, never follow arbitrary red
     if (url === 'https://b23.tv/fake') return Response.redirect('https://example.org/bad')
     if (url.startsWith('https://www.youtube.com/oembed?'))
       return Response.json({ title: '测试', html: 'unsafe' })
-    assert.ok(url.startsWith('https://api.jamendo.com/v3.0/tracks/?'))
-    const audio = [
-      'https://cdn.jamendo.com/mock',
-      'https://example.org/bad',
-      'https://cdn.jamendo.com/mock?client_id=test-credential',
-    ]
-    return Response.json({
-      headers: { status: 'success' },
-      results: audio.map((audio, i) => ({
-        id: String(i + 1),
-        audio,
-        name: 'Demo',
-        artist_name: 'Artist',
-      })),
-    })
+    throw Error('unexpected fetch: ' + url)
   })
   assert.deepEqual(await (await req('sources')).json(), {
-    jamendo: false,
     youtube: false,
     apple: false,
-    spotify: false,
   })
   assert.equal((await req('apple/token')).status, 404)
   assert.equal((await req('spotify/config')).status, 404)
@@ -149,14 +142,6 @@ test('metadata endpoints only address approved hosts, never follow arbitrary red
   assert.deepEqual(await (await req('title?id=' + yt)).json(), { title: '测试' })
   assert.deepEqual(await (await req('b23?code=test')).json(), { id: bv })
   assert.equal((await req('b23?code=fake')).status, 404)
-  const results = await (await req('jamendo?q=demo', env)).json()
-  assert.equal(results.tracks.length, 3)
-  assert.ok(!JSON.stringify(results).includes('stream'))
-  for (const id of [1, 2, 3]) {
-    const body = await (await req('jamendo?id=jm:' + id, env)).json()
-    assert.equal(body.tracks.length, id === 1 ? 1 : 0)
-    assert.ok(!JSON.stringify(body).includes('test-credential'))
-  }
 })
 
 test('unsupported videos disappear from restored playback, queue, history and tracks', () => {
@@ -174,38 +159,4 @@ test('unsupported videos disappear from restored playback, queue, history and tr
     room.tracks.map((t) => t.id),
     [yt]
   )
-})
-
-test('combined search keeps Jamendo metadata when one variant fails and never exposes stream URLs', async (t) => {
-  const terms = []
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const target = new URL(url)
-    assert.equal(target.hostname, 'api.jamendo.com')
-    const term = target.searchParams.get('search')
-    terms.push(term)
-    if (term === 'Song karaoke') return new Response(null, { status: 503 })
-    return Response.json({
-      headers: { status: 'success' },
-      results: [
-        { id: '42', name: 'Song', artist_name: 'Demo', audio: 'https://cdn.jamendo.com/mock' },
-      ],
-    })
-  })
-  const response = await mediaRequest(
-    new Request('https://example.org/api/search', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: 'Song', enabled: ['jm'] }),
-    }),
-    { JAMENDO_CLIENT_ID: 'fixture' }
-  )
-  assert.equal(response.status, 200)
-  const body = await response.json()
-  assert.deepEqual(terms, ['Song', 'Song karaoke'])
-  assert.equal(body.partial, true)
-  assert.deepEqual(
-    body.tracks.map((track) => track.id),
-    ['jm:42']
-  )
-  assert.ok(!JSON.stringify(body).includes('cdn.jamendo.com'))
 })

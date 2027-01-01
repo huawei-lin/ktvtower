@@ -81,7 +81,6 @@ const readTemplate = async (path) => (await readFile(path, 'utf8')).replace('./b
 const homeTemplate = (await readTemplate('frontend/home/index.html'))
   .replace('./youtube.png', await inlinePng('frontend/home/youtube.png'))
   .replace('./apple-music.png', await inlinePng('frontend/home/apple-music.png'))
-  .replace('./spotify.png', await inlinePng('frontend/home/spotify.png'))
 const stage = await readFile('frontend/room/stage.html', 'utf8')
 const template = await readTemplate('frontend/index.html')
 const shell = hostCheckShell(
@@ -253,59 +252,6 @@ await writeFile(
 )
 await writeFile('dist/llms.txt', llmsTxt(site))
 await cp('frontend/guide/images', 'dist/guide', { recursive: true })
-
-const spotifyCb = (
-  await build({
-    entryPoints: ['frontend/spotify-callback.js'],
-    charset: 'utf8',
-    bundle: true,
-    format: 'esm',
-    outdir: 'dist',
-    entryNames: 'spotify-callback-[hash]',
-    minify: true,
-    platform: 'browser',
-    target: 'es2022',
-    legalComments: 'inline',
-    write: false,
-  })
-).outputFiles[0]
-const spotifyCbScript = basename(spotifyCb.path)
-await writeFile('dist/' + spotifyCbScript, spotifyCb.contents)
-await writeFile(
-  'dist' + routes.spotifyCallback + '.html',
-  `<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="referrer" content="no-referrer" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-    />
-    <title>Spotify · KTV Tower</title>
-    <style>
-      body {
-        margin: 0;
-        min-height: 100dvh;
-        display: grid;
-        place-items: center;
-        background: #0e0c21;
-        color: #f7f5ff;
-        font: 15px/1.6 system-ui, sans-serif;
-        padding: 24px;
-        text-align: center;
-      }
-    </style>
-  </head>
-  <body>
-    <p>已完成授权，可关闭此窗口。<br />Authorization finished. You may close this window.</p>
-    <script type="module" src="./${spotifyCbScript}"></script>
-  </body>
-</html>
-`
-)
 
 await cp('LICENSE', 'dist/LICENSE.txt')
 await cp('public/music', 'dist/music', { recursive: true })

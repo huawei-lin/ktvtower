@@ -100,7 +100,7 @@ test('the host shares preset results across phones for one hour and respects sea
   time++
   await query('晴天')
   await query('晴天', true)
-  await query('晴天', false, ['yt', 'jm'])
+  await query('晴天', false, ['yt', 'am'])
   await query('晴天', false, ['yt'], 'us')
   await query('晴天', false, ['yt'], 'cn', 'en')
   assert.equal(requests, 6)
@@ -114,7 +114,7 @@ test('the host shares preset results across phones for one hour and respects sea
 test('failed, partial, cancelled and empty searches never replace a later successful result', async (t) => {
   stopSearches()
   t.after(stopSearches)
-  const tracks = [{ id: 'jm:12', title: '测试' }]
+  const tracks = [{ id: 'am:12', title: '测试' }]
   const replies = []
   const sender = () => searchFor({ send: (m) => replies.push(m) }, () => {})
   const request = { id: 1, q: '周杰伦' }
@@ -133,14 +133,14 @@ test('failed, partial, cancelled and empty searches never replace a later succes
         return Response.json({ tracks })
     }
   })
-  for (let i = 0; i < 4; i++) await sender().run(request, ['jm'])
+  for (let i = 0; i < 4; i++) await sender().run(request, ['am'])
   const phone = sender()
-  const pending = phone.run(request, ['jm'])
+  const pending = phone.run(request, ['am'])
   phone.cancel()
   await pending
   assert.equal(replies.length, 4)
   assert.ok(replies[0].limited && replies[1].partial && replies[2].partial)
-  for (let i = 0; i < 2; i++) await sender().run(request, ['jm'])
+  for (let i = 0; i < 2; i++) await sender().run(request, ['am'])
   assert.equal(calls, 6)
   assert.equal(replies.at(-1).partial, false)
 })

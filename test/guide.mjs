@@ -16,7 +16,7 @@ try {
   const homePage = await homeCtx.newPage()
   await observe(homePage)
   await mockArt(homePage)
-  let sourceFlags = { apple: true, jamendo: true, spotify: true }
+  let sourceFlags = { apple: true }
   await homePage.route('**/api/sources', (route) =>
     route.fulfill({
       status: 200,
@@ -27,8 +27,7 @@ try {
   await homePage.goto(site)
   await homePage.waitForSelector('#homeYoutube:visible')
   await homePage.waitForSelector('#homeApple:visible')
-  await homePage.waitForSelector('#homeSpotify:visible')
-  await homePage.waitForSelector('#homeJamendo:visible')
+  assert.equal(await homePage.locator('#homeSpotify,#homeJamendo').count(), 0)
   assert.ok(
     await homePage.evaluate(() =>
       [...document.querySelectorAll('.supportedMusic img')].every(
@@ -44,24 +43,20 @@ try {
   )
   await homePage.goto(new URL('/en', site).href)
   await homePage.waitForSelector('#homeApple:visible')
-  await homePage.waitForSelector('#homeSpotify:visible')
-  assert.match(await homePage.textContent('#homeApple'), /Subscription required/)
-  assert.match(await homePage.textContent('#homeSpotify'), /Premium required/)
-  sourceFlags = { apple: false, jamendo: false, spotify: false }
+  assert.equal((await homePage.textContent('#homeApple')).trim(), 'Apple Music')
+  sourceFlags = { apple: false }
   await homePage.goto(site)
   await homePage.waitForSelector('#homeYoutube:visible')
   await homePage.waitForTimeout(200)
   assert.equal(await homePage.isVisible('#homeApple'), false)
-  assert.equal(await homePage.isVisible('#homeSpotify'), false)
-  assert.equal(await homePage.isVisible('#homeJamendo'), false)
   await homeCtx.close()
 
   // 2. Guide page works completely without JavaScript.
   const noJsCtx = await browser.newContext({ ignoreHTTPSErrors: true, javaScriptEnabled: false })
   const noJsPage = await noJsCtx.newPage()
   await noJsPage.goto(new URL('/music-guide', site).href)
-  assert.equal(await noJsPage.locator('.platformCard').count(), 4)
-  for (const id of ['youtube', 'apple', 'jamendo', 'spotify']) {
+  assert.equal(await noJsPage.locator('.platformCard').count(), 2)
+  for (const id of ['youtube', 'apple']) {
     assert.ok((await noJsPage.textContent('#prompt-' + id)).length > 40, id)
   }
   const llmsResp = await noJsPage.request.get(new URL('/llms.txt', site).href)
@@ -77,9 +72,9 @@ try {
   const guideCtx = await browser.newContext({ ignoreHTTPSErrors: true })
   const guide = await guideCtx.newPage()
   await observe(guide)
-  await guide.goto(new URL('/music-guide#spotify', site).href)
-  assert.equal(await guide.getAttribute('[data-guide-nav="spotify"]', 'aria-current'), 'location')
-  assert.equal(await guide.getAttribute('#guideLangSwitch', 'href'), '/music-guide-en#spotify')
+  await guide.goto(new URL('/music-guide#apple', site).href)
+  assert.equal(await guide.getAttribute('[data-guide-nav="apple"]', 'aria-current'), 'location')
+  assert.equal(await guide.getAttribute('#guideLangSwitch', 'href'), '/music-guide-en#apple')
 
   // Clipboard success path
   await guide.evaluate(() => {
@@ -93,16 +88,16 @@ try {
       },
     })
   })
-  const spotifyCopy = guide.getByRole('button', { name: '复制提示词 · Spotify' })
-  await spotifyCopy.focus()
+  const appleCopy = guide.getByRole('button', { name: '复制提示词 · Apple Music' })
+  await appleCopy.focus()
   await guide.keyboard.press('Enter')
-  await guide.locator('#status-spotify:visible').waitFor()
+  await guide.locator('#status-apple:visible').waitFor()
   const copiedText = await guide.evaluate(() => window.__copied)
-  assert.match(copiedText, /Spotify Developer Dashboard/)
+  assert.match(copiedText, /Apple Music/)
   assert.doesNotMatch(copiedText, /#r=/)
-  assert.equal(await guide.isVisible('#manual-spotify'), false)
+  assert.equal(await guide.isVisible('#manual-apple'), false)
 
-  // Clipboard failure manual-copy fallback
+  // Clipboard failure manual-copy fallback (switch doc via sidebar first since only one doc renders at a time)
   await guide.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -113,6 +108,11 @@ try {
       },
     })
   })
+  assert.equal(await guide.isVisible('#youtube'), false)
+  assert.equal(await guide.isVisible('#apple'), true)
+  await guide.click('[data-guide-nav="youtube"]')
+  await guide.waitForSelector('#youtube:visible')
+  assert.equal(await guide.isVisible('#apple'), false)
   await guide.getByRole('button', { name: '复制提示词 · YouTube MV' }).click()
   await guide.locator('#manual-youtube:visible textarea').waitFor()
   assert.ok(
@@ -122,10 +122,12 @@ try {
   )
   assert.match(await guide.inputValue('#manual-youtube textarea'), /YouTube Data API v3/)
 
-  // Language switch preserves active platform anchor
+  // Next-doc pager switches to Apple Music and language switch preserves active platform anchor
+  await guide.click('[data-guide-pager="apple"]')
+  await guide.waitForSelector('#apple:visible')
   await guide.click('#guideLangSwitch')
-  await guide.waitForURL(/\/music-guide-en#spotify$/)
-  assert.equal(await guide.getAttribute('[data-guide-nav="spotify"]', 'aria-current'), 'location')
+  await guide.waitForURL(/\/music-guide-en#apple$/)
+  assert.equal(await guide.getAttribute('[data-guide-nav="apple"]', 'aria-current'), 'location')
   assert.match(await guide.textContent('h1'), /Music Platform Guide/)
 
   // Check responsive viewports in both languages
@@ -137,7 +139,7 @@ try {
     for (const [width, height] of sizes) {
       await guide.setViewportSize({ width, height })
       const metrics = await guide.evaluate(async () => {
-        const imgs = [...document.querySelectorAll('.stepFigure img')]
+        const imgs = [...document.querySelectorAll('.platformCard:not([hidden]) .stepFigure img')]
         for (const img of imgs) img.loading = 'eager'
         await Promise.all(
           imgs.map((img) =>
@@ -148,14 +150,24 @@ try {
                 })
           )
         )
-        const controls = [...document.querySelectorAll('.navList a, .copyBtn, .officialLinks a')]
+        const controls = [
+          ...document.querySelectorAll(
+            '.navList a, .platformCard:not([hidden]) .copyBtn, .platformCard:not([hidden]) .officialLinks a, .platformCard:not([hidden]) .docPager a'
+          ),
+        ]
         const minTarget = Math.min(...controls.map((el) => el.getBoundingClientRect().height))
         const allImagesOk = imgs.every((img) => img.complete && img.naturalWidth > 0)
+        const visibleCards = document.querySelectorAll('.platformCard:not([hidden])').length
+        const active = document.querySelector('.platformCard:not([hidden])')
+        const officialRect = active.querySelector('.officialLinks').getBoundingClientRect()
+        const promptRect = active.querySelector('.promptCard').getBoundingClientRect()
         return {
           overflow: document.documentElement.scrollWidth - innerWidth,
           minTarget,
           allImagesOk,
           imageCount: imgs.length,
+          visibleCards,
+          officialPromptGap: promptRect.top - officialRect.bottom,
         }
       })
       assert.ok(
@@ -166,8 +178,13 @@ try {
         metrics.minTarget >= 44,
         `Guide touch target too small on ${label} ${width}x${height}: ${metrics.minTarget}`
       )
+      assert.equal(metrics.visibleCards, 1, `Single doc visible on ${label} ${width}x${height}`)
       assert.ok(
-        metrics.allImagesOk && metrics.imageCount >= 4,
+        metrics.officialPromptGap >= 12,
+        `Official links overlap prompt on ${label} ${width}x${height}: ${metrics.officialPromptGap}`
+      )
+      assert.ok(
+        metrics.allImagesOk && metrics.imageCount >= 1,
         `Guide images on ${label} ${width}x${height}`
       )
       if (label === 'zh' && width === 1280)
