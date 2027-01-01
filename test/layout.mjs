@@ -322,6 +322,48 @@ try {
     await mobile.waitForSelector('#homeHint.phoneHint:visible')
     await mobile.close()
   }
+  // iPad mini (744x1133) and unfolded foldables (680x840) can create rooms;
+  // folded foldables (360x840) remain blocked until unfolded.
+  const tablet = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 744, height: 1133 },
+    ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
+  })
+  await mockArt(tablet)
+  await tablet.goto(url)
+  assert.equal(await tablet.locator('#homeHint.phoneHint').count(), 0)
+  await tablet.click('#createRoom')
+  await tablet.waitForSelector('#roomNumber:visible')
+  await tablet.click('#settings')
+  await tablet.click('#end')
+  await tablet.click('#returnHome')
+  await tablet.waitForSelector('#createRoom:visible')
+  await tablet.close()
+
+  const foldable = await browser.newPage({
+    userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/132.0 Mobile Safari/537.36',
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 360, height: 840 },
+    ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
+  })
+  await mockArt(foldable)
+  await foldable.goto(url)
+  await foldable.waitForSelector('#homeHint.phoneHint:visible')
+  await foldable.locator('#createRoom').tap()
+  await foldable.locator('#homeHint strong').waitFor()
+  await foldable.setViewportSize({ width: 680, height: 840 })
+  await foldable.waitForFunction(() => !document.querySelector('#homeHint.phoneHint'))
+  await foldable.locator('#createRoom').tap()
+  await foldable.waitForSelector('#roomNumber:visible')
+  await foldable.click('#settings')
+  await foldable.click('#end')
+  await foldable.click('#returnHome')
+  await foldable.waitForSelector('#createRoom:visible')
+  await foldable.close()
   await p.setViewportSize({ width: 320, height: 568 })
   await p.click('#createRoom')
   await p.waitForSelector('#roomNumber:visible')

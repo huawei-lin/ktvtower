@@ -560,6 +560,98 @@ try {
   await host.click('#returnHome')
   await a.getByText('房间已结束').waitFor()
   assert.ok(await a.evaluate(() => !sessionStorage.getItem('ktvtower.guest.v1')))
+
+  // Same-machine cross-browser isolation + real Durable Object zombie-host eviction
+  const browserA = await device()
+  const browserB = await device()
+  await browserA.goto(url)
+  await browserA.click('#createRoom')
+  const inviteA = await invite(browserA)
+  await browserB.goto(url)
+  await browserB.click('#createRoom')
+  const inviteB = await invite(browserB)
+  assert.notEqual(inviteA, inviteB, 'two browsers on the same machine run isolated rooms')
+  const roomA = inviteA.split('#r=')[1].slice(0, 32)
+
+  // Live host in browserA stays protected against a conflicting host upgrade (409)
+  const liveProtected = await browserB.evaluate(
+    (room) =>
+      new Promise((resolve) => {
+        const wsUrl = new URL('/pair/' + room + '/host', location.origin)
+        wsUrl.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+        const ws = new WebSocket(wsUrl)
+        ws.onopen = () => {
+          ws.close()
+          resolve(false)
+        }
+        ws.onerror = () => resolve(true)
+      }),
+    roomA
+  )
+  assert.equal(liveProtected, true, 'live host socket rejects competing host connection')
+  assert.equal(await browserA.isVisible('#pinCode'), true)
+
+  // Unresponsive zombie host socket is evicted ~2s after server liveness probe
+  const zombieResult = await browserB.evaluate(async () => {
+    const room = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, '0')
+    ).join('')
+    const wsUrl = new URL('/pair/' + room + '/host', location.origin)
+    wsUrl.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const connect = () =>
+      new Promise((resolve) => {
+        const ws = new WebSocket(wsUrl)
+        ws.onopen = () => resolve({ ok: true, ws })
+        ws.onerror = () => resolve({ ok: false })
+      })
+    const first = await connect()
+    if (!first.ok) return { step: 'first' }
+    let probed = false
+    first.ws.onmessage = (e) => {
+      if (e.data === 'probe') probed = true
+    }
+    const triggerProbe = await connect()
+    await new Promise((r) => setTimeout(r, 2200))
+    const recovered = await connect()
+    let recoveredPong = false
+    if (recovered.ok) {
+      recoveredPong = await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(false), 2000)
+        recovered.ws.onmessage = (e) => {
+          if (e.data === 'pong') {
+            clearTimeout(timer)
+            resolve(true)
+          }
+        }
+        recovered.ws.send('ping')
+      })
+    }
+    const zombieNotOpen = first.ws.readyState !== 1
+    if (recovered.ok) recovered.ws.close()
+    first.ws.close()
+    return {
+      firstOk: first.ok,
+      triggerRejected: !triggerProbe.ok,
+      probed,
+      recoveredOk: recovered.ok,
+      recoveredPong,
+      zombieNotOpen,
+    }
+  })
+  assert.deepEqual(zombieResult, {
+    firstOk: true,
+    triggerRejected: true,
+    probed: true,
+    recoveredOk: true,
+    recoveredPong: true,
+    zombieNotOpen: true,
+  })
+  for (const page of [browserA, browserB]) {
+    await page.click('#settings')
+    await page.click('#end')
+    await page.click('#returnHome')
+  }
+  console.log('Passed: cross-browser isolation and live Durable Object zombie-host eviction')
 } finally {
   await browser.close()
 }

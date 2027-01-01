@@ -31,16 +31,24 @@ const copy = {
 
 export const hostCheckEnabled = () => document.body.hasAttribute('data-host-check')
 let renewal = 0
-export function renewHost(room) {
-  if (!renewal || Date.now() < renewal) return
+export function renewHost(room, force = false) {
+  if (force) {
+    if (!hostCheckEnabled()) return
+  } else if (!renewal || Date.now() < renewal) {
+    return
+  }
   // Only renew an existing grant during automatic reconnects. A failed
   // network probe must not spend a new room allowance or interrupt a song.
   return requestPass(room, '', true)
     .then((result) => {
-      if (result.allowed) renewal = Date.now() + hostPassSeconds * 500
-      return result.allowed
+      if (result.allowed) {
+        renewal = Date.now() + hostPassSeconds * 500
+        return 'allowed'
+      }
+      if (result.denied) return 'denied'
+      return 'retry'
     })
-    .catch(() => false)
+    .catch(() => 'retry')
 }
 
 // Load only after a challenge. A failed or timed out download must be retryable.
@@ -137,10 +145,11 @@ async function requestPass(room, token, renew = false) {
     return {
       minutes: Math.max(1, Math.ceil(Number(response.headers.get('Retry-After')) / 60) || 1),
     }
-  const data = await response.json()
+  const data = await response.json().catch(() => ({}))
   if (response.ok && data.allowed === true) return { allowed: true }
   if (response.status === 403 && data.sitekey && data.binding)
     return { sitekey: data.sitekey, binding: data.binding }
+  if (response.status === 403) return { denied: true }
   return {}
 }
 

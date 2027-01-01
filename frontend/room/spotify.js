@@ -281,6 +281,17 @@ export function createSpotify() {
       })
       sdkPlayer = player
       deviceId = id
+      player.addListener('not_ready', ({ device_id }) => {
+        if (deviceId === device_id) deviceId = ''
+        if (sdkPlayer === player) {
+          sdkPlayer = null
+          try {
+            player.disconnect?.()
+          } catch {
+            // Ignore disconnect errors when the device already went offline.
+          }
+        }
+      })
       return { sdkPlayer, deviceId }
     })().finally(() => {
       deviceConnecting = null
@@ -486,8 +497,32 @@ export function createSpotify() {
         didEnd = false,
         reportedPlay = false,
         manualPause = false,
+        transferred = false,
         lastSyncAt = performance.now(),
         basePosition = startAt || 0
+
+      async function startOnDevice(posSec) {
+        const targetDevice = deviceId || activeDevice
+        const response = await apiFetch(
+          '/me/player/play?' + new URLSearchParams({ device_id: targetDevice }),
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(10000),
+            body: JSON.stringify({
+              uris: [trackUri],
+              position_ms: Math.max(0, Math.round((posSec || 0) * 1000)),
+            }),
+          }
+        )
+        if (!response.ok && response.status !== 204) {
+          throw Error(
+            response.status === 403
+              ? '需要有效的 Spotify Premium 订阅才能完整播放'
+              : 'Spotify 曲目播放失败，请切歌或重试'
+          )
+        }
+      }
 
       const player = {
         position: startAt || 0,
@@ -499,6 +534,11 @@ export function createSpotify() {
         play() {
           if (closed) return
           manualPause = false
+          if (transferred) {
+            transferred = false
+            startOnDevice(player.position).catch(() => {})
+            return
+          }
           Promise.resolve(device.resume?.()).catch(() => {})
         },
         pause() {
@@ -547,7 +587,18 @@ export function createSpotify() {
       }, 250)
 
       function onState(state) {
-        if (closed || !state) return
+        if (closed) return
+        if (!state) {
+          // Playback moved to another browser or Spotify app on this account.
+          if (playing) {
+            playing = false
+            transferred = true
+            player.paused = true
+            player.notice = '已暂停，可在手机上继续播放'
+            changed()
+          }
+          return
+        }
         const currentTrack = state.track_window?.current_track
         const previousTracks = state.track_window?.previous_tracks || []
         const isCurrent = currentTrack?.uri === trackUri
@@ -629,25 +680,7 @@ export function createSpotify() {
 
       try {
         player.volume(volume)
-        const response = await apiFetch(
-          '/me/player/play?' + new URLSearchParams({ device_id: activeDevice }),
-          {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            signal: AbortSignal.timeout(10000),
-            body: JSON.stringify({
-              uris: [trackUri],
-              position_ms: Math.max(0, Math.round((startAt || 0) * 1000)),
-            }),
-          }
-        )
-        if (!response.ok && response.status !== 204) {
-          throw Error(
-            response.status === 403
-              ? '需要有效的 Spotify Premium 订阅才能完整播放'
-              : 'Spotify 曲目播放失败，请切歌或重试'
-          )
-        }
+        await startOnDevice(startAt)
         return player
       } catch (err) {
         reportEvent('err_sp_play')

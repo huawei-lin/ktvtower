@@ -276,3 +276,221 @@ test('sessionSummary computes host and phone durations, peak phones, and relayed
     messages: 4,
   })
 })
+
+test('host liveness probe evicts zombie sockets while protecting live old/new hosts and active phones', () => {
+  const all = []
+  const ctx = {
+    getWebSockets: (tag) => all.filter((s) => s.readyState === 1 && (!tag || tag === s.role)),
+    getTags: (s) => [s.role],
+  }
+  const connect = (role, failSend = false) => {
+    const socket = {
+      role,
+      readyState: 1,
+      packets: [],
+      send(msg) {
+        if (failSend) throw Error('broken pipe')
+        this.packets.push(msg)
+      },
+      serializeAttachment(v) {
+        this.state = structuredClone(v)
+      },
+      deserializeAttachment() {
+        return structuredClone(this.state)
+      },
+      close(code) {
+        this.closeCode = code
+        this.readyState = 2
+      },
+    }
+    all.push(socket)
+    return socket
+  }
+
+  // Case 1: Live new host replies 'alive' -> protected across retries
+  const liveHost = connect('host')
+  attachHost(liveHost, 1000)
+  assert.equal(admit(ctx, 'host', 5000), 409)
+  assert.deepEqual(liveHost.packets, ['probe'])
+  forward(ctx, liveHost, 'alive', 5050)
+  assert.equal(admit(ctx, 'host', 7500), 409)
+  assert.equal(liveHost.readyState, 1)
+
+  // Case 2: Live legacy host echoes 'probe' -> also protected without closing with 1008
+  assert.equal(admit(ctx, 'host', 9000), 409)
+  assert.deepEqual(liveHost.packets, ['probe', 'probe'])
+  forward(ctx, liveHost, 'probe', 9050)
+  assert.equal(liveHost.readyState, 1)
+  assert.equal(admit(ctx, 'host', 11500), 409)
+  assert.equal(liveHost.readyState, 1)
+
+  // Case 3: Zombie host ignores probe -> evicted >= 2s later; paired phone stays open, pending guest closes
+  const pairedId = random(12)
+  const pairedGuest = connect(pairedId)
+  forward(ctx, pairedGuest, 'offer', 12000)
+  const pairedUp = connect('up-' + pairedId)
+  assert.equal(forward(ctx, liveHost, '+' + pairedId + 'ans', 12000), 'paired')
+
+  const pendingId = random(12)
+  const pendingGuest = connect(pendingId)
+  forward(ctx, pendingGuest, 'offer', 12500)
+
+  assert.equal(admit(ctx, 'host', 13000), 409)
+  assert.equal(admit(ctx, 'host', 14500), 409)
+  assert.equal(liveHost.readyState, 1)
+  assert.equal(admit(ctx, 'host', 15000), 0)
+  assert.equal(liveHost.readyState, 2)
+  assert.equal(pendingGuest.readyState, 2)
+  assert.equal(pairedGuest.readyState, 1)
+  assert.equal(pairedUp.readyState, 1)
+
+  // Case 4: Host whose send('probe') throws immediately is evicted on the first attempt
+  const brokenHost = connect('host', true)
+  attachHost(brokenHost, 16000)
+  assert.equal(admit(ctx, 'host', 17000), 0)
+  assert.equal(brokenHost.readyState, 2)
+})
+
+test('aborted phone handshake immediately releases unpaired up- relay socket', () => {
+  const all = []
+  const ctx = {
+    getWebSockets: (tag) => all.filter((s) => s.readyState === 1 && (!tag || tag === s.role)),
+    getTags: (s) => [s.role],
+  }
+  const connect = (role) => {
+    const socket = {
+      role,
+      readyState: 1,
+      send() {},
+      serializeAttachment(v) {
+        this.state = structuredClone(v)
+      },
+      deserializeAttachment() {
+        return structuredClone(this.state)
+      },
+      close() {
+        this.readyState = 2
+      },
+    }
+    all.push(socket)
+    return socket
+  }
+  const host = connect('host')
+  attachHost(host, 1000)
+
+  // Guest drops before host finishes replying -> disconnected(guest) closes up-id immediately
+  const id1 = random(12)
+  const g1 = connect(id1)
+  forward(ctx, g1, 'offer', 1100)
+  const u1 = connect('up-' + id1)
+  g1.close()
+  disconnected(ctx, g1)
+  assert.equal(u1.readyState, 2)
+
+  // Host sends '+' reply after guest already vanished -> forward closes unpaired up-id immediately
+  const id2 = random(12)
+  const g2 = connect(id2)
+  forward(ctx, g2, 'offer', 1200)
+  const u2 = connect('up-' + id2)
+  g2.readyState = 3
+  forward(ctx, host, '+' + id2 + 'answer', 1250)
+  assert.equal(u2.readyState, 2)
+})
+
+test('host listener answers server probe, backs off up to 60s, and pauses retries on 403 host-access denial', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const originalWs = globalThis.WebSocket
+  const originalFetch = globalThis.fetch
+  const sockets = []
+  const sent = []
+  let renewCalls = 0
+  let renewStatus = 403
+  globalThis.location = new URL('https://example.org')
+  globalThis.document = Object.assign(new EventTarget(), {
+    body: { hasAttribute: (name) => name === 'data-host-check' },
+  })
+  globalThis.fetch = async (url, init) => {
+    if (url === '/api/host-access') {
+      renewCalls++
+      const body = JSON.parse(init.body)
+      assert.equal(body.renew, true)
+      return new Response(JSON.stringify(renewStatus === 200 ? { allowed: true } : {}), {
+        status: renewStatus,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    throw Error('unexpected fetch: ' + url)
+  }
+  globalThis.WebSocket = class {
+    readyState = 0
+    constructor() {
+      sockets.push(this)
+    }
+    close() {
+      this.readyState = 2
+    }
+    send(data) {
+      sent.push(data)
+    }
+    open() {
+      this.readyState = 1
+      this.onopen()
+    }
+  }
+  t.after(() => {
+    globalThis.WebSocket = originalWs
+    globalThis.fetch = originalFetch
+    delete globalThis.location
+    delete globalThis.document
+  })
+
+  const statuses = []
+  const host = listen(
+    () => {},
+    random(48),
+    (link, reason) => statuses.push({ link, reason })
+  )
+  sockets[0].open()
+  sockets[0].onmessage({ data: 'probe' })
+  assert.deepEqual(sent, ['alive'])
+  t.mock.timers.tick(10 * 60 * 1000)
+  assert.deepEqual(sent, ['alive', 'ping'])
+  sockets[0].onmessage({ data: 'pong' })
+
+  const flush = async () => {
+    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r))
+  }
+
+  // Simulate 3 failed upgrades while host-check is enabled -> single renew check gets 403 -> pauses retries
+  sockets[0].onclose() // attempt 1 -> schedules 500ms
+  t.mock.timers.tick(500)
+  sockets[1].onclose() // attempt 2 -> schedules 1000ms
+  t.mock.timers.tick(1000)
+  sockets[2].onclose() // attempt 3 -> schedules 2000ms
+  t.mock.timers.tick(2000)
+  await flush()
+  assert.equal(renewCalls, 1)
+  assert.equal(statuses.at(-1).reason, 'auth')
+  const countAtPause = sockets.length
+  t.mock.timers.tick(120000)
+  assert.equal(sockets.length, countAtPause)
+
+  // Manual retry resets denial and backs off up to 60s when offline/transient errors persist
+  renewStatus = 200
+  host.retry()
+  await flush()
+  assert.equal(sockets.length, countAtPause + 1)
+  for (const wait of [500, 1000, 2000, 4000, 8000, 16000, 32000]) {
+    sockets.at(-1).onclose()
+    t.mock.timers.tick(wait)
+    await flush()
+  }
+  const beforeCap = sockets.length
+  sockets.at(-1).onclose()
+  t.mock.timers.tick(59000)
+  assert.equal(sockets.length, beforeCap)
+  t.mock.timers.tick(1000)
+  await flush()
+  assert.equal(sockets.length, beforeCap + 1)
+  host.stop()
+})

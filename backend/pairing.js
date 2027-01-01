@@ -33,14 +33,39 @@ export function attachHost(socket, now = Date.now()) {
   socket.serializeAttachment({ openedAt: now, peakPhones: 0, totalPhones: 0, messages: 0 })
 }
 
-export function admit(ctx, role) {
+export function admit(ctx, role, now = Date.now()) {
   const socket = (tag) => findOpen(ctx, tag)
   if (role !== 'host' && !socket('host')) return 404
   if (role.startsWith('up-') && socket(role.slice(3))?.deserializeAttachment() !== true) return 404
   // Allow a few one-shot handshakes to receive an invitation check or
   // encrypted full-room response even when all data paths are in use.
   const sockets = ctx.getWebSockets().filter(open)
-  if (socket(role)) return 409
+  const existing = socket(role)
+  if (existing) {
+    if (role !== 'host') return 409
+    const meta = readMeta(existing)
+    if (!meta) return 409
+    const evictZombie = () => {
+      close(existing, 1001)
+      // Release unpaired pending guests that were waiting on the dead host.
+      for (const other of ctx.getWebSockets())
+        if (other !== existing && open(other) && !active(other)) close(other)
+    }
+    if (meta.probeAt && now - meta.probeAt >= 2000) {
+      evictZombie()
+    } else if (!meta.probeAt && (!meta.aliveAt || now - meta.aliveAt >= 3000)) {
+      try {
+        existing.send('probe')
+        meta.probeAt = now
+        existing.serializeAttachment(meta)
+        return 409
+      } catch {
+        evictZombie()
+      }
+    } else {
+      return 409
+    }
+  }
   if (role.startsWith('up-')) {
     if (sockets.filter((s) => ctx.getTags(s)[0].startsWith('up-')).length >= phoneLimit) return 409
   } else if (role !== 'host') {
@@ -74,12 +99,28 @@ export function forward(ctx, socket, message, now = Date.now()) {
   if (message.length > phonePacketChars) return close(socket, 1009)
   if (role === 'host') {
     if (message === 'ping') return socket.send('pong')
+    // Both new ('alive') and pre-rollout ('probe' echo) live hosts prove liveness.
+    if (message === 'alive' || message === 'probe') {
+      const meta = readMeta(socket)
+      if (meta) {
+        delete meta.probeAt
+        meta.aliveAt = now
+        socket.serializeAttachment(meta)
+      }
+      return
+    }
     const relay = message.startsWith('+')
     const packet = relay ? message.slice(1) : message
     const id = packet.slice(0, 24)
     if (!/^[a-f0-9]{24}$/.test(id)) return close(socket, 1008)
     const guest = find(id)
-    if (guest?.deserializeAttachment() !== true || guest.readyState !== 1) return
+    if (guest?.deserializeAttachment() !== true || guest.readyState !== 1) {
+      if (relay) {
+        const up = find('up-' + id)
+        if (up && !active(up)) close(up)
+      }
+      return
+    }
     if (relay) {
       // Only a host response can promote a one-shot invitation to a data path.
       const up = find('up-' + id)
@@ -189,5 +230,8 @@ export function disconnected(ctx, socket) {
   } else if (active(socket)) {
     const target = role.startsWith('up-') ? role.slice(3) : 'up-' + role
     for (const other of ctx.getWebSockets(target)) close(other)
+  } else if (!role.startsWith('up-')) {
+    // Release an unpaired relay socket immediately if the guest dropped mid-handshake.
+    for (const other of ctx.getWebSockets('up-' + role)) if (!active(other)) close(other)
   }
 }

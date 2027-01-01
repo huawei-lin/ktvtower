@@ -19,8 +19,11 @@ export function listen(register, token, status, seats = new Set()) {
   let ws,
     timer,
     deadline,
+    heartbeat,
     finished = false,
     renewing = false,
+    authDenied = false,
+    attempts = 0,
     delay = 500
   async function respond(packet, connection) {
     if (typeof packet !== 'string') return
@@ -77,11 +80,32 @@ export function listen(register, token, status, seats = new Set()) {
   function resetSocket() {
     clearTimeout(timer)
     clearTimeout(deadline)
+    clearTimeout(heartbeat)
     deadline = undefined
     const old = ws
     ws = undefined
     for (const peer of pending) peer.stop()
     return old
+  }
+  // Low-frequency keepalive refreshes live occupancy metrics and detects silent drops
+  // without touching the 1h inactivity room lease.
+  function scheduleHeartbeat() {
+    clearTimeout(heartbeat)
+    heartbeat = setTimeout(
+      () => {
+        if (finished || !ws || ws.readyState !== 1) return
+        if (deadline === undefined) {
+          deadline = setTimeout(failed, 6000)
+          try {
+            ws.send('ping')
+          } catch {
+            return failed()
+          }
+        }
+        scheduleHeartbeat()
+      },
+      10 * 60 * 1000
+    )
   }
   function failed() {
     if (finished) return
@@ -89,20 +113,26 @@ export function listen(register, token, status, seats = new Set()) {
     const offline = navigator.onLine === false
     status(null, offline ? 'offline' : 'retry')
     if (offline) return
+    attempts++
     timer = setTimeout(start, delay)
-    delay = Math.min(8000, delay * 2)
+    delay = Math.min(60000, delay * 2)
   }
   async function start() {
-    if (finished || ws || renewing) return
+    if (finished || ws || renewing || authDenied) return
     clearTimeout(timer)
     if (navigator.onLine === false) return failed()
-    const renewal = renewHost(room)
+    const renewal = renewHost(room, attempts >= 3)
     if (renewal) {
       renewing = true
-      const ok = await renewal
+      const outcome = await renewal
       renewing = false
       if (finished) return
-      if (!ok) return failed()
+      if (outcome === 'denied') {
+        authDenied = true
+        status(null, 'auth')
+        return
+      }
+      if (outcome !== 'allowed') return failed()
     }
     try {
       ws = socket(room, 'host')
@@ -115,7 +145,10 @@ export function listen(register, token, status, seats = new Set()) {
       if (current !== ws) return current.close()
       clearTimeout(deadline)
       deadline = undefined
+      attempts = 0
+      authDenied = false
       delay = 500
+      scheduleHeartbeat()
       status(url)
     }
     current.onmessage = (e) => {
@@ -123,6 +156,12 @@ export function listen(register, token, status, seats = new Set()) {
       if (e.data === 'pong') {
         clearTimeout(deadline)
         deadline = undefined
+      } else if (e.data === 'probe') {
+        try {
+          current.send('alive')
+        } catch {
+          failed()
+        }
       } else respond(e.data, current)
     }
     current.onclose = () => {
@@ -130,7 +169,7 @@ export function listen(register, token, status, seats = new Set()) {
     }
   }
   function wake() {
-    if (finished || globalThis.document?.hidden) return
+    if (finished || authDenied || globalThis.document?.hidden) return
     if (!ws) return start()
     // A socket can still look open after sleep or switching networks.
     if (ws.readyState !== 1 || deadline !== undefined) return
@@ -148,7 +187,12 @@ export function listen(register, token, status, seats = new Set()) {
   navigator.connection?.addEventListener('change', wake, options)
   start()
   return {
-    retry: start,
+    retry() {
+      authDenied = false
+      attempts = 0
+      delay = 500
+      start()
+    },
     stop(waitForClose = false) {
       finished = true
       events.abort()
