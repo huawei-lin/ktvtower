@@ -175,3 +175,39 @@ test('one-step move, role changes, stale taps, concurrent deletion and playback 
   assert.equal(r.apply('manager', { op: 'remove', id: c.seq }), undefined)
   assert.deepEqual(r.queue, [a])
 })
+
+test('worker publishes incremented control version before dispatching playback control', async () => {
+  const events = []
+  const prevPost = globalThis.postMessage
+  const prevOn = globalThis.onmessage
+  globalThis.postMessage = (msg) => events.push(msg)
+  globalThis.onmessage = null
+  try {
+    await import('../backend/room/worker.js')
+    const send = (data) => globalThis.onmessage({ data })
+    send({ type: 'library', tracks: [{ id: 'a' }], saved: null })
+    send({ type: 'join', peer: 'p1', admin: false })
+    send({ type: 'command', peer: 'p1', cmd: { op: 'name', value: '歌友' } })
+    send({ type: 'command', peer: 'p1', cmd: { op: 'add', id: 'a' } })
+    const latestState = [...events].reverse().find((m) => m.type === 'state')
+    events.length = 0
+    send({
+      type: 'command',
+      peer: 'p1',
+      cmd: {
+        op: 'pause',
+        id: latestState.state.current.seq,
+        control: latestState.state.control,
+      },
+    })
+    assert.deepEqual(
+      events.map((m) => m.type),
+      ['state', 'control']
+    )
+    assert.equal(events[0].state.control, latestState.state.control + 1)
+    assert.equal(events[1].cmd.op, 'pause')
+  } finally {
+    globalThis.postMessage = prevPost
+    globalThis.onmessage = prevOn
+  }
+})

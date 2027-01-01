@@ -14,7 +14,7 @@ export function signature(track) {
   if (!track?.provider || track.rows?.length) return
   const parts = track.title.split(' · ')
   const artist = parts.length > 1 ? parts.pop() : track.artist
-  if (!artist || ['YouTube', 'Jamendo', 'Apple Music'].includes(artist)) return
+  if (!artist || ['YouTube', 'Apple Music'].includes(artist)) return
   const title = editionQuery(parts.join(' · '))
     .title.replace(/[（(【[]\s*[）)】\]]/g, '')
     .trim()

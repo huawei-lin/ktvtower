@@ -2,7 +2,7 @@ import { checkPlaybackLayout, sizes as viewports } from './viewports.mjs'
 import { mockMusicKit } from './music-kit.mjs'
 import { openPlayer, closePlayer, expandControls } from './phone.mjs'
 import { stageRelease, applyRelease } from './release.mjs'
-import { mockCatalog, silence } from './silence.mjs'
+import { mockCatalog } from './silence.mjs'
 import { observe } from './controls.mjs'
 import collections from '../frontend/room/recommendations.json' with { type: 'json' }
 import { chromium } from 'playwright'
@@ -153,46 +153,36 @@ try {
             return holdSearch.then(() => route.fulfill({ json: { tracks } }))
           }
           const tracks =
-            q === '示例'
-              ? [{ id: 'jm:123', title: '示例曲目 · 测试歌手' }]
-              : q === '苹果测试' && enabled.includes('am')
+            q === '苹果测试' && enabled.includes('am')
+              ? [
+                  {
+                    id: 'am:535824738',
+                    title: '苹果测试',
+                    artist: '测试歌手',
+                    duration: 240,
+                    artwork:
+                      'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/aa/160x160bb.jpg',
+                  },
+                ]
+              : q === '综合测试' && enabled.includes('yt')
                 ? [
                     {
-                      id: 'am:535824738',
-                      title: '苹果测试',
+                      id: simulateMissing ? 'yt:TestVideo03' : 'yt:TestVideo01',
+                      title: q,
                       artist: '测试歌手',
-                      duration: 240,
-                      artwork:
-                        'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/aa/160x160bb.jpg',
                     },
                   ]
-                : q === '综合测试' && enabled.includes('yt')
-                  ? [
-                      {
-                        id: simulateMissing ? 'yt:TestVideo03' : 'yt:TestVideo01',
-                        title: q,
-                        artist: '测试歌手',
-                      },
-                    ]
-                  : []
+                : []
           return route.fulfill({ json: { tracks } })
         }
         if (target.pathname === '/api/title') return route.fulfill({ json: { title: '测试 MV' } })
         if (target.pathname === '/api/b23')
           return route.fulfill({ json: { id: 'bv:BV1test00001:2' } })
         if (target.pathname === '/api/sources')
-          return route.fulfill({ json: { jamendo: true, apple: true } })
+          return route.fulfill({ json: { youtube: false, apple: true } })
         if (target.pathname === '/api/apple/token') {
           if (p !== host) errors.push('only host should request apple token')
           return route.fulfill({ json: { token: 'mock-dev-token', expires: Date.now() + 3600000 } })
-        }
-        if (target.pathname === '/api/jamendo') {
-          const track = { id: 'jm:123', title: '示例曲目 · 测试歌手' }
-          if (target.searchParams.has('id')) {
-            if (p !== host) errors.push('only host should request playback')
-            track.stream = 'https://test.jamendo.com/sample.mp3'
-          }
-          return route.fulfill({ json: { tracks: [track] } })
         }
         return route.continue()
       }
@@ -253,8 +243,6 @@ try {
           body: fake,
         })
       }
-      if (target.href === 'https://test.jamendo.com/sample.mp3')
-        return route.fulfill({ ...silence() })
       return route.abort()
     })
   await mockCatalog(host)
@@ -602,11 +590,9 @@ try {
   await host.click('#settings')
   assert.equal(await host.locator('#lxPlay,#lxSite').count(), 0)
   assert.equal(await host.textContent('#line'), '等待点歌')
-  assert.equal(await host.locator('#sourceQQ').count(), 0)
-  for (const selector of ['#sourceJM', '#sourceYT']) {
-    await host.uncheck(selector)
-    await host.check(selector)
-  }
+  assert.equal(await host.locator('#sourceQQ,#sourceJM,#sourceSP').count(), 0)
+  await host.uncheck('#sourceYT')
+  await host.check('#sourceYT')
   await phone.click('#pick')
   await host.uncheck('#sourceYT')
   await phone.waitForFunction(
@@ -1014,27 +1000,17 @@ try {
   await phone.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('已点 2').waitFor()
   await phone.click('[data-mode=all]')
-  await phone.fill('#search', '示例')
-  await phone.click('#onlineSearch')
-  await phone
-    .context()
-    .route('https://www.jamendo.com/track/**', (r) => r.fulfill({ body: 'licence' }))
-  const [licence] = await Promise.all([phone.waitForEvent('popup'), phone.click('#songs a')])
-  assert.equal(new URL(licence.url()).pathname, '/track/123')
-  await licence.close()
-  await phone.getByRole('button', { name: /点歌 示例曲目/ }).click()
-  await phone.getByText('已点 3').waitFor()
   await phone.fill('#search', '综合测试')
   await phone.press('#search', 'Enter')
   await phone.getByRole('button', { name: /点歌 综合测试 · 测试歌手 .*YouTube/ }).click()
-  await phone.getByText('已点 4').waitFor()
+  await phone.getByText('已点 3').waitFor()
   await host.click('#settings')
   await host.uncheck('#sourceYT')
   await host.click('#close')
   await phone.waitForFunction(
     () => !document.querySelector('#songs').textContent.includes('YouTube')
   )
-  await phone.getByText('已点 4').waitFor()
+  await phone.getByText('已点 3').waitFor()
   const originalFrame = await host.locator('#videoFrame iframe').elementHandle()
   await host.click('#settings')
   await host.click('#roomEn')
@@ -1201,7 +1177,7 @@ try {
   )
   await phone.fill('#search', '')
   await phone.getByRole('button', { name: '点歌 测试甲' }).click()
-  await phone.getByText('已点 5').waitFor()
+  await phone.getByText('已点 4').waitFor()
   await host.reload()
   await host.waitForSelector('#hint:visible')
   assert.equal(await host.locator('iframe').count(), 0)
@@ -1273,20 +1249,11 @@ try {
   await host.locator('#title').filter({ hasText: '测试乙' }).waitFor()
   assert.equal(await host.locator('iframe').count(), 0)
   await host.waitForSelector('#lyricBox:visible')
-  await host.waitForTimeout(950)
-  await host.click('#settings')
-  await host.click('#localSkip')
-  await host.locator('#title').filter({ hasText: '示例曲目' }).waitFor()
-  await host.waitForFunction(() => document.querySelector('audio').currentTime > 0)
-  assert.equal(
-    await host.evaluate(() => localStorage.getItem('ktvtower.host.v1').includes('sample.mp3')),
-    false
-  )
   await host.click('#settings')
   assert.equal(await host.isChecked('#sourceYT'), false)
   assert.ok(await host.isHidden('#allowInteractions'))
   await openPlayer(phone)
-  await phone.locator('#mobileSong').filter({ hasText: '示例曲目' }).waitFor()
+  await phone.locator('#mobileSong').filter({ hasText: '测试乙' }).waitFor()
   assert.ok(await phone.isHidden('#interactions'))
   await closePlayer(phone)
   await host.waitForTimeout(950)
@@ -1663,7 +1630,7 @@ try {
   )
   assert.deepEqual(errors, [])
   console.log(
-    'Passed: mobile MV queue, simulated YouTube controls, room restore, automatic YouTube transitions and return to lyrics, optional simulated Jamendo and Apple Music'
+    'Passed: mobile MV queue, simulated YouTube controls, room restore, automatic YouTube transitions and return to lyrics, and optional simulated Apple Music'
   )
 } finally {
   for (const b of browsers) await b.close()

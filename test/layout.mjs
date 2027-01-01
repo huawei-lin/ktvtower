@@ -483,7 +483,7 @@ try {
   )
   assert.match(
     await p.textContent('#platforms'),
-    /YouTube API Key、Apple Music 与 Spotify 登录信息仅保存在本机浏览器/
+    /YouTube API Key 与 Apple Music 登录信息仅保存在本机浏览器/
   )
   await p.click('#ytKeySummary')
   await p.fill('#ytKey', 'short')

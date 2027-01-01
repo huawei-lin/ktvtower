@@ -64,7 +64,6 @@ export function roomSettings(hasTrack) {
           </div>
         </details>
       </div>
-      <label hidden class="bar">Jamendo<input type="checkbox" id="sourceJM" value="jm" /></label>
       <div hidden id="appleBlock" class="sourceBlock">
         <div id="appleRow" class="bar appleRow">
           <div class="appleInfo">
@@ -89,22 +88,8 @@ export function roomSettings(hasTrack) {
           <button id="appleLogout" class="secondary">退出 Apple Music</button>
         </div>
       </div>
-      <div hidden id="spotifyBlock" class="sourceBlock">
-        <div id="spotifyRow" class="bar appleRow">
-          <div class="appleInfo">
-            <label class="appleLabel"
-              >Spotify<input type="checkbox" id="sourceSP" value="sp"
-            /></label>
-            <small id="spotifyStatus" role="status" class="help"></small>
-          </div>
-          <button id="spotifyLogin" class="secondary appleInlineBtn">登录</button>
-        </div>
-        <div id="spotifyActions" hidden class="actions">
-          <button id="spotifyLogout" class="secondary">退出 Spotify</button>
-        </div>
-      </div>
       <p class="help privacyNote">
-        YouTube API Key、Apple Music 与 Spotify
+        YouTube API Key 与 Apple Music
         登录信息仅保存在本机浏览器，不上传服务器，也不会同步给房间内手机；仅用于搜歌与本机播放，不读取个人歌单、资料库或听歌偏好。
       </p>
     </section>
@@ -157,8 +142,7 @@ export function roomSettings(hasTrack) {
         ><span
           ><span id="allowInteractionsTitle">允许互动</span>
           <small class="help" id="interactionsHint"
-            >仅限 Apple Music 与
-            Spotify。关闭后停用弹幕、表情特效和音效，并清空当前和排队中的互动。</small
+            >仅限 Apple Music。关闭后停用弹幕、表情特效和音效，并清空当前和排队中的互动。</small
           >
         </span>
         <input

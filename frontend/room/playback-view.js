@@ -55,7 +55,7 @@ export function renderStage({
   lineIndex,
   language,
 }) {
-  const lyricStage = (track?.provider === 'am' || track?.provider === 'sp') && !browsing
+  const lyricStage = track?.provider === 'am' && !browsing
   document.body.classList.toggle('theater', video || lyricStage)
   const headline = current ? (lyricStage ? line[1] : track.title) : tr('等待点歌')
   const timedLine = lyricStage && sheet && rows[lineIndex]?.text

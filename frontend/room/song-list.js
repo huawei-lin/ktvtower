@@ -103,18 +103,8 @@ export function renderSongs(
     const queued = queue.has(item.id)
     row.prepend(songArt(t, appleArt))
     row.classList.toggle('singing', current && view === 'library')
-    if (t.provider === 'jm') {
-      const details = document.createElement('a')
-      details.href = 'https://www.jamendo.com/track/' + t.id.slice(3)
-      details.rel = 'noopener noreferrer'
-      details.target = '_blank'
-      details.textContent = tr('查看许可 ↗')
-      details.setAttribute('aria-label', tr('查看许可 ↗') + ' ' + t.title)
-      meta.append(details)
-    }
     const source = tr(
-      { yt: 'YouTube MV', jm: 'Jamendo', am: 'Apple Music', sp: 'Spotify' }[t.provider] ||
-        (t.lyrics ? '同步歌词' : '无歌词')
+      { yt: 'YouTube MV', am: 'Apple Music' }[t.provider] || (t.lyrics ? '同步歌词' : '无歌词')
     )
     const line = [
       tr(t.edition),

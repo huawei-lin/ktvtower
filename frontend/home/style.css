@@ -950,38 +950,39 @@ header #update button {
   padding: 4px 15px;
 }
 .supportedMusic {
-  margin: 24px auto 0;
+  margin: 26px auto 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px 20px;
+  gap: 10px 24px;
   font-size: 15px;
 }
-.supportedMusic .supportedLabel,
-.supportedMusic small {
+.supportedMusic .supportedLabel {
   color: var(--muted);
   font-size: 13px;
-}
-.supportedMusic .platformBadge:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  font-weight: 600;
-}
-.supportedMusic small {
-  font-weight: 400;
-  margin-left: -4px;
-}
-.supportedMusic .supportedLabel {
   border-right: 1px solid #fff3;
   padding-right: 20px;
 }
+.supportedMusic .platformBadge:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  user-select: none;
+  cursor: default;
+}
+.supportedMusic .platformBadge img {
+  display: block;
+  width: auto;
+  height: 20px;
+}
 @media (max-width: 590px) {
   .supportedMusic {
-    gap: 0 14px;
-    margin-top: 16px;
+    gap: 8px 18px;
+    margin-top: 18px;
     font-size: 14px;
   }
   .supportedMusic .supportedLabel {

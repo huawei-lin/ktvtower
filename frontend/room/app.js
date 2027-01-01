@@ -47,7 +47,6 @@ import { createDanmaku } from './danmaku.js'
 import { danmakuInput } from './danmaku-input.js'
 import { reactionButtons, reactions } from './reactions.js'
 import { createApple } from './apple.js'
-import { createSpotify } from './spotify.js'
 import { createVideo } from './video.js'
 import { presentation, install } from './live.js'
 import { reportEvent } from './telemetry.js'
@@ -137,12 +136,9 @@ function resumeRoom() {
 }
 const audio = $('audio')
 let library = new Map()
-let enabled = providers.filter((p) => p !== 'am' && p !== 'sp'),
-  hasJamendo = false,
-  hasApple = false,
-  hasSpotify = false
+let enabled = providers.filter((p) => p !== 'am'),
+  hasApple = false
 const apple = createApple()
-const spotify = createSpotify()
 const appleArt = new Map()
 const appleLangOptions = ['zh-Hans-CN', 'zh-Hant-TW', 'en-US', 'ja-JP', 'ko-KR']
 
@@ -198,8 +194,6 @@ function interactionMode() {
   if (!state.current || homePage.isConnected) return
   if (track?.provider === 'yt') return 'youtube'
   if (track?.provider === 'am' && applePlayer && !applePlayer.error && apple.authorized)
-    return session.data.interactions === false ? 'off' : 'open'
-  if (track?.provider === 'sp' && spotifyPlayer && !spotifyPlayer.error && spotify.authorized)
     return session.data.interactions === false ? 'off' : 'open'
 }
 function canInteract(seq) {
@@ -358,22 +352,11 @@ function register(id, peer) {
         return peer.send({ type: 'notice', message: '房主已关闭该音乐来源' })
       if (cmd.op === 'kick') return member.admin ? kick(cmd.id, id) : undefined
       if (cmd.op === 'search') {
-        const active = enabled.filter(
-          (p) =>
-            (p !== 'jm' || hasJamendo) &&
-            (p !== 'am' || apple.authorized) &&
-            (p !== 'sp' || spotify.authorized)
-        )
+        const active = enabled.filter((p) => p !== 'am' || apple.authorized)
         const lang = appleLangOptions.includes(session?.data.appleLang)
           ? session.data.appleLang
           : 'zh-Hans-CN'
-        return search.run(
-          cmd,
-          active,
-          apple.authorized ? apple.storefront : undefined,
-          lang,
-          spotify.authorized ? (q, sig) => spotify.search(q, sig) : null
-        )
+        return search.run(cmd, active, apple.authorized ? apple.storefront : undefined, lang)
       }
       if (cmd.op === 'cancelSearch') return search.cancel()
       worker.postMessage({ type: 'command', peer: id, cmd })
@@ -393,17 +376,14 @@ function publishLibrary() {
   }))
   worker.postMessage({ type: 'library', tracks, saved: restoring })
 }
-let video, applePlayer, spotifyPlayer
+let video, applePlayer
 let reportedAudioSeq = -1
 const captions = synchronizedLyrics(() => {
   if (!leaving) tick(true)
 }, reportEvent)
-const paused = () => video?.paused ?? applePlayer?.paused ?? spotifyPlayer?.paused ?? audio.paused
+const paused = () => video?.paused ?? applePlayer?.paused ?? audio.paused
 const position = () =>
-  video?.position ??
-  applePlayer?.position ??
-  spotifyPlayer?.position ??
-  (bufferUrl ? audio.currentTime || 0 : pendingSeek)
+  video?.position ?? applePlayer?.position ?? (bufferUrl ? audio.currentTime || 0 : pendingSeek)
 function savePlayback() {
   if (leaving || !session || !state.ready) return
   session.capture(state, position())
@@ -416,21 +396,6 @@ function restoreApple(onDone) {
       if (!restored || leaving) return
       if (session?.data.appleOff !== true && !enabled.includes('am')) {
         enabled = [...enabled, 'am']
-        broadcast({ type: 'sources', enabled })
-      }
-      onDone?.()
-      tick(true)
-    })
-    .catch(() => {})
-}
-function restoreSpotify(onDone) {
-  if (!hasSpotify || !spotify.remembered || spotify.authorized) return
-  spotify
-    .restore()
-    .then((restored) => {
-      if (!restored || leaving) return
-      if (session?.data.spotifyOff !== true && !enabled.includes('sp')) {
-        enabled = [...enabled, 'sp']
         broadcast({ type: 'sources', enabled })
       }
       onDone?.()
@@ -467,15 +432,12 @@ function host(saved, token) {
   applyLyricSize()
   lookup('sources')
     .then((info) => {
-      hasJamendo = !!info.jamendo
       hasApple = !!info.apple
-      hasSpotify = !!info.spotify
       restoreApple()
-      restoreSpotify()
     })
     .catch(() => {})
   if (Array.isArray(session.data.enabled)) {
-    enabled = providers.filter((p) => p !== 'am' && p !== 'sp' && session.data.enabled.includes(p))
+    enabled = providers.filter((p) => p !== 'am' && session.data.enabled.includes(p))
     // Discard retired providers without re-enabling sources the host turned off.
     session.data.enabled = [...enabled]
   }
@@ -505,8 +467,6 @@ function host(saved, token) {
       captions.clear()
       applePlayer?.destroy()
       applePlayer = null
-      spotifyPlayer?.destroy()
-      spotifyPlayer = null
       admission?.stop()
       if (!leaving) {
         savePlayback()
@@ -803,7 +763,7 @@ function phone(resumingUpdate) {
   show(memory.page)
   function showResults(msg) {
     for (const row of msg.tracks || [])
-      if ((row?.id?.startsWith('am:') || row?.id?.startsWith('sp:')) && validArtwork(row.artwork)) {
+      if (row?.id?.startsWith('am:') && validArtwork(row.artwork)) {
         appleArt.set(row.id, row.artwork)
         if (appleArt.size > 200) appleArt.delete(appleArt.keys().next().value)
       }
@@ -1095,8 +1055,6 @@ function endRoom() {
   video?.destroy()
   applePlayer?.destroy()
   applePlayer = null
-  spotifyPlayer?.destroy()
-  spotifyPlayer = null
   audio.pause()
   broadcast({ type: 'ended' })
   // Give connected phones time to receive the notice before unloading.
@@ -1212,16 +1170,17 @@ function tick(force = false) {
   const { current } = state
   if (current && !track) return
   const pos = current ? position() : 0
-  const sdk = applePlayer || spotifyPlayer
   const duration = video
     ? video.duration
-    : sdk
-      ? sdk.duration
+    : applePlayer
+      ? applePlayer.duration
       : Number.isFinite(audio.duration)
         ? audio.duration
         : track?.duration || 0
   const timed =
-    current && !homePage.isConnected && (video ? video.timed : sdk ? sdk.timed : !!bufferUrl)
+    current &&
+    !homePage.isConnected &&
+    (video ? video.timed : applePlayer ? applePlayer.timed : !!bufferUrl)
   if (onboarding) onboarding.sync({ members: state.count, playing: !!current })
   else $('first').hidden = !!current
   const sourceRows = track?.rows?.length
@@ -1250,8 +1209,8 @@ function tick(force = false) {
   renderTimeline({ track, current, pos, duration, scrubbing, paused: isPaused })
   renderHint({
     video: !!video,
-    apple: !!sdk,
-    error: sdk?.error,
+    apple: !!applePlayer,
+    error: applePlayer?.error,
     paused: isPaused,
     current,
   })
@@ -1259,7 +1218,7 @@ function tick(force = false) {
   if (interaction !== playback.interaction) {
     if (interaction !== 'open') comments.reset()
     if ($('interactionSetting'))
-      $('interactionSetting').hidden = !['am', 'sp'].includes(track?.provider) || !interaction
+      $('interactionSetting').hidden = track?.provider !== 'am' || !interaction
   }
   const msg = {
     type: 'tick',
@@ -1267,7 +1226,7 @@ function tick(force = false) {
     elapsed: timed ? Math.floor(pos) : undefined,
     duration: timed && duration > 0 ? Math.ceil(duration) : undefined,
     title: current ? track.title + ' · 来自 ' + current.name : '请选择歌曲',
-    platform: { yt: 'YouTube', am: 'Apple Music', sp: 'Spotify' }[track?.provider],
+    platform: { yt: 'YouTube', am: 'Apple Music' }[track?.provider],
     sheet,
     position: sheet && timed ? lyricPosition : undefined,
     offset,
@@ -1275,12 +1234,12 @@ function tick(force = false) {
     lineIndex,
     lines: sheet ? line : null,
     browsing,
-    status: !rows.length && (video?.notice || sdk?.notice) ? true : undefined,
+    status: !rows.length && (video?.notice || applePlayer?.notice) ? true : undefined,
     lyric: browsing
       ? '播放已暂停，仍可点歌'
       : rows.length && current
         ? line[1]
-        : (video?.notice ?? sdk?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
+        : (video?.notice ?? applePlayer?.notice ?? (current ? line[1] : '点「＋」加入歌单')),
     paused: isPaused,
     idle: !current,
   }
@@ -1292,7 +1251,6 @@ function setVolume(value) {
   audio.volume = Math.max(0, Math.min(1, value))
   video?.volume(audio.volume)
   applePlayer?.volume(audio.volume)
-  spotifyPlayer?.volume(audio.volume)
   if ($('volume')) range($('volume'), audio.volume)
 }
 let pendingSeek = 0,
@@ -1332,8 +1290,6 @@ function switchTrack(restored = false) {
   video = null
   applePlayer?.destroy()
   applePlayer = null
-  spotifyPlayer?.destroy()
-  spotifyPlayer = null
   audio.pause()
   $('hint').hidden = true
   download?.abort()
@@ -1425,45 +1381,6 @@ async function start() {
       tick(true)
       return
     }
-    if (track.provider === 'sp') {
-      if (spotifyPlayer) return spotifyPlayer.play()
-      if (!spotify.authorized && hasSpotify && spotify.remembered) await spotify.restore()
-      if (attempt !== playAttempt) return
-      if (!spotify.authorized) {
-        label($('hint'), '请先在房间设置中登录 Spotify')
-        $('hint').hidden = false
-        return
-      }
-      const seq = state.current.seq
-      label($('hint'), '正在加载 Spotify…')
-      $('hint').hidden = false
-      const player = await spotify.playTrack(
-        track,
-        pendingSeek,
-        audio.volume,
-        () => tick(),
-        () => {
-          if (state.current?.seq === seq) send('finished', seq)
-        },
-        (message) => {
-          if (state.current?.seq !== seq) return
-          toast(message)
-          label($('hint'), message)
-          $('hint').hidden = false
-          tick(true)
-        },
-        () => reportEvent('queue_depth', state.queue.length)
-      )
-      if (attempt !== playAttempt) {
-        player.destroy()
-        return
-      }
-      spotifyPlayer = player
-      pendingSeek = 0
-      $('hint').hidden = true
-      tick(true)
-      return
-    }
     // The host's CDN may ignore Range headers. Buffer this short track
     // once in memory to make seeking reliable without writing files.
     if (!bufferUrl) {
@@ -1472,23 +1389,17 @@ async function start() {
       if (!loading) {
         download = new AbortController()
         const signal = AbortSignal.any([download.signal, AbortSignal.timeout(20000)])
-        loading =
-          track.provider === 'jm'
-            ? lookup('jamendo?id=' + track.id, signal).then(({ tracks }) => {
-                if (!tracks?.[0]?.stream) throw Error('Song unavailable')
-                return tracks[0].stream
-              })
-            : fetch(track.src, { signal, cache: 'no-store' }).then((response) => {
-                if (!response.ok) throw Error('Song unavailable')
-                return response.blob()
-              })
+        loading = fetch(track.src, { signal, cache: 'no-store' }).then((response) => {
+          if (!response.ok) throw Error('Song unavailable')
+          return response.blob()
+        })
       }
       const source = await loading
       if (attempt !== playAttempt) return
       // A settled download must not keep blocking idle updates on pause.
       loading = null
       download = null
-      bufferUrl = track.provider === 'jm' ? source : URL.createObjectURL(source)
+      bufferUrl = URL.createObjectURL(source)
       audio.src = bufferUrl
       audio.currentTime = pendingSeek
       pendingSeek = 0
@@ -1498,7 +1409,7 @@ async function start() {
       $('hint').hidden = true
       if (state.current && state.current.seq !== reportedAudioSeq) {
         reportedAudioSeq = state.current.seq
-        reportEvent(track.provider === 'jm' ? 'play_jm' : 'play_local')
+        reportEvent('play_local')
         reportEvent('queue_depth', state.queue.length)
       }
     }
@@ -1506,18 +1417,8 @@ async function start() {
     if (attempt === playAttempt && e.name === 'NotAllowedError') {
       label($('hint'), '点击开启声音')
       $('hint').hidden = false
-    } else if (attempt === playAttempt && track.provider === 'jm') {
-      reportEvent('err_jm_play')
-      toast('Jamendo 曲目不可用，已跳过')
-      send('finished', state.current.seq)
     } else if (attempt === playAttempt && track.provider === 'am') {
       const message = e?.message || 'Apple Music 播放失败，请检查订阅状态或重试'
-      toast(message)
-      label($('hint'), message)
-      $('hint').hidden = false
-      tick(true)
-    } else if (attempt === playAttempt && track.provider === 'sp') {
-      const message = e?.message || 'Spotify 播放失败，请检查订阅状态或重试'
       toast(message)
       label($('hint'), message)
       $('hint').hidden = false
@@ -1545,12 +1446,6 @@ function run(op) {
     else applePlayer.play()
     return
   }
-  if (spotifyPlayer) {
-    if (op === 'restart') spotifyPlayer.restart()
-    else if (op === 'pause' || (op === 'play' && !spotifyPlayer.paused)) spotifyPlayer.pause()
-    else spotifyPlayer.play()
-    return
-  }
   if (op === 'pause') {
     playAttempt++
     download?.abort()
@@ -1573,13 +1468,13 @@ audio.ontimeupdate =
     }
 audio.onended = () => {
   if (!video && audio.ended && state.current) {
-    reportEvent(track?.provider === 'jm' ? 'end_jm' : 'end_local')
+    reportEvent('end_local')
     send('finished', state.current.seq)
   }
 }
 audio.onerror = () => {
   if (state.current && audio.error && audio.currentSrc === bufferUrl) {
-    reportEvent(track?.provider === 'jm' ? 'err_jm_play' : 'err_audio_play')
+    reportEvent('err_audio_play')
     toast('播放失败，已跳过')
     send('finished', state.current.seq)
   }
@@ -1593,10 +1488,6 @@ $('seek').onchange = (e) => {
   if (!track || videoProviders.includes(track.provider)) return
   if (applePlayer) {
     applePlayer.seek(Number(e.target.value))
-    return
-  }
-  if (spotifyPlayer) {
-    spotifyPlayer.seek(Number(e.target.value))
     return
   }
   if (!bufferUrl) {
@@ -1703,15 +1594,7 @@ $('settings').onclick =
       const appleActions = $('appleActions')
       const appleLogin = $('appleLogin')
       const appleLogout = $('appleLogout')
-      const spotifyBlock = $('spotifyBlock')
-      const spotifyRow = $('spotifyRow')
-      const sourceSP = panel.querySelector('#sourceSP')
-      const spotifyStatus = $('spotifyStatus')
-      const spotifyActions = $('spotifyActions')
-      const spotifyLogin = $('spotifyLogin')
-      const spotifyLogout = $('spotifyLogout')
       let appleError = ''
-      let spotifyError = ''
       appleLang.value = appleLangOptions.includes(session.data.appleLang)
         ? session.data.appleLang
         : 'zh-Hans-CN'
@@ -1750,40 +1633,14 @@ $('settings').onclick =
                 : '需房主登录已订阅账号后开启，手机无需登录。')
         )
       }
-      function syncSpotifyUI() {
-        const visible = hasSpotify || spotify.authorized
-        const authed = visible && spotify.authorized
-        spotifyBlock.hidden = !visible
-        spotifyRow.hidden = !visible
-        spotifyActions.hidden = !authed
-        if (!visible) return
-        sourceSP.hidden = !authed
-        sourceSP.disabled = !authed
-        sourceSP.checked = authed && enabled.includes('sp')
-        spotifyLogin.hidden = authed
-        spotifyLogin.disabled = spotify.busy
-        spotifyLogout.hidden = !authed
-        spotifyLogout.disabled = spotify.busy
-        spotifyStatus.classList.toggle('ytKeySaved', authed && !spotifyError)
-        label(
-          spotifyStatus,
-          spotifyError ||
-            (spotify.busy
-              ? '正在连接 Spotify…'
-              : authed
-                ? '已登录 Spotify，手机可搜歌点播，歌词自动同步。'
-                : '需房主登录 Spotify Premium 账号后开启，手机无需登录。')
-        )
-      }
       function updateSources() {
         stopSearches()
         enabled = Array.from(
           panel.querySelectorAll('input[type=checkbox]:checked'),
           (el) => el.value
-        ).filter((p) => (p !== 'am' || apple.authorized) && (p !== 'sp' || spotify.authorized))
+        ).filter((p) => p !== 'am' || apple.authorized)
         if (apple.authorized) session.data.appleOff = !enabled.includes('am')
-        if (spotify.authorized) session.data.spotifyOff = !enabled.includes('sp')
-        session.data.enabled = enabled.filter((p) => p !== 'am' && p !== 'sp')
+        session.data.enabled = enabled.filter((p) => p !== 'am')
         session.touch()
         broadcast({ type: 'sources', enabled })
       }
@@ -1868,72 +1725,21 @@ $('settings').onclick =
         toast('已退出 Apple Music')
         if (appleStatus.isConnected) syncAppleUI()
       }
-      spotifyLogin.onclick = async () => {
-        spotifyError = ''
-        spotifyLogin.disabled = true
-        label(spotifyStatus, '正在连接 Spotify…')
-        try {
-          await spotify.connect()
-          delete session.data.spotifyOff
-          if (!enabled.includes('sp')) enabled = [...enabled, 'sp']
-          session.touch()
-          broadcast({ type: 'sources', enabled })
-          toast('已登录 Spotify')
-          if (track?.provider === 'sp' && !spotifyPlayer) start()
-        } catch (err) {
-          spotifyError = err?.message || 'Spotify 登录失败，请重试。'
-        } finally {
-          if (spotifyStatus.isConnected) syncSpotifyUI()
-        }
-      }
-      spotifyLogout.onclick = async () => {
-        spotifyError = ''
-        spotifyLogout.disabled = true
-        await spotify.disconnect()
-        delete session.data.spotifyOff
-        enabled = enabled.filter((p) => p !== 'sp')
-        if (spotifyPlayer) {
-          spotifyPlayer.destroy()
-          spotifyPlayer = null
-          label($('hint'), '已退出 Spotify，请切歌或重新登录')
-          $('hint').hidden = false
-          tick(true)
-        }
-        session.touch()
-        broadcast({ type: 'sources', enabled })
-        toast('已退出 Spotify')
-        if (spotifyStatus.isConnected) syncSpotifyUI()
-      }
-      if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
       syncAppleUI()
-      syncSpotifyUI()
       restoreApple(() => {
         if (appleStatus.isConnected) syncAppleUI()
       })
-      restoreSpotify(() => {
-        if (spotifyStatus.isConnected) syncSpotifyUI()
-      })
       lookup('sources')
         .then((info) => {
-          hasJamendo = !!info.jamendo
           hasApple = !!info.apple
-          hasSpotify = !!info.spotify
-          if (hasJamendo) panel.querySelector('#sourceJM').parentElement.hidden = false
           if (appleStatus.isConnected) syncAppleUI()
-          if (spotifyStatus.isConnected) syncSpotifyUI()
           restoreApple(() => {
             if (appleStatus.isConnected) syncAppleUI()
-          })
-          restoreSpotify(() => {
-            if (spotifyStatus.isConnected) syncSpotifyUI()
           })
         })
         .catch(() => {})
       for (const input of panel.querySelectorAll('input[type=checkbox]')) {
-        input.checked =
-          enabled.includes(input.value) &&
-          (input.value !== 'am' || apple.authorized) &&
-          (input.value !== 'sp' || spotify.authorized)
+        input.checked = enabled.includes(input.value) && (input.value !== 'am' || apple.authorized)
         input.onchange = updateSources
       }
       const allowNew = $('allowNew')
@@ -1962,7 +1768,7 @@ $('settings').onclick =
         }
       }
       const allowInteractions = $('allowInteractions')
-      $('interactionSetting').hidden = !['am', 'sp'].includes(track?.provider) || !interactionMode()
+      $('interactionSetting').hidden = track?.provider !== 'am' || !interactionMode()
       allowInteractions.checked = session.data.interactions !== false
       allowInteractions.onchange = () => {
         session.data.interactions = allowInteractions.checked

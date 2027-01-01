@@ -139,7 +139,7 @@ export function searchFor(peer, touch) {
       current = null
     }
   }
-  async function run({ q, id, mv }, enabled, storefront, lang, spotifySearch) {
+  async function run({ q, id, mv }, enabled, storefront, lang) {
     cancel()
     const reply = (tracks, done, partial, limited) =>
       peer.send({ type: 'results', id, tracks, done, partial, limited })
@@ -164,7 +164,7 @@ export function searchFor(peer, touch) {
       touch()
       const signal = AbortSignal.any([job.signal, AbortSignal.timeout(7500)])
       const queries = []
-      if (enabled.includes('yt') || (!mv && (enabled.includes('jm') || enabled.includes('am'))))
+      if (enabled.includes('yt') || (!mv && enabled.includes('am')))
         queries.push(
           json('/api/search', signal, {
             method: 'POST',
@@ -183,8 +183,6 @@ export function searchFor(peer, touch) {
         queries.push(vocal(title, signal, enabled), videos(title, signal))
         if (loadYouTubeKey()) queries.push(searchYouTubeLocal(q, signal))
       }
-      if (enabled.includes('sp') && !mv && typeof spotifySearch === 'function')
-        queries.push(spotifySearch(q, signal))
       if (!queries.length) return reply([], true, false)
       const packets = []
       let left = queries.length,

@@ -127,7 +127,9 @@ export function server(options = {}) {
           return
         }
         if (url.pathname === '/api/sources')
-          return res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"jamendo":false}')
+          return res
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end('{"youtube":false,"apple":false}')
         if (req.method === 'POST' && url.pathname === '/api/event') return res.writeHead(204).end()
         return res.writeHead(404).end()
       }
@@ -144,9 +146,7 @@ export function server(options = {}) {
                   ? '/music-guide.html'
                   : url.pathname === '/music-guide-en'
                     ? '/music-guide-en.html'
-                    : url.pathname === '/spotify-callback'
-                      ? '/spotify-callback.html'
-                      : url.pathname
+                    : url.pathname
       if (
         path !== '/index.html' &&
         path !== '/en.html' &&
@@ -154,7 +154,6 @@ export function server(options = {}) {
         path !== '/remote.html' &&
         path !== '/music-guide.html' &&
         path !== '/music-guide-en.html' &&
-        path !== '/spotify-callback.html' &&
         path !== '/version.json' &&
         path !== '/LICENSE.txt' &&
         path !== '/llms.txt' &&

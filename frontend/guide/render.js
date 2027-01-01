@@ -18,7 +18,7 @@ function renderNavGroup(title, items, lang) {
   return `<div class="navGroup"><h2>${escapeHtml(title)}</h2><ul class="navList">${links}</ul></div>`
 }
 
-function renderPlatform(platform, lang, copy) {
+function renderPlatform(platform, lang, copy, prev, next) {
   const content = platform[lang]
   const name = platform.name[lang]
   const badgeClass = platform.inRoom ? 'inRoom' : 'outside'
@@ -38,6 +38,13 @@ function renderPlatform(platform, lang, copy) {
     })
     .join('')
   const copyButtonLabel = `${copy.copyButton} · ${name}`
+  const pager =
+    prev || next
+      ? `<nav class="docPager" aria-label="${escapeHtml(copy.navLabel)}">
+      ${prev ? `<a class="docPagerLink prev" href="#${prev.id}" data-guide-pager="${prev.id}"><span>← ${escapeHtml(copy.prevDoc)}</span><strong>${escapeHtml(prev.name[lang])}</strong></a>` : '<span></span>'}
+      ${next ? `<a class="docPagerLink next" href="#${next.id}" data-guide-pager="${next.id}"><span>${escapeHtml(copy.nextDoc)} →</span><strong>${escapeHtml(next.name[lang])}</strong></a>` : ''}
+    </nav>`
+      : ''
   return `<article class="platformCard" id="${platform.id}" aria-labelledby="heading-${platform.id}" data-platform="${platform.id}">
     <div class="platformHead">
       <h2 id="heading-${platform.id}">${escapeHtml(name)}</h2>
@@ -62,6 +69,7 @@ function renderPlatform(platform, lang, copy) {
         <textarea readonly aria-label="${escapeHtml(copy.manualCopyLabel + ' · ' + name)}">${escapeHtml(content.prompt)}</textarea>
       </div>
     </div>
+    ${pager}
   </article>`
 }
 
@@ -72,7 +80,10 @@ export function renderGuide({ lang = 'zh', brand, css, script, seo = '' }) {
   const switchLang = lang === 'en' ? 'zh-CN' : 'en'
   const inRoom = platforms.filter((p) => p.inRoom)
   const outside = platforms.filter((p) => !p.inRoom)
-  const cards = [...inRoom, ...outside].map((p) => renderPlatform(p, lang, copy)).join('\n')
+  const ordered = [...inRoom, ...outside]
+  const cards = ordered
+    .map((p, i) => renderPlatform(p, lang, copy, ordered[i - 1], ordered[i + 1]))
+    .join('\n')
   return `<!doctype html>
 <html lang="${copy.htmlLang}">
   <head>

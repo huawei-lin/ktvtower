@@ -46,7 +46,6 @@ function enabledSources(env) {
   const list = ['Built-in & public MV catalogs']
   if (env.YOUTUBE_API_KEY) list.push('YouTube API')
   if (env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY) list.push('Apple Music')
-  if (env.JAMENDO_CLIENT_ID) list.push('Jamendo')
   return list.join(', ')
 }
 

@@ -354,9 +354,7 @@
         "displayMode": "lcd",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+          "calcs": ["lastNotNull"]
         },
         "showUnfilled": true
       },
@@ -413,9 +411,7 @@
         "displayMode": "lcd",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+          "calcs": ["lastNotNull"]
         },
         "showUnfilled": true
       },
@@ -472,9 +468,7 @@
         "displayMode": "lcd",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+          "calcs": ["lastNotNull"]
         },
         "showUnfilled": true
       },
@@ -531,9 +525,7 @@
         "displayMode": "lcd",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
+          "calcs": ["lastNotNull"]
         },
         "showUnfilled": true
       },
@@ -1307,14 +1299,14 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT blob3 AS event, toUInt32(double1) AS err_code, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('play_yt', 'play_am', 'play_sp', 'play_jm', 'play_local', 'end_yt', 'end_am', 'end_sp', 'end_jm', 'end_local', 'err_yt_embed', 'err_yt_other', 'err_yt_autoplay', 'err_yt_timeout', 'err_am_play', 'err_am_sub', 'err_sp_play', 'err_sp_sub', 'err_jm_play', 'err_audio_play') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY event, err_code ORDER BY count DESC"
+          "query": "SELECT blob3 AS event, toUInt32(double1) AS err_code, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('play_yt', 'play_am', 'play_local', 'end_yt', 'end_am', 'end_local', 'err_yt_embed', 'err_yt_other', 'err_yt_autoplay', 'err_yt_timeout', 'err_am_play', 'err_am_sub', 'err_audio_play') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY event, err_code ORDER BY count DESC"
         }
       ]
     },
     {
       "id": 32,
       "type": "table",
-      "title": "Lyrics (LRCLIB), Apple/Spotify Auth, Language & Room Entry",
+      "title": "Lyrics (LRCLIB), Apple Auth, Language & Room Entry",
       "gridPos": {
         "x": 12,
         "y": 38,
@@ -1330,7 +1322,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT blob3 AS feature_event, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('lyrics_ok', 'lyrics_miss', 'lyrics_err', 'am_auth_ok', 'am_auth_fail', 'am_no_sub', 'sp_auth_ok', 'sp_auth_fail', 'sp_no_sub', 'lang_zh', 'lang_en', 'room_create', 'room_resume') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY feature_event ORDER BY count DESC"
+          "query": "SELECT blob3 AS feature_event, sum(_sample_interval) AS count FROM $dataset WHERE blob1 = 'client' AND blob3 IN ('lyrics_ok', 'lyrics_miss', 'lyrics_err', 'am_auth_ok', 'am_auth_fail', 'am_no_sub', 'lang_zh', 'lang_en', 'room_create', 'room_resume') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY feature_event ORDER BY count DESC"
         }
       ]
     },
