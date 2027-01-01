@@ -531,3 +531,56 @@ test('host listener answers server probe, backs off up to 60s, and pauses retrie
   assert.equal(sockets.length, beforeCap + 1)
   host.stop()
 })
+
+test('host ping triggers hibernation-safe heartbeat reports and relay traffic stays silent', () => {
+  const all = []
+  const ctx = {
+    getWebSockets: (tag) => all.filter((s) => s.readyState === 1 && (!tag || tag === s.role)),
+    getTags: (s) => [s.role],
+  }
+  const connect = (role) => {
+    const socket = {
+      role,
+      readyState: 1,
+      packets: [],
+      send(msg) {
+        this.packets.push(msg)
+      },
+      serializeAttachment(v) {
+        this.state = structuredClone(v)
+      },
+      deserializeAttachment() {
+        return structuredClone(this.state)
+      },
+      close() {
+        this.readyState = 2
+      },
+    }
+    all.push(socket)
+    return socket
+  }
+  const host = connect('host')
+  attachHost(host, 1000)
+
+  // First ping reports heartbeat and persists heartbeatAt in attachment (hibernation-safe)
+  assert.equal(forward(ctx, host, 'ping', 10_000), 'heartbeat')
+  assert.deepEqual(host.packets, ['pong'])
+  assert.equal(host.deserializeAttachment().heartbeatAt, 10_000)
+
+  // Duplicate ping within 60s still replies pong without re-reporting heartbeat
+  assert.equal(forward(ctx, host, 'ping', 40_000), undefined)
+  assert.deepEqual(host.packets, ['pong', 'pong'])
+
+  // Next ping after >= 60s reports heartbeat again
+  assert.equal(forward(ctx, host, 'ping', 70_000), 'heartbeat')
+  assert.equal(host.deserializeAttachment().heartbeatAt, 70_000)
+
+  // Regular paired relay traffic does not return heartbeat or paired
+  const id = random(12)
+  const guest = connect(id)
+  forward(ctx, guest, 'offer', 71_000)
+  const up = connect('up-' + id)
+  assert.equal(forward(ctx, host, '+' + id + 'answer', 71_000), 'paired')
+  assert.equal(forward(ctx, guest, 'cipher', 72_000), undefined)
+  assert.equal(forward(ctx, up, 'cipher', 73_000), undefined)
+})
