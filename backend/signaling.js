@@ -72,10 +72,7 @@ export default {
 }
 
 export class Pairing extends DurableObject {
-  recordLive(force = false) {
-    const now = Date.now()
-    if (!force && this.lastRoomReport && now - this.lastRoomReport < 5 * 60 * 1000) return
-    this.lastRoomReport = now
+  recordLive() {
     recordRoom(this.env, this.ctx.id.toString(), occupancy(this.ctx), this.country)
   }
 
@@ -105,16 +102,17 @@ export class Pairing extends DurableObject {
     if (role === 'host') {
       attachHost(server)
       count('screen', 101, this.env, country, 'host')
-      this.recordLive(true)
+      this.recordLive()
     }
     return new Response(null, { status: 101, webSocket: client })
   }
   webSocketMessage(socket, message) {
-    if (forward(this.ctx, socket, message) === 'paired') {
+    const event = forward(this.ctx, socket, message)
+    if (event === 'paired') {
       count('phone', 101, this.env, this.country, 'guest')
-      this.recordLive(true)
-    } else {
-      this.recordLive(false)
+      this.recordLive()
+    } else if (event === 'heartbeat') {
+      this.recordLive()
     }
   }
   webSocketClose(socket, code) {
@@ -132,7 +130,7 @@ export class Pairing extends DurableObject {
     // Complete the peer's handshake before the next page reconnects.
     socket.close(1000)
     disconnected(this.ctx, socket)
-    this.recordLive(true)
+    this.recordLive()
   }
   webSocketError(socket) {
     const [role] = this.ctx.getTags(socket)
@@ -142,6 +140,6 @@ export class Pairing extends DurableObject {
       recordSession(this.env, summary.session.role, summary.session, this.country)
     if (socket.readyState === 1) socket.close(1011)
     disconnected(this.ctx, socket)
-    this.recordLive(true)
+    this.recordLive()
   }
 }

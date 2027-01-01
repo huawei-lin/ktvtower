@@ -1150,7 +1150,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT if(sumIf(_sample_interval, blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local')) > 0, round(100.0 * sumIf(_sample_interval, blob3 IN ('end_yt', 'end_am', 'end_jm', 'end_local')) / sumIf(_sample_interval, blob3 IN ('play_yt', 'play_am', 'play_jm', 'play_local')), 1), 0.0) AS completion_pct FROM $dataset WHERE blob1 = 'client' AND timestamp >= NOW() - INTERVAL '24' HOUR"
+          "query": "SELECT if(sumIf(_sample_interval, blob3 IN ('play_yt', 'play_am', 'play_local')) > 0, round(100.0 * sumIf(_sample_interval, blob3 IN ('end_yt', 'end_am', 'end_local')) / sumIf(_sample_interval, blob3 IN ('play_yt', 'play_am', 'play_local')), 1), 0.0) AS completion_pct FROM $dataset WHERE blob1 = 'client' AND timestamp >= NOW() - INTERVAL '24' HOUR"
         }
       ]
     },

@@ -17,6 +17,8 @@ export function route(request) {
   return /^\/pair\/([a-f0-9]{32})\/(host|(?:up-)?[a-f0-9]{24})$/.exec(url.pathname)
 }
 
+const HEARTBEAT_REPORT_MS = 60 * 1000
+
 // Closing sockets may still be returned by the Durable Object during a reload.
 const open = (socket) => socket.readyState === 1
 const findOpen = (ctx, tag) => ctx.getWebSockets(tag).find(open)
@@ -98,7 +100,16 @@ export function forward(ctx, socket, message, now = Date.now()) {
   }
   if (message.length > phonePacketChars) return close(socket, 1009)
   if (role === 'host') {
-    if (message === 'ping') return socket.send('pong')
+    if (message === 'ping') {
+      socket.send('pong')
+      const meta = readMeta(socket)
+      if (meta && (!meta.heartbeatAt || now - meta.heartbeatAt >= HEARTBEAT_REPORT_MS)) {
+        meta.heartbeatAt = now
+        socket.serializeAttachment(meta)
+        return 'heartbeat'
+      }
+      return
+    }
     // Both new ('alive') and pre-rollout ('probe' echo) live hosts prove liveness.
     if (message === 'alive' || message === 'probe') {
       const meta = readMeta(socket)
