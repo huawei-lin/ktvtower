@@ -1629,7 +1629,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "query": "SELECT if(phones = 0, '0 phones (idle)', if(phones <= 2, '1-2 phones', if(phones <= 5, '3-5 phones', '6-12 phones'))) AS size_bucket, count() AS rooms FROM (SELECT index1, argMax(double1, timestamp) AS screens, argMax(double2, timestamp) AS phones FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '2' HOUR GROUP BY index1) WHERE screens > 0 GROUP BY size_bucket ORDER BY size_bucket"
+          "query": "SELECT if(phones = 0, '0 phones (idle)', if(phones <= 2, '1-2 phones', if(phones <= 5, '3-5 phones', '6-12 phones'))) AS size_bucket, count() AS rooms FROM (SELECT index1, argMax(double1, timestamp) AS screens, argMax(double2, timestamp) AS phones FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '20' MINUTE GROUP BY index1) WHERE screens > 0 GROUP BY size_bucket ORDER BY size_bucket"
         }
       ]
     },
@@ -1653,6 +1653,30 @@
           "format": "table",
           "rawQuery": true,
           "query": "SELECT blob2 AS country, sumIf(_sample_interval, blob1 = 'screen') AS rooms, sumIf(_sample_interval, blob1 = 'phone') AS phones, sumIf(_sample_interval, blob1 = 'search') AS searches, sumIf(_sample_interval, blob1 = 'pair' AND double1 = 429) AS rate_429 FROM $dataset WHERE blob1 NOT IN ('room', 'provider', 'ws_close', 'session', 'client') AND timestamp >= toDateTime($from) AND timestamp <= toDateTime($to) GROUP BY country ORDER BY rooms DESC, searches DESC LIMIT 20"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "table",
+      "title": "Live Rooms Breakdown (Duration, Phones & Messages)",
+      "description": "Latest anonymous snapshot per active room (last 20 minutes) to distinguish active singing sessions from idle screens.",
+      "gridPos": {
+        "x": 0,
+        "y": 83,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "vertamedia-clickhouse-datasource",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "query": "SELECT country, phones, peak_phones, total_phones, round(duration_ms / 60000.0, 1) AS duration_min, messages FROM (SELECT index1, argMax(blob2, timestamp) AS country, argMax(double1, timestamp) AS screens, argMax(double2, timestamp) AS phones, argMax(double4, timestamp) AS duration_ms, argMax(double5, timestamp) AS peak_phones, argMax(double6, timestamp) AS total_phones, argMax(double7, timestamp) AS messages FROM $dataset WHERE blob1 = 'room' AND timestamp >= NOW() - INTERVAL '20' MINUTE GROUP BY index1) WHERE screens > 0 ORDER BY phones DESC, messages DESC LIMIT 50"
         }
       ]
     }

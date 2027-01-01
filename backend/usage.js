@@ -209,7 +209,12 @@ export async function clientEvent(request, env) {
   return new Response(null, { status: 204, headers })
 }
 
-export function recordRoom(env, roomId, { screens, phones }, country) {
+export function recordRoom(
+  env,
+  roomId,
+  { screens, phones, durationMs = 0, peakPhones = 0, totalPhones = 0, messages = 0 },
+  country
+) {
   if (typeof roomId !== 'string' || !/^[a-f0-9]{16,64}$/i.test(roomId)) return
   if (
     !Number.isInteger(screens) ||
@@ -221,7 +226,15 @@ export function recordRoom(env, roomId, { screens, phones }, country) {
     return
   writePoint(env, {
     blobs: ['room', countryCode(country), 'state'],
-    doubles: [screens, phones, phones >= phoneLimit ? 1 : 0],
+    doubles: [
+      screens,
+      phones,
+      phones >= phoneLimit ? 1 : 0,
+      latencyMs(durationMs),
+      latencyMs(peakPhones),
+      latencyMs(totalPhones),
+      latencyMs(messages),
+    ],
     indexes: [roomId.slice(0, 16).toLowerCase()],
   })
 }

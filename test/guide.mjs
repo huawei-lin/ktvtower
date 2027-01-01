@@ -37,6 +37,11 @@ try {
     ),
     'Homepage platform icons should load cleanly'
   )
+  assert.equal(
+    await homePage.locator('.supportedMusic a').count(),
+    0,
+    'Homepage platform badges should not be clickable links'
+  )
   await homePage.goto(new URL('/en', site).href)
   await homePage.waitForSelector('#homeApple:visible')
   await homePage.waitForSelector('#homeSpotify:visible')
