@@ -9,23 +9,36 @@ const t = () => homeCopy[pageLang()]
 const invitation = () => location.hash.startsWith('#r=')
 // A phone restores the selected tab, not a document offset from the old list.
 if (invitation()) history.scrollRestoration = 'manual'
-// Feature and UA checks keep narrow desktop windows usable and exclude
-// phones even in landscape. This UI distinction is not an identity boundary.
-const mobile =
+// Feature and UA checks keep narrow desktop windows usable, allow tablets
+// (e.g. iPad mini) and unfolded foldables (>= 600px short edge), and exclude
+// small phone screens even in landscape. This UI distinction is not an identity boundary.
+const touchDevice =
   navigator.userAgentData?.mobile ||
   /Android|iPhone|iPad|iPod|Mobile|Windows Phone|Tablet/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-if (mobile) {
-  $('createRoom').setAttribute('aria-describedby', 'homeHint')
-  $('homeHint').setAttribute('role', 'status')
-  $('homeHint').textContent = t().mobileHint
-  $('homeHint').classList.add('phoneHint')
+const smallPhone = () => touchDevice && Math.min(window.innerWidth, window.innerHeight) < 600
+function syncCreateHint() {
+  if (room) return
+  const hint = $('homeHint')
+  if (smallPhone()) {
+    $('createRoom').setAttribute('aria-describedby', 'homeHint')
+    hint.setAttribute('role', 'status')
+    hint.textContent = t().mobileHint
+    hint.classList.add('phoneHint')
+  } else if (hint.classList.contains('phoneHint')) {
+    $('createRoom').removeAttribute('aria-describedby')
+    hint.removeAttribute('role')
+    hint.classList.remove('phoneHint')
+    hint.textContent = t().homeHint
+  }
 }
 let room,
   loading = false
+syncCreateHint()
+window.addEventListener('resize', syncCreateHint)
 async function enter() {
   if (loading || room) return
-  if (mobile && !invitation()) {
+  if (smallPhone() && !invitation()) {
     const hint = $('homeHint')
     const title = document.createElement('strong')
     title.textContent = t().mobileCreateHint
@@ -54,7 +67,7 @@ if (history.state?.ended && !invitation()) {
   history.replaceState(null, '', location.href)
   forget()
 }
-if (invitation() || (!mobile && navigator.locks && remembered())) {
+if (invitation() || (!smallPhone() && navigator.locks && remembered())) {
   $('home').hidden = true
   enter()
 } else {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { media, parseShare, validArtwork } from '../shared/media.js'
 import { mediaRequest } from '../backend/services/media.js'
 import { clientEvent } from '../backend/usage.js'
-import { mapSpotifyItems, pkceChallenge } from '../frontend/room/spotify.js'
+import { createSpotify, mapSpotifyItems, pkceChallenge } from '../frontend/room/spotify.js'
 
 test('Spotify track IDs, share URLs, and i.scdn.co artwork URLs are strictly validated', () => {
   const id = 'sp:4cOdK2wGLETKBW3PvgPWqT'
@@ -114,4 +114,128 @@ test('usage telemetry accepts fixed Spotify playback and authorization events', 
     )
     assert.equal(res.status, 204, type)
   }
+})
+
+test('Spotify SDK handles cross-browser playback transfer (null state) and not_ready device recovery', async (t) => {
+  const originalWindow = globalThis.window
+  const originalFetch = globalThis.fetch
+  const originalLocalStorage = globalThis.localStorage
+  const listeners = new Map()
+  const playRequests = []
+  let deviceSeq = 0
+  const storage = new Map([
+    [
+      'ktvtower.spotify.v1',
+      JSON.stringify({
+        clientId: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6',
+        accessToken: 'tok-1',
+        refreshToken: 'ref-1',
+        expiresAt: Date.now() + 3600000,
+        product: 'premium',
+      }),
+    ],
+  ])
+  globalThis.localStorage = {
+    getItem: (k) => storage.get(k) ?? null,
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+  }
+  globalThis.window = {
+    Spotify: {
+      Player: class {
+        addListener(name, fn) {
+          if (!listeners.has(name)) listeners.set(name, new Set())
+          listeners.get(name).add(fn)
+        }
+        removeListener(name, fn) {
+          listeners.get(name)?.delete(fn)
+        }
+        connect() {
+          const id = 'dev-' + ++deviceSeq
+          queueMicrotask(() => {
+            for (const fn of listeners.get('ready') || []) fn({ device_id: id })
+          })
+          return Promise.resolve(true)
+        }
+        setVolume() {
+          return Promise.resolve()
+        }
+        resume() {
+          return Promise.resolve()
+        }
+        pause() {
+          return Promise.resolve()
+        }
+        disconnect() {}
+      },
+    },
+  }
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/me/player/play')) {
+      playRequests.push({ url: String(url), body: JSON.parse(init.body) })
+      return new Response(null, { status: 204 })
+    }
+    if (String(url).endsWith('/me')) {
+      return new Response(JSON.stringify({ product: 'premium' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    throw Error('unexpected fetch: ' + url)
+  }
+  let player, player2
+  t.after(() => {
+    player?.destroy()
+    player2?.destroy()
+    globalThis.window = originalWindow
+    globalThis.fetch = originalFetch
+    globalThis.localStorage = originalLocalStorage
+  })
+
+  const sp = createSpotify()
+  assert.equal(await sp.restore(), true)
+  const track = { id: 'sp:4cOdK2wGLETKBW3PvgPWqT', duration: 200 }
+  let changes = 0
+  player = await sp.playTrack(
+    track,
+    0,
+    0.8,
+    () => changes++,
+    () => {}
+  )
+  assert.equal(playRequests.length, 1)
+  assert.ok(playRequests[0].url.includes('device_id=dev-1'))
+
+  // Simulate active playback then transfer to another browser/app (null state)
+  for (const fn of listeners.get('player_state_changed') || [])
+    fn({
+      paused: false,
+      position: 15000,
+      duration: 200000,
+      track_window: { current_track: { uri: 'spotify:track:4cOdK2wGLETKBW3PvgPWqT' } },
+    })
+  assert.equal(player.paused, false)
+  const beforeNull = changes
+  for (const fn of listeners.get('player_state_changed') || []) fn(null)
+  assert.equal(player.paused, true)
+  assert.ok(changes > beforeNull)
+
+  // Calling play() after transfer reclaims playback on this device at the saved position
+  player.play()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(playRequests.length, 2)
+  assert.equal(playRequests[1].body.position_ms, 15000)
+
+  // Simulate not_ready (device dropped) -> next playTrack reconnects a fresh device
+  for (const fn of listeners.get('not_ready') || []) fn({ device_id: 'dev-1' })
+  player.destroy()
+  player2 = await sp.playTrack(
+    track,
+    0,
+    0.8,
+    () => {},
+    () => {}
+  )
+  assert.ok(playRequests.at(-1).url.includes('device_id=dev-2'))
+  player2.destroy()
 })

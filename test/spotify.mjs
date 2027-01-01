@@ -323,6 +323,9 @@ try {
   // 5. Track end automatically advances to the second queued Spotify track
   await host.evaluate(() => window.__mockSpotify.finishTrack())
   await host.waitForFunction(() => document.querySelector('#mvTitle')?.textContent === '第二首测试')
+  await host.waitForFunction(
+    () => window.__mockSpotify?.currentUri === 'spotify:track:7ouMYWpwJ422jRcDASZB7P'
+  )
   assert.equal(playedUris[1], 'spotify:track:7ouMYWpwJ422jRcDASZB7P')
 
   // 6. Toggle sourceSP off/on and sign out cleanly
