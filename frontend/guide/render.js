@@ -25,10 +25,18 @@ function renderPlatform(platform, lang, copy, prev, next) {
   const badgeText = platform.inRoom ? copy.inRoomBadge : copy.outsideBadge
   const steps = content.steps
     .map((step) => {
+      const stepLinks = step.links?.length
+        ? `<div class="stepLinks">${step.links
+            .map(
+              ([label, href]) =>
+                `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(label)} <span aria-hidden="true">↗</span></span><code>${escapeHtml(href)}</code></a>`
+            )
+            .join('')}</div>`
+        : ''
       const figure = step.image
         ? `<figure class="stepFigure"><img src="/guide/${escapeHtml(step.image)}" alt="${escapeHtml(step.alt)}" loading="lazy" /><figcaption>${escapeHtml(step.caption)}</figcaption></figure>`
         : ''
-      return `<li class="stepItem"><div class="stepTitle">${escapeHtml(step.title)}</div><p>${escapeHtml(step.body)}</p>${figure}</li>`
+      return `<li class="stepItem"><div class="stepTitle">${escapeHtml(step.title)}</div><p>${escapeHtml(step.body)}</p>${stepLinks}${figure}</li>`
     })
     .join('')
   const links = platform.links

@@ -102,34 +102,69 @@ export const platforms = [
       ],
     ],
     zh: {
-      lead: '直接点歌无需申请 Key。只有维护自己独立站点的人，才需要考虑扩展搜索。',
+      lead: '直接点歌无需申请 Key。只有需要搜冷门/新歌或维护自己独立站点的人，才需要免费配置 YouTube Data API v3 Key。',
       steps: [
         {
-          title: '先试内置搜索',
-          body: '在大屏打开「房间设置 → 音乐来源」，勾选 YouTube。朋友扫码后，在手机输入歌名或歌手，点「搜索」。选带 YouTube MV 标签的版本，点右侧加号。',
+          title: '先试内置搜索（无需密钥）',
+          body: '在大屏打开「房间设置 → 音乐来源」，确认已勾选 YouTube。朋友扫码后，在手机输入歌名或歌手点「搜索」，选带 YouTube MV 标签的版本点右侧加号即可。',
+          image: 'yt-sources-zh.png',
+          alt: '房间设置中的「音乐来源」界面，显示已勾选 YouTube 以及可展开的扩展搜索入口',
+          caption: '大屏「房间设置 → 音乐来源」· 默认已勾选 YouTube，无需申请 Key 即可点歌。',
         },
         {
-          title: '确认是否需要扩展',
-          body: '内置曲库和公开目录能找到想唱的版本，就可以停在这里。自建站点需要查找更多新歌或冷门伴奏时，先问维护者是否已配置服务端搜索。',
+          title: '确认是否需要扩展搜索',
+          body: '内置曲库和公开目录能找到想唱的版本，就可以停在这里。需要搜全网冷门歌、刚出的新歌或伴奏时，再按下面步骤免费申请（Google 免费送 10,000 点/天，命中 24 小时缓存不扣额度，用完自动回退公开目录，不扣费）。自建站点请先问维护者是否已配置服务端搜索。',
         },
         {
-          title: '自建站点启用接口',
-          body: '用站点维护者账号打开下方 Google Cloud 链接，核对项目选择器。选用该应用的原有项目，首次接入才新建。点击「启用」，在「API 和服务 → 凭据」中检查已有密钥。每个客户端使用一个项目，不能通过轮换项目增加配额。',
+          title: '打开 Google Cloud 并启用 YouTube Data API v3',
+          body: '登录 Google 账号后点下方直达链接。首次接入先在顶部项目选择器新建单个项目（已有项目直接复用，不要轮换多个项目增加配额），然后点击蓝色「启用」按钮，等待约 5 秒生效。',
+          links: [
+            [
+              '新建 Google Cloud 项目（首次使用）',
+              'https://console.cloud.google.com/projectcreate',
+            ],
+            [
+              '启用 YouTube Data API v3',
+              'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
+            ],
+          ],
+          image: 'yt-gcp-enable-zh.png',
+          alt: 'Google Cloud Console 启用 YouTube Data API v3 示意图，标注了顶部项目选择器与蓝色启用按钮',
+          caption: '示意图 · ① 在顶部选定或新建单个项目 → ② 点击「启用」。',
         },
         {
-          title: '创建并限制密钥',
-          body: '如确实需要，在「创建凭据」中选「API 密钥」。将 API 限制为 YouTube Data API v3。浏览器密钥还应限制到自有网站。本站不发送来源页，若网站限制导致请求被拒，请改由维护者配置服务端密钥，保留限制。',
+          title: '创建 API 密钥并限制仅用于 YouTube Data API v3',
+          body: '打开下方「凭据」页面，点顶部「+ 创建凭据」→ 选择「API 密钥」，复制生成的 AIza... 密钥。接着点击该密钥名称进入编辑页，在「API 限制」中选「限制密钥」并仅勾选 YouTube Data API v3，点击「保存」。注意：本站请求不发送来源页（Referer），若网站限制导致浏览器请求被拒，请保留限制并改由自建维护者配置服务端环境变量 YOUTUBE_API_KEY。',
+          links: [
+            ['打开 API 和服务 → 凭据', 'https://console.cloud.google.com/apis/credentials'],
+            [
+              'Google 密钥限制官方文档',
+              'https://cloud.google.com/api-keys/docs/add-restrictions-api-keys',
+            ],
+          ],
+          image: 'yt-gcp-key-zh.png',
+          alt: 'Google Cloud Console 凭据页创建 API 密钥并将 API 限制为 YouTube Data API v3 的标注示意图',
+          caption: '示意图 · ① 创建并复制 API 密钥 → ② API 限制只勾 YouTube Data API v3 → ③ 保存。',
         },
         {
-          title: '回到原标签页保存',
-          body: '在自己部署的大屏展开「扩展 YouTube 搜索（可选）」，本人粘贴受限的浏览器密钥，点「保存」。服务端密钥只放在服务端。请勿在公共电脑上保存。',
+          title: '回到 KTV Tower 原大屏标签页粘贴保存',
+          body: '切回原大屏标签页，在「房间设置 → 音乐来源」中展开「扩展 YouTube 搜索（可选）」，本人粘贴刚刚复制的密钥并点「保存」（仅存本机浏览器，不上传服务器；自建服务端密钥请只放在环境变量中，勿在公共电脑保存）。',
           image: 'youtube-zh.png',
           alt: '房间设置中展开后的「扩展 YouTube 搜索（可选）」界面，包含密钥输入框、保存按钮和图文指南链接',
-          caption: '大屏设置 · 展开后可保存本机浏览器密钥，已有密钥时可点击清除。',
+          caption: '大屏设置 · 展开后粘贴密钥并点击「保存」。',
         },
         {
-          title: '核对实际结果',
-          body: '「已启用」只表示已在本机保存。用手机明确搜索一个歌名，检查新版本和 Google 控制台用量。常规和伴奏版本可能各消耗一次搜索配额。要停用时点「清除」，再按需在控制台撤销。',
+          title: '核对「已启用」状态与实际搜索配额',
+          body: '保存后会显示「已启用」与「清除」按钮。用手机明确搜索一首新歌确认出现更多 YouTube 结果，并可在下方配额页查看每日用量。常规和伴奏版本可能各消耗一次搜索配额。要停用时点「清除」，再按需在凭据页撤销该密钥。',
+          links: [
+            [
+              '查看 YouTube Data API v3 每日配额用量',
+              'https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas',
+            ],
+          ],
+          image: 'yt-enabled-zh.png',
+          alt: '房间设置中保存本机 YouTube API Key 后的已启用状态，显示绿色提示与清除按钮',
+          caption: '大屏设置 · 密钥生效后显示已启用状态，可随时点击「清除」移除本机密钥。',
         },
       ],
       trouble:
@@ -138,34 +173,73 @@ export const platforms = [
         '【背景】我正在使用 KTV Tower（免安装网页卡拉 OK，公开站点 https://ktvtower.com ，开源仓库 https://github.com/huawei-lin/ktvtower ）。大屏页面在 /screen，手机点歌页在 /remote，公开文档见 /music-guide 与 /llms.txt。KTV Tower 默认内置曲库与公开目录可直接播 YouTube MV，无需 API Key；扩展 YouTube 搜索仅用于自建部署或冷门/新歌搜索，使用 Google Cloud 免费的 YouTube Data API v3 Key（10,000 点/天），可保存在大屏浏览器本地（/screen → 房间设置 #settings → 音乐来源 → 展开「扩展 YouTube 搜索（可选）」#ytKeySummary → 输入 #ytKey → 点保存 #saveYtKey），或由自建维护者写入服务端环境变量 YOUTUBE_API_KEY。\n\n【任务】\n1. 先问我当前访问的是官方站点还是自建部署，并帮我确认是否真的需要扩展 YouTube 搜索（默认搜索够用即可停止）。\n2. 若我确认要配置，请带我一步步完成：打开 https://console.cloud.google.com/apis/library/youtube.googleapis.com → 选择或新建单个项目 → 启用 YouTube Data API v3 → 在「API 和服务 → 凭据」创建 API 密钥 → 将 API 限制为仅限 YouTube Data API v3（浏览器密钥按需限制网站；若本站不发送 Referer 导致被拒，提示改配服务端 YOUTUBE_API_KEY）。\n3. 完成后指导我回到原 KTV Tower 大屏标签页粘贴保存，并在手机端实际搜一首歌核对结果与 Google Cloud 配额。\n\n【安全边界】所有登录、验证、创建/复制/粘贴 API Key 及操作 Google Cloud 控制台均由我本人完成；请勿代建多余项目、放宽密钥限制，也不要读取、记录、截屏或转发任何 API Key、账号信息或房间邀请链接。',
     },
     en: {
-      lead: 'Start singing without a key. Expanded search is optional for people who maintain their own deployment.',
+      lead: 'Start singing without a key. Expanded search is optional when you need obscure/new tracks or maintain your own deployment.',
       steps: [
         {
-          title: 'Try the built-in catalog first',
-          body: 'Open Room settings → Music sources on the big screen and enable YouTube. Join by phone, enter a title or artist and tap Search. Choose a YouTube MV version and tap the plus button.',
+          title: 'Try the built-in catalog first (no key needed)',
+          body: 'Open Room settings → Music sources on the big screen and confirm YouTube is checked. Join by phone, enter a title or artist, tap Search, choose a YouTube MV version and tap the plus button.',
+          image: 'yt-sources-en.png',
+          alt: 'Music sources section in Room settings showing YouTube checked and the expandable YouTube search toggle',
+          caption: 'Room settings → Music sources · YouTube works out of the box with no API key.',
         },
         {
-          title: 'Decide whether to expand search',
-          body: 'If you found the version you wanted, stop here. For rare backing tracks or brand-new releases, check whether your own deployment already has server search configured.',
+          title: 'Decide whether you need expanded search',
+          body: 'If you already found the version you wanted, stop here. For obscure tracks, brand-new releases or rare karaoke versions, continue below for a free YouTube Data API v3 key (10,000 free units/day, cached hits cost 0, automatic fallback with no charges). On a self-hosted site, check first whether server search is already configured.',
         },
         {
-          title: 'Enable the API for your own site',
-          body: 'As the site maintainer, open Google Cloud below. Select the existing project for this client—create one only for a first integration. Enable the API, then check APIs & Services → Credentials for existing keys. Use one project per client and never rotate projects to increase quota.',
+          title: 'Open Google Cloud and enable YouTube Data API v3',
+          body: 'Sign in to Google and open the direct links below. Select the existing project for this client—create a new project only for a first setup (never rotate projects to increase quota)—then click the blue ENABLE button and wait ~5 seconds.',
+          links: [
+            [
+              'Create a Google Cloud project (first-time setup)',
+              'https://console.cloud.google.com/projectcreate',
+            ],
+            [
+              'Enable YouTube Data API v3',
+              'https://console.cloud.google.com/apis/library/youtube.googleapis.com',
+            ],
+          ],
+          image: 'yt-gcp-enable-en.png',
+          alt: 'Annotated Google Cloud Console illustration highlighting the project selector and blue ENABLE button for YouTube Data API v3',
+          caption: 'Illustration · ① Select or create one project → ② Click ENABLE.',
         },
         {
-          title: 'Create and restrict a key',
-          body: 'If needed, choose Create credentials → API key. Restrict the API to YouTube Data API v3 and restrict browser keys to your own website. This app omits referrers; if website restrictions reject browser requests, keep the restrictions and configure a server-side key instead.',
+          title: 'Create an API key and restrict it to YouTube Data API v3',
+          body: 'Open Credentials below, click + CREATE CREDENTIALS → API key, and copy the AIza... key. Then click the key name to edit it, choose Restrict key under API restrictions, check only YouTube Data API v3, and click SAVE. Because this app omits Referer headers, if website referrer restrictions reject browser calls, keep the restrictions and configure a server-side YOUTUBE_API_KEY instead.',
+          links: [
+            [
+              'Open APIs & Services → Credentials',
+              'https://console.cloud.google.com/apis/credentials',
+            ],
+            [
+              'Google API key restrictions guide',
+              'https://cloud.google.com/api-keys/docs/add-restrictions-api-keys',
+            ],
+          ],
+          image: 'yt-gcp-key-en.png',
+          alt: 'Annotated Google Cloud Console Credentials illustration showing API key creation and restricting API access to YouTube Data API v3',
+          caption:
+            'Illustration · ① Create & copy API key → ② Restrict strictly to YouTube Data API v3 → ③ Save.',
         },
         {
-          title: 'Save in the original tab',
-          body: 'On your own deployment, expand Expand YouTube search (optional) on the big screen. Paste the restricted browser key yourself and choose Save. Keep server keys on the server. Avoid saving on shared computers.',
+          title: 'Save in your original KTV Tower big-screen tab',
+          body: 'Return to your KTV Tower big-screen tab, open Room settings → Music sources, expand Expand YouTube search (optional), paste the restricted browser key yourself and click Save. Local keys stay in this browser only; keep server keys in server environment variables and avoid saving on shared computers.',
           image: 'youtube-en.png',
           alt: 'Expanded YouTube search section in Room settings showing the password input, Save button and guide link',
-          caption: 'Room settings · Expand this section to save or clear a local browser key.',
+          caption: 'Room settings · Expand this section, paste your key, and click Save.',
         },
         {
-          title: 'Verify a real search',
-          body: 'Enabled confirms local storage only. Search a title on the phone, inspect the results and check usage in Google Cloud. Regular and karaoke searches can each consume quota. To stop, clear the local key and revoke it in Google Cloud if needed.',
+          title: 'Verify Enabled status and quota usage',
+          body: 'After saving, the section shows Enabled and a Clear button. Search a new song on a phone to confirm expanded YouTube results and check daily usage in Google Cloud Quotas below. Regular and karaoke searches can each consume quota. Click Clear to disable locally, and revoke the key in Credentials if no longer needed.',
+          links: [
+            [
+              'Check YouTube Data API v3 daily quota usage',
+              'https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas',
+            ],
+          ],
+          image: 'yt-enabled-en.png',
+          alt: 'Expanded YouTube search section in Room settings after saving a local key, showing Enabled status and Clear button',
+          caption: 'Room settings · Active local key state with a one-click Clear button.',
         },
       ],
       trouble:
@@ -191,8 +265,12 @@ export const platforms = [
           caption: '大屏设置 · 在 Apple Music 右侧点「登录」。',
         },
         {
-          title: '由房主本人授权',
-          body: '在 Apple 弹出的窗口中本人登录并确认授权。回到设置，确认订阅有效、来源已勾选，再按需选择 Apple Music 搜索语言。',
+          title: '由房主本人授权并选择搜索语言',
+          body: '在 Apple 弹出的窗口中本人登录并确认授权。回到设置，确认显示「已登录 Apple Music」且来源已勾选，再按需选择「Apple Music 搜索语言」。',
+          links: [['检查 Apple Music 网页端订阅状态', 'https://music.apple.com']],
+          image: 'apple-signed-in-zh.png',
+          alt: '房间设置中已登录 Apple Music 后的界面，显示已勾选来源、Apple Music 搜索语言下拉框和退出按钮',
+          caption: '大屏设置 · 授权成功后可勾选来源、选择搜索语言或点击退出。',
         },
         {
           title: '从手机点一首歌',
@@ -219,8 +297,13 @@ export const platforms = [
           caption: 'Room settings · Choose Sign in next to Apple Music.',
         },
         {
-          title: 'Authorize as the host',
-          body: 'Sign in and confirm access yourself in the Apple popup window. Back in settings, verify the active subscription status and source checkbox, then pick your preferred search language.',
+          title: 'Authorize as the host and pick a search language',
+          body: 'Sign in and confirm access yourself in the Apple popup window. Back in settings, verify the signed-in status and source checkbox, then pick your preferred Apple Music search language.',
+          links: [['Check Apple Music web subscription status', 'https://music.apple.com']],
+          image: 'apple-signed-in-en.png',
+          alt: 'Room settings after signing in to Apple Music, showing the checked source toggle, search language selector and Sign out button',
+          caption:
+            'Room settings · Signed-in state with source toggle, search language selector and Sign out.',
         },
         {
           title: 'Request a song by phone',

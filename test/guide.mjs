@@ -152,7 +152,7 @@ try {
         )
         const controls = [
           ...document.querySelectorAll(
-            '.navList a, .platformCard:not([hidden]) .copyBtn, .platformCard:not([hidden]) .officialLinks a, .platformCard:not([hidden]) .docPager a'
+            '.navList a, .platformCard:not([hidden]) .copyBtn, .platformCard:not([hidden]) .stepLinks a, .platformCard:not([hidden]) .officialLinks a, .platformCard:not([hidden]) .docPager a'
           ),
         ]
         const minTarget = Math.min(...controls.map((el) => el.getBoundingClientRect().height))
@@ -166,6 +166,7 @@ try {
           minTarget,
           allImagesOk,
           imageCount: imgs.length,
+          stepLinkCount: active.querySelectorAll('.stepLinks a').length,
           visibleCards,
           officialPromptGap: promptRect.top - officialRect.bottom,
         }
@@ -184,8 +185,8 @@ try {
         `Official links overlap prompt on ${label} ${width}x${height}: ${metrics.officialPromptGap}`
       )
       assert.ok(
-        metrics.allImagesOk && metrics.imageCount >= 1,
-        `Guide images on ${label} ${width}x${height}`
+        metrics.allImagesOk && metrics.imageCount >= 5 && metrics.stepLinkCount >= 5,
+        `Guide images & step links on ${label} ${width}x${height}`
       )
       if (label === 'zh' && width === 1280)
         await guide.screenshot({ path: 'test-results/guide-desktop-zh.png' })
