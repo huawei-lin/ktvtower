@@ -33,7 +33,12 @@ test('usage only emits fixed event names and numeric statuses, without request d
   count('socket_error', 1011, env, undefined, 'untrusted-detail')
   count('private', 101, env, 'US')
   count('api', 'private', env, 'US')
-  recordRoom(env, '0123456789abcdef0123456789abcdef', { screens: 1, phones: 3 }, 'SG')
+  recordRoom(
+    env,
+    '0123456789abcdef0123456789abcdef',
+    { screens: 1, phones: 3, durationMs: 420000, peakPhones: 5, totalPhones: 6, messages: 42 },
+    'SG'
+  )
   recordRoom(env, 'fedcba9876543210fedcba9876543210', { screens: 1, phones: 12 }, 'US')
   recordRoom(env, 'not-a-hex-id', { screens: 1, phones: 1 }, 'US')
   recordRoom(env, '0123456789abcdef', { screens: 2, phones: 1 }, 'US')
@@ -91,8 +96,16 @@ test('usage only emits fixed event names and numeric statuses, without request d
     { blobs: ['phone', 'US', 'guest'], doubles: [101, 1, 0], indexes: ['phone'] },
     { blobs: ['pair', 'XX', 'rate_limit'], doubles: [429, 1, 2], indexes: ['pair'] },
     { blobs: ['socket_error', 'XX', ''], doubles: [1011, 1, 0], indexes: ['socket_error'] },
-    { blobs: ['room', 'SG', 'state'], doubles: [1, 3, 0], indexes: ['0123456789abcdef'] },
-    { blobs: ['room', 'US', 'state'], doubles: [1, 12, 1], indexes: ['fedcba9876543210'] },
+    {
+      blobs: ['room', 'SG', 'state'],
+      doubles: [1, 3, 0, 420000, 5, 6, 42],
+      indexes: ['0123456789abcdef'],
+    },
+    {
+      blobs: ['room', 'US', 'state'],
+      doubles: [1, 12, 1, 0, 0, 0, 0],
+      indexes: ['fedcba9876543210'],
+    },
     { blobs: ['provider', 'US', 'yt_hit'], doubles: [8, 1, 4], indexes: ['provider'] },
     { blobs: ['provider', 'JP', 'yt_quota'], doubles: [0, 1, 90], indexes: ['provider'] },
     { blobs: ['provider', 'CN', 'search_empty'], doubles: [0, 1, 310], indexes: ['provider'] },

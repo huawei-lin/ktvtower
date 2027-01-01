@@ -146,11 +146,23 @@ export function forward(ctx, socket, message, now = Date.now()) {
   host.send(role + message)
 }
 
-export function occupancy(ctx) {
+export function occupancy(ctx, now = Date.now()) {
   const sockets = ctx.getWebSockets().filter(open)
-  const screens = sockets.some((s) => ctx.getTags(s)[0] === 'host') ? 1 : 0
+  const host = sockets.find((s) => ctx.getTags(s)[0] === 'host')
+  const screens = host ? 1 : 0
   const phones = sockets.filter((s) => ctx.getTags(s)[0].startsWith('up-') && active(s)).length
-  return { screens, phones }
+  const meta = readMeta(host)
+  const durationMs =
+    meta && Number.isFinite(meta.openedAt) ? Math.max(0, Math.round(now - meta.openedAt)) : 0
+  let messages = meta?.messages || 0
+  for (const other of sockets) {
+    if (other === host || !active(other)) continue
+    const peer = readMeta(other)
+    if (peer && !peer.counted) messages += peer.total || 0
+  }
+  const peakPhones = Math.max(meta?.peakPhones || 0, phones)
+  const totalPhones = Math.max(meta?.totalPhones || 0, phones)
+  return { screens, phones, durationMs, peakPhones, totalPhones, messages }
 }
 
 export function sessionSummary(ctx, socket, now = Date.now()) {

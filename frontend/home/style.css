@@ -958,12 +958,12 @@ header #update button {
   gap: 8px 20px;
   font-size: 15px;
 }
-.supportedMusic span,
+.supportedMusic .supportedLabel,
 .supportedMusic small {
   color: var(--muted);
   font-size: 13px;
 }
-.supportedMusic a:not([hidden]) {
+.supportedMusic .platformBadge:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -974,7 +974,7 @@ header #update button {
   font-weight: 400;
   margin-left: -4px;
 }
-.supportedMusic span {
+.supportedMusic .supportedLabel {
   border-right: 1px solid #fff3;
   padding-right: 20px;
 }
@@ -984,7 +984,7 @@ header #update button {
     margin-top: 16px;
     font-size: 14px;
   }
-  .supportedMusic span {
+  .supportedMusic .supportedLabel {
     width: 100%;
     border: none;
     padding: 0;

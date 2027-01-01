@@ -45,7 +45,7 @@ export function llmsTxt(site = null) {
     '- Live status & feedback: inspect `#toast`, `[role="status"]`, and `[role="alert"]` (`#presence`, `#matches`, `#searchStatus`, `#commentStatus`, `#videoNote`, `#ytKeyStatus`, `#appleStatus`, `#feedbackError`).',
     '',
     '### Key Controls by View',
-    '- **Homepage**: `#createRoom` (desktop only), `#langSwitch`, `#demoSongs button` (`aria-pressed`), `.supportedMusic a`, `#faq summary`.',
+    '- **Homepage**: `#createRoom` (large-screen devices), `#langSwitch`, `#demoSongs button` (`aria-pressed`), `#faq summary`.',
     '- **Host top bar & stage**: `#screenMode` (`aria-label` toggles Fullscreen / Exit fullscreen), `#settings`, `#invite`, `#pin`, `#online`, `#guideSettings`, `#guideCopy`, `#guideFullscreen`, `#collapseGuide`, `#showGuide`.',
     '- **Host room settings (`#settings`)**: `#roomZh` / `#roomEn` (`aria-pressed`), `#backHome`, `#settingsRotate` (`aria-expanded`), `#sourceYT`, `#sourceJM`, `#sourceAM`, `#sourceSP`, `#ytKeySummary` / `#ytKey` / `#saveYtKey` / `#clearYtKey`, `#appleLogin` / `#appleLang` / `#appleLogout`, `#spotifyLogin` / `#spotifyLogout`, `#musicGuide`, `#ytKeyGuideLink`, `#volume`, `#localRestart` / `#localPlay` / `#localSkip`, `#lrclib`, `#smallerLyrics` / `#lyricSize` / `#largerLyrics`, `#shared`, `#allowInteractions`, `#allowNew`, `#manage`, `#openGuide`, `#end`.',
     '- **Phone navigation**: `#pending` (Queue), `#lyricsTab` (Lyrics), `#nowPlaying` (Now Playing modal, `aria-expanded`), `#pick` (Search), `#recommend` (Picks). Active tab sets `aria-current="page"`.',

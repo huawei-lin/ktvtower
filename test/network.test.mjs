@@ -61,7 +61,14 @@ test('the host has to promote each pair, rotating the invite leaves accepted cha
   const id = random(12)
   assert.equal(admit(ctx, id), 404)
   const host = connect('host')
-  assert.deepEqual(occupancy(ctx), { screens: 1, phones: 0 })
+  assert.deepEqual(occupancy(ctx), {
+    screens: 1,
+    phones: 0,
+    durationMs: 0,
+    peakPhones: 0,
+    totalPhones: 0,
+    messages: 0,
+  })
   const guest = connect(id)
   assert.equal(admit(ctx, 'up-' + id), 404)
   forward(ctx, guest, 'offer')
@@ -69,12 +76,33 @@ test('the host has to promote each pair, rotating the invite leaves accepted cha
   assert.deepEqual(host.packets, [id + 'offer'])
   assert.equal(guest.deserializeAttachment(), true)
   assert.equal(forward(ctx, host, '+' + id + 'answer'), 'paired')
-  assert.deepEqual(occupancy(ctx), { screens: 1, phones: 1 })
+  assert.deepEqual(occupancy(ctx), {
+    screens: 1,
+    phones: 1,
+    durationMs: 0,
+    peakPhones: 1,
+    totalPhones: 1,
+    messages: 0,
+  })
   const pending = connect(random(12))
-  assert.deepEqual(occupancy(ctx), { screens: 1, phones: 1 })
+  assert.deepEqual(occupancy(ctx), {
+    screens: 1,
+    phones: 1,
+    durationMs: 0,
+    peakPhones: 1,
+    totalPhones: 1,
+    messages: 0,
+  })
   host.close()
   disconnected(ctx, host)
-  assert.deepEqual(occupancy(ctx), { screens: 0, phones: 1 })
+  assert.deepEqual(occupancy(ctx), {
+    screens: 0,
+    phones: 1,
+    durationMs: 0,
+    peakPhones: 1,
+    totalPhones: 1,
+    messages: 0,
+  })
   assert.equal(pending.readyState, 3)
   assert.equal(admit(ctx, random(12)), 404)
   assert.equal(forward(ctx, guest, 'command'), undefined)
@@ -236,6 +264,15 @@ test('sessionSummary computes host and phone durations, peak phones, and relayed
   const u2 = connect('up-' + id2)
   assert.equal(forward(ctx, host, '+' + id2 + 'answer', 6000), 'paired')
   forward(ctx, g2, 'c3', 7000)
+
+  assert.deepEqual(occupancy(ctx, 8000), {
+    screens: 1,
+    phones: 2,
+    durationMs: 7000,
+    peakPhones: 2,
+    totalPhones: 2,
+    messages: 4,
+  })
 
   // Close order A: guest1 closes before up-1
   const g1Summary = sessionSummary(ctx, g1, 12000)
