@@ -26,8 +26,11 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved, previous } }) => {
       if (['resume', 'pause', 'restart'].includes(cmd.op)) {
         const message = room.claimControl(peer, cmd)
         if (message) return postMessage({ type: 'notice', peer, message })
+        // Broadcast the incremented control token before dispatching playback so
+        // phones receive the updated token before the player's paused/playing tick.
+        broadcast()
         postMessage({ type: 'control', cmd })
-        break
+        return
       }
       const error = room.apply(peer, cmd)
       if (cmd.op === 'name') {
