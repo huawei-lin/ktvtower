@@ -35,6 +35,13 @@ test('music platform guide data is complete, bilingual, and backed by local scre
       assert.ok(content.prompt.length > 40, `${platform.id}.${lang}.prompt`)
       for (const step of content.steps) {
         assert.ok(step.title && step.body)
+        if (step.links) {
+          assert.ok(step.links.length >= 1)
+          for (const [label, href] of step.links) {
+            assert.ok(label)
+            assert.match(href, /^https:\/\//)
+          }
+        }
         if (step.image) {
           assert.ok(
             existsSync(join('frontend/guide/images', step.image)),
@@ -65,6 +72,10 @@ test('static guide HTML renders full bilingual content without JavaScript and en
     assert.match(html, /default-src 'none'; img-src 'self' data:/)
     assert.match(html, /<script type="module" src="\.\/guide-abc123\.js"><\/script>/)
     assert.match(html, /class="homeBar"/)
+    assert.match(html, /console\.cloud\.google\.com\/projectcreate/)
+    assert.match(html, /console\.cloud\.google\.com\/apis\/library\/youtube\.googleapis\.com/)
+    assert.match(html, /console\.cloud\.google\.com\/apis\/credentials/)
+    assert.match(html, /console\.cloud\.google\.com\/apis\/api\/youtube\.googleapis\.com\/quotas/)
     assert.doesNotMatch(html, /#r=/)
     for (const platform of platforms) {
       assert.ok(html.includes(`id="${platform.id}"`), platform.id)

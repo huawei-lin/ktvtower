@@ -355,6 +355,36 @@ a:hover {
   font-size: 15px;
 }
 
+.stepLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0 0 30px;
+  padding: 6px 14px;
+  border-left: 2px solid var(--accent);
+  background: rgba(196, 181, 253, 0.04);
+  border-radius: 0 6px 6px 0;
+}
+
+.stepLinks a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stepLinks code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--muted);
+  word-break: break-all;
+}
+
 .stepFigure {
   margin: 12px 0 0 30px;
 }
@@ -606,6 +636,7 @@ a:hover {
   }
 
   .stepItem p,
+  .stepLinks,
   .stepFigure {
     margin-left: 0;
   }
