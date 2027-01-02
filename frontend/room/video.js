@@ -69,7 +69,12 @@ export function createVideo(track, position, volume, changed, ended, onStarted) 
   }
   let playing = false,
     reportedPlay = false,
-    reportedFailure = false
+    reportedFailure = false,
+    captionsUnloaded = 0
+  const hideCaptions = () => {
+    command('unloadModule', ['captions'])
+    command('unloadModule', ['cc'])
+  }
   function progress(info) {
     if (!info) return
     // A lyric can start between two seconds. Keep the phone clock in whole seconds.
@@ -100,10 +105,18 @@ export function createVideo(track, position, volume, changed, ended, onStarted) 
     if (!ready && ['initialDelivery', 'onReady'].includes(data.event)) {
       ready = true
       clearInterval(timer)
-      for (const type of ['onStateChange', 'onError', 'onAutoplayBlocked'])
+      for (const type of ['onStateChange', 'onError', 'onAutoplayBlocked', 'onApiChange'])
         command('addEventListener', [type])
+      hideCaptions()
       player.volume(volume)
       command(desired === false ? 'pauseVideo' : 'playVideo')
+    }
+    if (data.event === 'onApiChange') {
+      if (captionsUnloaded < 2) {
+        captionsUnloaded += 1
+        hideCaptions()
+      }
+      return
     }
     if (data.event === 'onError' || data.event === 'onAutoplayBlocked') {
       playing = false
@@ -141,6 +154,7 @@ export function createVideo(track, position, volume, changed, ended, onStarted) 
         playing = true
         if (!reportedPlay) {
           reportedPlay = true
+          hideCaptions()
           reportEvent('play_yt')
           onStarted?.()
         }

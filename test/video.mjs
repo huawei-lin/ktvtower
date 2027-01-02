@@ -778,6 +778,10 @@ try {
     ),
     []
   )
+  assert.ok(
+    await playingFrame.evaluate(() => window.commands.includes('unloadModule')),
+    'YouTube MV embeds unload CC captions by default'
+  )
   const list = phone.locator('#phoneLyrics')
   const live = list.locator('strong')
   await phone.waitForSelector('#phoneLyrics.full')

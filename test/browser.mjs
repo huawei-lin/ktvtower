@@ -253,6 +253,28 @@ try {
     await spare.context().close()
   }
   // Desktop right-side song-picking sidebar: icon-only toggle, search/picks/queue, host queueing without consuming phone slots, and playback controls.
+  assert.ok(
+    await host.evaluate(() => {
+      const [pick, full, cfg] = ['hostPickToggle', 'screenMode', 'settings'].map((id) => {
+        const el = document.getElementById(id)
+        const rect = el.getBoundingClientRect()
+        const style = getComputedStyle(el)
+        return {
+          w: Math.round(rect.width),
+          h: Math.round(rect.height),
+          shadow: style.boxShadow,
+        }
+      })
+      return (
+        pick.w === full.w &&
+        pick.h === full.h &&
+        pick.w === cfg.w &&
+        pick.shadow === cfg.shadow &&
+        pick.shadow !== 'none'
+      )
+    }),
+    'host pick toggle matches fullscreen and settings circular ring styling'
+  )
   await host.click('#hostPickToggle')
   await host.waitForSelector('#hostDrawer:visible')
   assert.equal(await host.getAttribute('#hostPickToggle', 'aria-expanded'), 'true')
@@ -716,6 +738,9 @@ try {
   console.log(
     'Passed: remote action extends the lease, sleep expiry clears host and connected guest'
   )
+  await leaseGuest.context().close()
+  await host.reload()
+  await host.waitForSelector('#createRoom')
   // UX polish: keyboard shortcuts, final-15s highlight, turn reminders, skip attribution,
   // and pure-memory BroadcastChannel cross-tab homepage resume + phone takeover.
   await host.click('#createRoom')

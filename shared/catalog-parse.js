@@ -25,7 +25,7 @@ const MV_TITLE =
   /\b(?:official\s+)?(?:music\s+video|mv)\b|\bofficial\s+video\b|音乐录影带|音樂錄影帶/i
 
 const BRACKET_NOISE =
-  /\s*(?:\([^)]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|男声|女声|原版|字幕|高音质|高音質|延长版|延長版|in\s+the\s+style\s+of|originally\s+performed\s+by|originally\s+by)[^)]*\)|\[[^\]]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|uvr|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|原版|字幕|高音质|高音質)[^\]]*\]|【[^】]*(?:official|mv|hd|4k|伴奏|伴唱|纯伴奏|純伴奏|卡拉|消音|歌词|歌詞|完整版|高清|超清|字幕|动态歌词|動態歌詞|原调|原調|ktv|主题曲|主題曲|片尾曲|插曲|片头曲|片頭曲|抖音ktv)[^】]*】|『[^』]*(?:动态歌词|動態歌詞|歌词|歌詞)[^』]*』)/gi
+  /\s*(?:\([^)]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|男声|女声|原版|字幕|高音质|高音質|延长版|延長版|in\s+the\s+style\s+of|originally\s+performed\s+by|originally\s+by)[^)]*\)|\[[^\]]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|uvr|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|原版|字幕|高音质|高音質)[^\]]*\]|【[^】]*(?:official|mv|hd|4k|lyrics?|伴奏|伴唱|纯伴奏|純伴奏|卡拉|消音|无损|無損|高音质|高音質|纯享|純享|歌词|歌詞|完整版|高清|超清|字幕|动态歌词|動態歌詞|原调|原調|ktv|主题曲|主題曲|片尾曲|插曲|片头曲|片頭曲|抖音ktv)[^】]*】|『[^』]*(?:动态歌词|動態歌詞|歌词|歌詞)[^』]*』)/gi
 
 const TRAILING_NOISE =
   /\s*(?:[-|｜/]\s*)?(?:official\s+(?:music\s+|lyric\s+|hd\s+)?video|official\s+audio|official\s+mv|music\s+video|lyric\s+video|karaoke\s+version|karaoke\s+with\s+lyrics|with\s+lyrics\s+on\s+screen|lyrics\s+on\s+screen|with\s+lyrics|lyrics?|instrumental|backing\s+track|ktv\s*版?|mv\s*完整版|官方完整版\s*mv|官方\s*mv|完整版\s*mv|高畫質|高画质|高清版|高清|超清|無損高音質|无损高音质|動態歌詞|动态歌词|歌詞版|歌词版|純伴奏|纯伴奏|伴奏版|伴奏|卡拉\s*ok|4k|1080p|720p|hd)\s*$/gi
@@ -62,7 +62,7 @@ function cleanSegment(text) {
     out = next
   }
   return out
-    .replace(/^[\s\-–—|｜:：/]+|[\s\-–—|｜:：/]+$/g, '')
+    .replace(/^[\s♪♫♬♩\-–—|｜:：/]+|[\s♪♫♬♩\-–—|｜:：/]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -177,7 +177,10 @@ export function parseTitleAndArtist(rawTitle, channel = {}) {
     const inside = bracketMatch[2].trim()
     const after = cleanSegment(bracketMatch[3])
     const insideIsNoise =
-      /^(?:official|mv|hd|4k|ktv|伴奏|纯伴奏|純伴奏|卡拉|高清|完整版|歌词|歌詞|抖音ktv)/i.test(
+      /^(?:official|mv|hd|4k|ktv|lyrics?|伴奏|纯伴奏|純伴奏|卡拉|高清|超清|高音质|高音質|无损|無損|纯享|純享|完整版|歌词|歌詞|动态歌词|動態歌詞|抖音ktv)/i.test(
+        inside
+      ) ||
+      /(?:动态歌词|動態歌詞|高音质|高音質|无损|無損|\blyrics?\b|主题曲|主題曲|片尾曲|插曲|片头曲|片頭曲)/i.test(
         inside
       )
     if (!insideIsNoise) {
