@@ -21,6 +21,9 @@ const details = new Set([
   'rate_limit',
 ])
 const providers = new Set([
+  'd1_hit',
+  'd1_miss',
+  'd1_err',
   'yt_hit',
   'yt_miss',
   'yt_quota',

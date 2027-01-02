@@ -115,6 +115,7 @@
 | `actionWindowMs` | 10000 | 点歌和控歌各自计数的滚动窗口，毫秒 |
 | `searchLimit` | 30 | 每部手机在搜索窗口内的在线搜索次数 |
 | `searchWindowMs` | 60000 | 搜索滚动窗口，毫秒 |
+| `catalogResultLimit` | 24 | 单次精选曲库搜索最多返回的曲目数 |
 | `concurrentSearches` | 6 | 每间房同时处理的在线搜索数，一次搜索可能请求多个平台 |
 | `danmakuChars` | 30 | 每条弹幕最多包含的 Unicode 码点数，含表情 |
 | `danmakuCooldownMs` | 3000 | 每部手机发送弹幕的最短间隔，毫秒 |

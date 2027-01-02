@@ -1,11 +1,11 @@
+import { sify } from 'chinese-conv'
 import { editionQuery, editionOf } from '../../shared/edition.js'
 import { featured } from './featured.js'
 import groups from './songbook.json' with { type: 'json' }
 import { media, providers, videoProviders } from '../../shared/media.js'
 
 const compact = (value) =>
-  value
-    .normalize('NFKC')
+  sify(value.normalize('NFKC'))
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '')
 const keys = (name, aliases = '') => [
@@ -15,13 +15,18 @@ const keys = (name, aliases = '') => [
 const favorites = new Map(featured.map((name, i) => [name, i]))
 const catalog = groups.flatMap(({ artist, aliases, songs }) => {
   const singer = keys(artist, aliases)
-  return songs.map(([title, id, other]) => ({
-    ...media(id, title),
-    singer,
-    names: keys(title, other),
-    artist,
-    label: title + ' · ' + artist,
-  }))
+  return songs.map(([title, id, other]) => {
+    const base = {
+      ...media(id, title),
+      singer,
+      names: keys(title, other),
+      artist,
+      label: title + ' · ' + artist,
+    }
+    const ed = editionOf(base)
+    if (ed === 'original' || ed === 'karaoke') base.catalogEdition = ed
+    return base
+  })
 })
 const byId = new Map(catalog.map((track) => [track.id, track]))
 export const publishedSong = (id) => byId.get(id)
@@ -35,6 +40,7 @@ function mergeTracks(tracks, online) {
       const prev = options.get(t.id)
       const merged = {
         ...prev,
+        ...(t.catalogEdition ? { catalogEdition: t.catalogEdition } : {}),
         ...(t.definition ? { definition: t.definition } : {}),
         ...(t.artwork ? { artwork: t.artwork } : {}),
         ...(t.duration && !prev.duration ? { duration: t.duration } : {}),
@@ -93,14 +99,27 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
     const filtering = mode === 'original' || mode === 'karaoke'
     if (filtering && mode !== edition) continue
     let rank = matchRank(item, words)
-    if (!preference && !filtering && onlineIds.has(item.id))
-      rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
+    if (onlineIds.has(item.id)) {
+      if (item.catalogEdition) rank = Math.min(rank, 0.75)
+      else if (!preference && !filtering)
+        rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
+    }
     if (!Number.isFinite(rank)) continue
     const order = item.lyrics ? (words.length ? -1 : 1.5) : (favorites.get(item.title) ?? 100)
     const alternate = !filtering && !!preference && preference !== edition
     const label = alternate ? '其他版本' : edition === 'karaoke' ? '伴奏' : ''
+    const catalogEdition =
+      item.catalogEdition || (item.provider === 'am' && edition === 'original' ? 'original' : '')
+    const decorated =
+      label || (catalogEdition && catalogEdition !== item.catalogEdition)
+        ? {
+            ...item,
+            ...(label ? { edition: label } : {}),
+            ...(catalogEdition ? { catalogEdition } : {}),
+          }
+        : item
     found.push({
-      item: label ? { ...item, edition: label } : item,
+      item: decorated,
       alternate,
       rank,
       order,

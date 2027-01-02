@@ -16,9 +16,11 @@ export function editionQuery(query) {
   return { title, preference: karaoke ? 'karaoke' : 'original' }
 }
 
-// Classification uses public metadata only. A regular MV is an original
-// candidate unless it is explicitly marked as a cover or a different edition.
+// Classification uses public metadata only. Verified catalog editions take
+// precedence over title heuristics.
 export function editionOf(track) {
+  if (track?.catalogEdition === 'karaoke' || track?.catalogEdition === 'original')
+    return track.catalogEdition
   const title = track.title.normalize('NFKC')
   if (track.source === 'Karaoke Nerds' || title.match(marker)) return 'karaoke'
   if (/翻唱|翻弹|翻彈|改编版|改編版|纯音乐|純音樂|\b(?:cover|remix)\b/i.test(title)) return 'other'

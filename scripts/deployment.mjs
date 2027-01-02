@@ -4,6 +4,9 @@ import { routes } from '../frontend/routes.js'
 
 const example = JSON.parse(readFileSync(new URL('../wrangler.example.jsonc', import.meta.url)))
 const hostnamePattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const requiredKeys = ['hostname', 'name', 'namespace', 'sender', 'target']
+const allowedKeys = new Set([...requiredKeys, 'catalogDbId'])
 
 // Build inputs are deliberately limited to public routing and binding metadata.
 // Runtime secrets must never enter the generated files or browser bundle.
@@ -20,10 +23,14 @@ export function deployment({
   } catch {
     throw Error('Missing or invalid KTV_DEPLOY_CONFIG JSON')
   }
-  const { target, name, hostname, sender, namespace } = input ?? {}
+  const { target, name, hostname, sender, namespace, catalogDbId } = input ?? {}
+  const keys = input && typeof input === 'object' ? Object.keys(input) : []
   if (
     !input ||
-    Object.keys(input).sort().join(',') !== 'hostname,name,namespace,sender,target' ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    !requiredKeys.every((k) => keys.includes(k)) ||
+    !keys.every((k) => allowedKeys.has(k)) ||
     !Object.values(input).every((value) => typeof value === 'string') ||
     !['production', 'test'].includes(target) ||
     !/^[a-z][a-z0-9-]{0,62}$/.test(name) ||
@@ -31,7 +38,8 @@ export function deployment({
     !hostnamePattern.test(hostname) ||
     !/^[a-zA-Z0-9._+-]{1,64}@/.test(sender) ||
     !hostnamePattern.test(sender.slice(sender.indexOf('@') + 1)) ||
-    !/^[1-9][0-9]{0,9}$/.test(namespace)
+    !/^[1-9][0-9]{0,9}$/.test(namespace) ||
+    (catalogDbId !== undefined && !uuidPattern.test(catalogDbId))
   )
     throw Error('Invalid KTV_DEPLOY_CONFIG fields')
   if (guard !== undefined && !['0', '1'].includes(guard)) throw Error('Invalid KTV_TURNSTILE')
@@ -70,6 +78,11 @@ export function deployment({
     ],
   }
   if (guard === '1') config.vars.KTV_TURNSTILE = '1'
+  if (catalogDbId) {
+    config.d1_databases = [
+      { binding: 'CATALOG_DB', database_name: 'ktvtower-catalog', database_id: catalogDbId },
+    ]
+  }
   if (test) {
     config.main = 'backend/test-site.js'
     config.assets = {

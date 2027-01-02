@@ -115,6 +115,7 @@ Maintainers can edit the positive integers in [shared/limits.js](shared/limits.j
 | `actionWindowMs` | 10000 | Sliding window in ms for the separate request and edit counters |
 | `searchLimit` | 30 | Online searches per phone per search window |
 | `searchWindowMs` | 60000 | Sliding search window in ms |
+| `catalogResultLimit` | 24 | Maximum curated catalog tracks returned per search query |
 | `concurrentSearches` | 6 | Simultaneous searches per room. One search can query several providers |
 | `danmakuChars` | 30 | Unicode code points per live comment, including emoji |
 | `danmakuCooldownMs` | 3000 | Minimum interval between live comments per phone, in ms |

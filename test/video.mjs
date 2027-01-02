@@ -656,11 +656,31 @@ try {
   assert.equal(queries.at(-1), '彩虹 伴奏')
   const versions = phone.locator('#songs .row')
   assert.match(await versions.first().textContent(), /彩虹（卡拉 OK）伴奏/)
+  assert.equal(await versions.first().locator('.edTag.karaoke').textContent(), '伴奏')
+  assert.equal(
+    await versions
+      .first()
+      .locator('small')
+      .textContent()
+      .then((s) => s.includes('高清')),
+    false
+  )
+  assert.deepEqual(
+    await versions
+      .first()
+      .locator('.edTag.karaoke')
+      .evaluate((el) => {
+        const s = getComputedStyle(el)
+        return [s.borderTopWidth, s.paddingTop, s.fontWeight]
+      }),
+    ['0px', '0px', '700']
+  )
   assert.match(await versions.last().textContent(), /其他版本/)
   const queriesBeforeToggle = queries.length
   await phone.click('[data-mode=original]')
   assert.equal(await versions.count(), 1)
   assert.equal(await versions.first().locator('strong').textContent(), '彩虹')
+  assert.equal(await versions.first().locator('.edTag.original').textContent(), '原唱')
   await phone.click('[data-mode=karaoke]')
   assert.equal(await versions.count(), 1)
   assert.equal(await versions.first().locator('strong').textContent(), '彩虹（卡拉 OK）')

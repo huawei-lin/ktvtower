@@ -344,4 +344,19 @@ test('version tabs filter both local and remote results and exclude known covers
   assert.equal(list('北风 原唱', 'all')[0], '北风')
   assert.equal(list('北风 伴奏', 'all')[0], '北风 卡拉OK')
   assert.equal(list('晴天', 'karaoke').length, 0)
+
+  const curated = [
+    { ...media('yt:Curated0001', '告白气球'), artist: '周杰伦', catalogEdition: 'original' },
+    { ...media('yt:Curated0002', '告白气球'), artist: '周杰伦', catalogEdition: 'karaoke' },
+  ]
+  assert.deepEqual(
+    searchSongs([], 'gbqq', 'karaoke', curated).map((t) => [t.id, t.edition, t.catalogEdition]),
+    [['yt:Curated0002', '伴奏', 'karaoke']]
+  )
+  assert.deepEqual(
+    searchSongs([], '周杰倫 告白氣球', 'original', curated)
+      .filter((t) => t.id.startsWith('yt:Curated'))
+      .map((t) => [t.id, t.catalogEdition]),
+    [['yt:Curated0001', 'original']]
+  )
 })

@@ -106,6 +106,8 @@ export function resultTrack(row) {
     track.label = track.title + ' · ' + track.artist
   }
   if (['VocaDB', 'Karaoke Nerds'].includes(row.source)) track.source = row.source
+  if (['karaoke', 'original'].includes(row.catalogEdition))
+    track.catalogEdition = row.catalogEdition
   if ((track.provider === 'am' || track.provider === 'sp') && validArtwork(row.artwork))
     track.artwork = row.artwork
   if (Number.isFinite(row.duration) && row.duration > 0) track.duration = Math.round(row.duration)
@@ -199,15 +201,18 @@ export function searchFor(peer, touch) {
               .map(resultTrack)
               .filter((t) => t && enabled.includes(t.provider))
               .slice(0, 64)
-              .map(({ id, title, artist, source, definition, artwork, duration }) => ({
-                id,
-                title,
-                artist,
-                source,
-                definition,
-                ...(artwork ? { artwork } : {}),
-                ...(duration ? { duration } : {}),
-              }))
+              .map(
+                ({ id, title, artist, source, catalogEdition, definition, artwork, duration }) => ({
+                  id,
+                  title,
+                  artist,
+                  source,
+                  ...(catalogEdition ? { catalogEdition } : {}),
+                  definition,
+                  ...(artwork ? { artwork } : {}),
+                  ...(duration ? { duration } : {}),
+                })
+              )
           } catch {
             partial = true
           }

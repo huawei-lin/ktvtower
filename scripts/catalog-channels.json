@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "description": "Curated embeddable YouTube channels for KTV Tower's offline D1 catalog sync (official YouTube Data API v3 only).",
+  "channels": [
+    {
+      "region": "zh-hk",
+      "edition": "karaoke",
+      "handle": "@KaraokeForever",
+      "channelId": "UCRVRXXUrPu8WH2pq1wdL5mg",
+      "prio": 88
+    },
+    {
+      "region": "zh-hk",
+      "edition": "karaoke",
+      "handle": "@VSProduction808",
+      "channelId": "UChNUlmUw-x0S9LlmqFnodOw",
+      "prio": 84
+    },
+    {
+      "region": "zh",
+      "edition": "karaoke",
+      "handle": "@Msl.Herzt1120",
+      "channelId": "UC_BsrDO66pYSRWQE1w98W3w",
+      "prio": 82
+    },
+    {
+      "region": "hk",
+      "edition": "karaoke",
+      "handle": "@hungkongkaraoke",
+      "channelId": "UCYgRAs_13EzGaNjsHmWK1Xg",
+      "prio": 84
+    },
+    {
+      "region": "zh",
+      "edition": "karaoke",
+      "handle": "@JweeKaraokeMusic",
+      "channelId": "UChEiQszl4J1H4GspBOr7R3A",
+      "prio": 86
+    },
+    {
+      "region": "zh",
+      "edition": "karaoke",
+      "handle": "@GavinMusicLibrary",
+      "channelId": "UCuBpNcomjXpMM3Crgr_NWSA",
+      "prio": 80
+    },
+    {
+      "region": "zh",
+      "edition": "karaoke",
+      "handle": "@addenhua",
+      "channelId": "UCA8ERNRbCLYj918qM-4nztw",
+      "prio": 78
+    },
+    {
+      "region": "hk",
+      "edition": "karaoke",
+      "handle": "@guangdongktv3271",
+      "channelId": "UCRM8u1OeKNcHmKojukYHGdA",
+      "prio": 80
+    },
+    {
+      "region": "zh-hk",
+      "edition": "original",
+      "handle": "@RockRecordsTaipei",
+      "channelId": "UCPcF3KTqhD67ADkukx_OeDg",
+      "prio": 86
+    },
+    {
+      "region": "zh-hk",
+      "edition": "original",
+      "handle": "@binmusictaipei",
+      "channelId": "UC7ovu6a8ydIbDy0fAKmoZ9A",
+      "prio": 88
+    },
+    {
+      "region": "zh-hk",
+      "edition": "original",
+      "handle": "@sonymusictaiwan",
+      "channelId": "UCFtUq0ml-coWmD70Pt_urRA",
+      "prio": 86
+    },
+    {
+      "region": "zh-hk",
+      "edition": "original",
+      "handle": "@LinfairRecords",
+      "channelId": "UCEsinqZjZ11w0T9ZvyKIr6A",
+      "prio": 84
+    },
+    {
+      "region": "hk",
+      "edition": "original",
+      "handle": "@universalmusichk",
+      "channelId": "UCa2kD29VbGw5BAKJD2naREA",
+      "prio": 86
+    },
+    {
+      "region": "zh-hk",
+      "edition": "original",
+      "handle": "@WarnerMusicTaiwan",
+      "channelId": "UCStpPtoeQUYII1Jsbl0qf8A",
+      "prio": 86
+    },
+    {
+      "region": "zh",
+      "edition": "original",
+      "handle": "@JJLin",
+      "channelId": "UCd91HSXKhsIv8PIjNrDByHQ",
+      "prio": 94,
+      "defaultArtist": "林俊杰",
+      "aliases": ["JJ Lin"]
+    },
+    {
+      "region": "zh",
+      "edition": "original",
+      "handle": "@jaychou",
+      "channelId": "UC8CU5nVhCQIdAGrFFp4loOQ",
+      "prio": 95,
+      "defaultArtist": "周杰伦",
+      "aliases": ["Jay Chou"]
+    },
+    {
+      "region": "en",
+      "edition": "karaoke",
+      "handle": "@ZoomKaraokeOfficial",
+      "channelId": "UCrk8mp-ugqtAbjif6JARjlw",
+      "prio": 88
+    },
+    {
+      "region": "en",
+      "edition": "karaoke",
+      "handle": "@StingrayKaraoke",
+      "channelId": "UCYi9TC1HC_U2kaRAK6I4FSQ",
+      "prio": 86
+    },
+    {
+      "region": "en",
+      "edition": "karaoke",
+      "handle": "@CCKaraoke",
+      "channelId": "UCwXOPyNfdUIhsM4NykfhPFw",
+      "prio": 82
+    },
+    {
+      "region": "en",
+      "edition": "karaoke",
+      "handle": "@AtomicKaraoke",
+      "channelId": "UCutZyApGOjqhOS-pp7yAj4Q",
+      "prio": 80
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@AtlanticRecords",
+      "channelId": "UCe4LM_eKc9ywRmVuBm5pjQg",
+      "prio": 84
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@FueledByRamen",
+      "channelId": "UClVrJwcIy7saPcGc1nct80A",
+      "prio": 82
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@EdSheeran",
+      "channelId": "UC0C-w0YjGpqDXGB8IHb662A",
+      "prio": 92,
+      "defaultArtist": "Ed Sheeran"
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@TaylorSwift",
+      "channelId": "UCqECaJ8Gagnn7YCbPEzWH6g",
+      "prio": 93,
+      "defaultArtist": "Taylor Swift"
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@coldplay",
+      "channelId": "UCDPM_n1atn2ijUwHd0NNRQw",
+      "prio": 92,
+      "defaultArtist": "Coldplay"
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@BrunoMars",
+      "channelId": "UCoUM-UJ7rirJYP8CQ0EIaHA",
+      "prio": 92,
+      "defaultArtist": "Bruno Mars"
+    },
+    {
+      "region": "en",
+      "edition": "original",
+      "handle": "@Adele",
+      "channelId": "UCsRM0YB_dabtEPGPTKo-gcw",
+      "prio": 92,
+      "defaultArtist": "Adele"
+    }
+  ]
+}
