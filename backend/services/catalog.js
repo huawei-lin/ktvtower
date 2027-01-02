@@ -76,14 +76,14 @@ async function writeCache(key, tracks) {
 }
 
 const SQL_EXACT =
-  'SELECT song_id, prio FROM song_keys WHERE k = ? AND ed = ? ORDER BY prio DESC, song_id LIMIT ?'
+  'SELECT song_id, prio FROM song_keys WHERE k = ? AND ed = ? ORDER BY prio DESC, song_id DESC LIMIT ?'
 const SQL_PREFIX =
-  'SELECT song_id, prio FROM song_keys WHERE k > ? AND k < ? ORDER BY k, ed, prio DESC, song_id LIMIT ?'
+  'SELECT song_id, prio FROM song_keys WHERE k > ? AND k < ? ORDER BY k, ed, prio, song_id LIMIT ?'
 const SQL_JOIN =
-  'WITH c AS (SELECT song_id, prio FROM song_keys WHERE k = ? AND ed = ? ORDER BY prio DESC, song_id LIMIT ?) ' +
+  'WITH c AS (SELECT song_id, prio FROM song_keys WHERE k = ? AND ed = ? ORDER BY prio DESC, song_id DESC LIMIT ?) ' +
   'SELECT c.song_id, c.prio FROM c ' +
-  'JOIN song_keys k2 ON k2.k = ? AND k2.song_id = c.song_id ' +
-  'ORDER BY c.prio DESC, c.song_id LIMIT ?'
+  'JOIN song_keys k2 ON k2.song_id = c.song_id AND k2.k = ? ' +
+  'ORDER BY c.prio DESC, c.song_id DESC LIMIT ?'
 
 function buildKeyPlans(parsed) {
   const { tokens, joined, hasHan, preference } = parsed

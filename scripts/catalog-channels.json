@@ -5,6 +5,7 @@
     {
       "region": "zh-hk",
       "edition": "karaoke",
+      "format": "mmo",
       "handle": "@KaraokeForever",
       "channelId": "UCRVRXXUrPu8WH2pq1wdL5mg",
       "prio": 88
@@ -19,6 +20,8 @@
     {
       "region": "zh",
       "edition": "karaoke",
+      "format": "title-artist-tight",
+      "mixedEdition": true,
       "handle": "@Msl.Herzt1120",
       "channelId": "UC_BsrDO66pYSRWQE1w98W3w",
       "prio": 82
@@ -26,6 +29,7 @@
     {
       "region": "hk",
       "edition": "karaoke",
+      "format": "space-artist-title",
       "handle": "@hungkongkaraoke",
       "channelId": "UCYgRAs_13EzGaNjsHmWK1Xg",
       "prio": 84
@@ -33,6 +37,7 @@
     {
       "region": "zh",
       "edition": "karaoke",
+      "mixedEdition": true,
       "handle": "@JweeKaraokeMusic",
       "channelId": "UChEiQszl4J1H4GspBOr7R3A",
       "prio": 86
@@ -40,6 +45,7 @@
     {
       "region": "zh",
       "edition": "karaoke",
+      "mixedEdition": true,
       "handle": "@GavinMusicLibrary",
       "channelId": "UCuBpNcomjXpMM3Crgr_NWSA",
       "prio": 80
@@ -47,6 +53,7 @@
     {
       "region": "zh",
       "edition": "karaoke",
+      "format": "artist-title-tight",
       "handle": "@addenhua",
       "channelId": "UCA8ERNRbCLYj918qM-4nztw",
       "prio": 78
@@ -54,6 +61,7 @@
     {
       "region": "hk",
       "edition": "karaoke",
+      "format": "karaoke-pipe",
       "handle": "@guangdongktv3271",
       "channelId": "UCRM8u1OeKNcHmKojukYHGdA",
       "prio": 80
@@ -135,6 +143,7 @@
     {
       "region": "en",
       "edition": "karaoke",
+      "format": "bullet",
       "handle": "@CCKaraoke",
       "channelId": "UCwXOPyNfdUIhsM4NykfhPFw",
       "prio": 82
@@ -142,6 +151,7 @@
     {
       "region": "en",
       "edition": "karaoke",
+      "format": "title-artist",
       "handle": "@AtomicKaraoke",
       "channelId": "UCutZyApGOjqhOS-pp7yAj4Q",
       "prio": 80

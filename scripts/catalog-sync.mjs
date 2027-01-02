@@ -17,6 +17,9 @@ const CHANNELS_URL = new URL('./catalog-channels.json', import.meta.url)
 function parseArgs(argv) {
   const opts = {
     maxSongs: 3000,
+    perChannel: 0,
+    maxPages: 0,
+    chunkSize: 0,
     channels: null,
     region: null,
     edition: null,
@@ -28,6 +31,9 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--max-songs') opts.maxSongs = Number(argv[++i])
+    else if (arg === '--per-channel') opts.perChannel = Number(argv[++i])
+    else if (arg === '--max-pages') opts.maxPages = Number(argv[++i])
+    else if (arg === '--chunk-size') opts.chunkSize = Number(argv[++i])
     else if (arg === '--channels') opts.channels = argv[++i].split(',').map((s) => s.trim())
     else if (arg === '--region') opts.region = argv[++i]
     else if (arg === '--edition') opts.edition = argv[++i]
@@ -141,8 +147,12 @@ async function runSync(opts, apiKey) {
     if (state.done[channel.channelId]) continue
     let pageToken = state.cursors[channel.channelId] || ''
     const playlistId = uploadsPlaylistId(channel.channelId)
+    let channelCount = 0
+    let channelPages = 0
 
     while (entries.length < opts.maxSongs) {
+      if (opts.perChannel > 0 && channelCount >= opts.perChannel) break
+      if (opts.maxPages > 0 && channelPages >= opts.maxPages) break
       const params = {
         part: 'contentDetails',
         playlistId,
@@ -152,14 +162,19 @@ async function runSync(opts, apiKey) {
       if (pageToken) params.pageToken = pageToken
       const page = await ytJson('playlistItems', params, apiKey)
       pages++
+      channelPages++
       const ids = (page.items || []).map((item) => item.contentDetails?.videoId).filter(Boolean)
       if (ids.length) {
         const videos = await fetchVideos(ids, apiKey)
         scanned += videos.length
         for (const video of videos) {
           const parsed = parseYouTubeEntry(video, channel)
-          if (parsed) entries.push(parsed)
+          if (parsed) {
+            entries.push(parsed)
+            channelCount++
+          }
           if (entries.length >= opts.maxSongs) break
+          if (opts.perChannel > 0 && channelCount >= opts.perChannel) break
         }
       }
       pageToken = page.nextPageToken || ''
@@ -175,11 +190,23 @@ async function runSync(opts, apiKey) {
   const pinyinFn = await createPinyinFn()
   const records = buildSongRecords(entries, pinyinFn)
   const keyRows = records.reduce((sum, r) => sum + r.keys.length, 0)
+  const files = []
 
   if (!opts.dryRun) {
     if (opts.out) {
-      mkdirSync(dirname(opts.out), { recursive: true })
-      writeFileSync(opts.out, renderUpsertSql(records))
+      if (opts.chunkSize > 0) {
+        mkdirSync(opts.out, { recursive: true })
+        for (let i = 0; i < records.length; i += opts.chunkSize) {
+          const index = String(Math.floor(i / opts.chunkSize) + 1).padStart(3, '0')
+          const file = `${opts.out.replace(/\/$/, '')}/batch-${index}.sql`
+          writeFileSync(file, renderUpsertSql(records.slice(i, i + opts.chunkSize)))
+          files.push(file)
+        }
+      } else {
+        mkdirSync(dirname(opts.out), { recursive: true })
+        writeFileSync(opts.out, renderUpsertSql(records))
+        files.push(opts.out)
+      }
     }
     if (opts.state) {
       mkdirSync(dirname(opts.state), { recursive: true })
@@ -194,6 +221,7 @@ async function runSync(opts, apiKey) {
       scanned,
       accepted: records.length,
       estimatedWriteRows: records.length + keyRows,
+      files: files.length,
       dryRun: opts.dryRun,
     })
   )

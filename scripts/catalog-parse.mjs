@@ -13,16 +13,18 @@ const KARAOKE_TITLE =
 
 const COVER_OR_REMIX =
   /翻唱|翻弹|翻彈|改编版|改編版|\b(?:cover|remix|nightcore|sped\s+up|slowed)\b/i
+const PITCH_SHIFTED =
+  /\b(?:semitones?|lower\s+key|higher\s+key)\b|升\s*key|降\s*key|升调|升調|降调|降調/i
 const NON_MV_TITLE =
   /動態歌詞|动态歌词|歌詞版|歌词版|純歌詞|纯歌词|纯音频|純音頻|音档|音檔|\b(?:lyric\s+video|lyrics?\b|official\s+audio|audio\s+only|visualizer)\b/i
 const MV_TITLE =
   /\b(?:official\s+)?(?:music\s+video|mv)\b|\bofficial\s+video\b|音乐录影带|音樂錄影帶/i
 
 const BRACKET_NOISE =
-  /\s*(?:\([^)]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|男声|女声|原版|字幕|高音质|高音質|in\s+the\s+style\s+of|originally\s+performed\s+by|originally\s+by)[^)]*\)|\[[^\]]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|原版|字幕|高音质|高音質)[^\]]*\]|【[^】]*(?:official|mv|hd|4k|伴奏|纯伴奏|純伴奏|卡拉|消音|歌词|歌詞|完整版|高清|超清|字幕|动态歌词|動態歌詞|原调|原調|ktv|主题曲|主題曲|片尾曲|插曲|片头曲|片頭曲)[^】]*】)/gi
+  /\s*(?:\([^)]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|男声|女声|原版|字幕|高音质|高音質|in\s+the\s+style\s+of|originally\s+performed\s+by|originally\s+by)[^)]*\)|\[[^\]]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|uvr|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|原版|字幕|高音质|高音質)[^\]]*\]|【[^】]*(?:official|mv|hd|4k|伴奏|伴唱|纯伴奏|純伴奏|卡拉|消音|歌词|歌詞|完整版|高清|超清|字幕|动态歌词|動態歌詞|原调|原調|ktv|主题曲|主題曲|片尾曲|插曲|片头曲|片頭曲)[^】]*】)/gi
 
 const TRAILING_NOISE =
-  /\s*(?:[-|｜/]\s*)?(?:official\s+(?:music\s+|lyric\s+|hd\s+)?video|official\s+audio|official\s+mv|music\s+video|lyric\s+video|karaoke\s+version|karaoke\s+with\s+lyrics|with\s+lyrics|lyrics?|instrumental|backing\s+track|ktv\s*版?|mv\s*完整版|官方完整版\s*mv|官方\s*mv|完整版\s*mv|高畫質|高画质|高清版|高清|超清|動態歌詞|动态歌词|歌詞版|歌词版|純伴奏|纯伴奏|伴奏版|伴奏|卡拉\s*ok|4k|1080p|720p|hd)\s*$/gi
+  /\s*(?:[-|｜/]\s*)?(?:official\s+(?:music\s+|lyric\s+|hd\s+)?video|official\s+audio|official\s+mv|music\s+video|lyric\s+video|karaoke\s+version|karaoke\s+with\s+lyrics|with\s+lyrics\s+on\s+screen|lyrics\s+on\s+screen|with\s+lyrics|lyrics?|instrumental|backing\s+track|ktv\s*版?|mv\s*完整版|官方完整版\s*mv|官方\s*mv|完整版\s*mv|高畫質|高画质|高清版|高清|超清|動態歌詞|动态歌词|歌詞版|歌词版|純伴奏|纯伴奏|伴奏版|伴奏|卡拉\s*ok|4k|1080p|720p|hd)\s*$/gi
 
 export function decodeHtmlEntities(text) {
   return String(text || '')
@@ -93,8 +95,78 @@ function extractSongTitle(raw) {
 }
 
 export function parseTitleAndArtist(rawTitle, channel = {}) {
-  const decoded = decodeHtmlEntities(rawTitle).normalize('NFKC').trim()
+  const decoded = decodeHtmlEntities(rawTitle)
+    .normalize('NFKC')
+    .replace(/\s*#[^\s#]+/g, '')
+    .trim()
   const aliases = [...(Array.isArray(channel.aliases) ? channel.aliases : [])]
+  const finish = (titleRaw, artistRaw, extraAliases = []) => {
+    const song = extractSongTitle(titleRaw)
+    const artistInfo = extractAliasesFromName(artistRaw)
+    const allAliases = [...new Set([...aliases, ...artistInfo.aliases, ...extraAliases])]
+    if (!song.title || !artistInfo.name) return null
+    return {
+      title: song.title.slice(0, 80),
+      artist: artistInfo.name.slice(0, 48),
+      aliases: allAliases,
+    }
+  }
+
+  // Channel-specific structured formats observed on curated karaoke channels.
+  if (channel.format === 'mmo') {
+    // e.g. "誰願放手   陳慧琳〈MMO Bb 調〉" (ignore vocal "〈歌手演唱 ...〉" uploads)
+    if (/歌手演唱/i.test(decoded)) return null
+    const mmo = decoded.match(/^(.+?)\s{2,}(.+?)\s*〈\s*MMO[^〉]*〉/i)
+    if (mmo) return finish(mmo[1], mmo[2])
+    if (/〈/.test(decoded)) return null
+  }
+  if (channel.format === 'karaoke-pipe') {
+    // e.g. "Karaoke - 海闊天空 | Beyond【伴奏/伴唱】"
+    const core = decoded.replace(/^karaoke\s*[-–—]\s*/i, '')
+    const parts = core.split(/\s*[|｜]\s*/).filter(Boolean)
+    return parts.length >= 2 ? finish(parts[0], parts[1]) : null
+  }
+  if (channel.format === 'bullet') {
+    // e.g. "Green Day • Boulevard Of Broken Dreams (CC Karaoke / Instrumental) [UVR/SAM]"
+    const parts = decoded.split(/\s*[•·]\s*/).filter(Boolean)
+    return parts.length >= 2 ? finish(parts.slice(1).join(' - '), parts[0]) : null
+  }
+  if (channel.format === 'title-artist-tight') {
+    // e.g. "（伴奏版）甲乙丙丁-李佳薇《歌词拼音Pinyin lyrics 》【...】"
+    const core = decoded
+      .replace(/^(?:\([^)]*\)|\[[^\]]*\]|【[^】]*】)\s*/g, '')
+      .replace(/[《【][^》】]*[》】]/g, ' ')
+      .trim()
+    const match = core.match(/^(.+?)\s*[-–—]\s*(.+)$/)
+    return match ? finish(match[1], match[2]) : null
+  }
+  if (channel.format === 'artist-title-tight') {
+    // e.g. "[伴奏]黃詩扶-九萬字_C#m"
+    const core = decoded
+      .replace(/^(?:\([^)]*\)|\[[^\]]*\]|【[^】]*】)\s*/g, '')
+      .replace(/_(?:[A-G][#b]?m?|男版|女版|原调|原調)$/i, '')
+      .trim()
+    const match = core.match(/^(.+?)\s*[-–—]\s*(.+)$/)
+    return match ? finish(match[2], match[1]) : null
+  }
+  if (channel.format === 'space-artist-title') {
+    // e.g. "許冠傑 財神到 賀年歌 Karaoke 原版伴奏 清晰無損音樂 Sam Hui"
+    const parts = decoded.split(/\s+(?:karaoke|卡拉\s*ok)/i)
+    if (parts.length >= 2) {
+      const words = parts[0].trim().split(/\s+/).filter(Boolean)
+      const tailLatin = parts[1].match(/([A-Za-z][A-Za-z0-9\s.'&-]{1,40})$/)?.[1]?.trim()
+      if (words.length >= 2) {
+        return finish(words[1], words[0], tailLatin ? [tailLatin] : [])
+      }
+    }
+    return null
+  }
+  if (channel.format === 'title-artist') {
+    // e.g. "HOTEL CALIFORNIA - Eagles (HD Karaoke)"
+    const stripped = cleanSegment(decoded)
+    const parts = stripped.split(/\s+[-–—]\s+/).filter(Boolean)
+    return parts.length >= 2 ? finish(parts[0], parts.slice(1).join(' - ')) : null
+  }
 
   // Pattern 1: CJK bracketed title — e.g. "周杰倫 Jay Chou【告白氣球 Love Confession】Official MV"
   // or "林俊傑 JJ Lin《修煉愛情》官方完整版 MV"
@@ -207,11 +279,13 @@ export function parseYouTubeEntry(video, channel = {}) {
 
   const rawTitle = decodeHtmlEntities(video.snippet?.title || '')
   if (!rawTitle || isExcludedVideoTitle(rawTitle)) return null
+  if (COVER_OR_REMIX.test(rawTitle) || PITCH_SHIFTED.test(rawTitle)) return null
 
   let edition = channel.edition === 'karaoke' ? 'karaoke' : 'original'
-  if (edition === 'original') {
-    if (KARAOKE_TITLE.test(rawTitle)) edition = 'karaoke'
-    else if (COVER_OR_REMIX.test(rawTitle)) return null
+  if (channel.mixedEdition) {
+    edition = KARAOKE_TITLE.test(rawTitle) ? 'karaoke' : 'original'
+  } else if (edition === 'original' && KARAOKE_TITLE.test(rawTitle)) {
+    edition = 'karaoke'
   }
 
   const parsed = parseTitleAndArtist(rawTitle, channel)

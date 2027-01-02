@@ -19,10 +19,9 @@ CREATE TABLE IF NOT EXISTS song_keys (
   ed INTEGER NOT NULL DEFAULT 0 CHECK (ed IN (0, 1)),
   prio INTEGER NOT NULL,
   song_id INTEGER NOT NULL,
-  PRIMARY KEY (k, song_id)
-);
+  PRIMARY KEY (k, ed, prio, song_id)
+) WITHOUT ROWID;
 
--- Covering index for edition-balanced exact (k = ? AND ed = ?) and bounded prefix lookups.
-CREATE INDEX IF NOT EXISTS idx_song_keys_k_ed_prio ON song_keys (k, ed, prio DESC, song_id);
-CREATE INDEX IF NOT EXISTS idx_song_keys_song ON song_keys (song_id);
+-- Covering secondary index for two-term JOIN point probes and per-song key cleanup.
+CREATE INDEX IF NOT EXISTS idx_song_keys_song_k ON song_keys (song_id, k);
 CREATE INDEX IF NOT EXISTS idx_songs_verified ON songs (verified_at);
