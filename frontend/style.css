@@ -1605,9 +1605,14 @@ body.theater #presence {
     grid-column: 2;
     gap: 2px;
   }
-  .theater #hostNav :is(#settings, #screenMode) {
-    min-height: 36px;
-    padding: 7px;
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px;
+  }
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) svg {
+    width: 17px;
+    height: 17px;
   }
   body.theater #online {
     padding: 1px 0 0;
@@ -1632,6 +1637,30 @@ body.theater #presence {
   #videoInfo small {
     margin: 0;
     font-size: 11px;
+  }
+}
+@media (max-width: 400px) {
+  body.theater {
+    --code-size: 56px;
+    --edge: 8px;
+  }
+  .theater header {
+    padding-left: 8px;
+    column-gap: 4px;
+  }
+  .theater:has(> #pin:not([hidden])) header {
+    padding-right: calc(var(--code-size) + var(--edge) + 6px);
+  }
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+  }
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) svg {
+    width: 16px;
+    height: 16px;
   }
 }
 .lyricSize {
