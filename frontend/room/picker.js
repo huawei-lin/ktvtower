@@ -27,7 +27,7 @@ export function picker(root, render, send, enabled, memory) {
   root.insertAdjacentHTML(
     'beforebegin',
     `
-    <div class="searchBox"><input id="search" type="search" maxlength="80" enterkeyhint="search" placeholder="搜歌名、歌手或拼音首字母" aria-label="搜索歌名、歌手或拼音首字母"><button class="primary" id="onlineSearch">搜索</button></div>
+    <div class="searchBox"><input id="search" type="search" maxlength="80" enterkeyhint="search" placeholder="搜歌名、歌手或拼音" aria-label="搜索歌名、歌手或拼音"><button class="primary" id="onlineSearch">搜索</button></div>
     <div id="filters">
       <button data-mode="all" aria-pressed="true">全部</button>
       <button data-mode="original" aria-pressed="false">原唱</button>

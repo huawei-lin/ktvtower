@@ -42,6 +42,7 @@ test('usage only emits fixed event names and numeric statuses, without request d
   recordRoom(env, 'fedcba9876543210fedcba9876543210', { screens: 1, phones: 12 }, 'US')
   recordRoom(env, 'not-a-hex-id', { screens: 1, phones: 1 }, 'US')
   recordRoom(env, '0123456789abcdef', { screens: 2, phones: 1 }, 'US')
+  recordProvider(env, 'd1_hit', 12, 2, 'SG')
   recordProvider(env, 'yt_hit', 8, 4, 'US')
   recordProvider(env, 'yt_quota', 0, 90, 'JP')
   recordProvider(env, 'search_empty', 0, 310, 'CN')
@@ -106,6 +107,7 @@ test('usage only emits fixed event names and numeric statuses, without request d
       doubles: [1, 12, 1, 0, 0, 0, 0],
       indexes: ['fedcba9876543210'],
     },
+    { blobs: ['provider', 'SG', 'd1_hit'], doubles: [12, 1, 2], indexes: ['provider'] },
     { blobs: ['provider', 'US', 'yt_hit'], doubles: [8, 1, 4], indexes: ['provider'] },
     { blobs: ['provider', 'JP', 'yt_quota'], doubles: [0, 1, 90], indexes: ['provider'] },
     { blobs: ['provider', 'CN', 'search_empty'], doubles: [0, 1, 310], indexes: ['provider'] },

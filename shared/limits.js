@@ -12,6 +12,7 @@ export const danmakuChars = 30
 export const danmakuCooldownMs = 3000
 export const searchLimit = 30
 export const searchWindowMs = 60000
+export const catalogResultLimit = 24
 
 // Shared by everyone in the room.
 export const concurrentSearches = 6

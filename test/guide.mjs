@@ -113,7 +113,7 @@ try {
   await guide.click('[data-guide-nav="youtube"]')
   await guide.waitForSelector('#youtube:visible')
   assert.equal(await guide.isVisible('#apple'), false)
-  await guide.getByRole('button', { name: '复制提示词 · YouTube MV' }).click()
+  await guide.getByRole('button', { name: '复制提示词 · YouTube' }).click()
   await guide.locator('#manual-youtube:visible textarea').waitFor()
   assert.ok(
     await guide.evaluate(

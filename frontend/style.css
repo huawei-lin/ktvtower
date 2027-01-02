@@ -458,6 +458,18 @@ textarea {
 .row small {
   font-size: 13px;
 }
+.row small .edTag {
+  font-weight: 700;
+}
+.row small .edTag.karaoke {
+  color: #5eead4;
+}
+.row small .edTag.original {
+  color: #d8ccff;
+}
+.row small .edTag.mv {
+  color: #f5b7ff;
+}
 .row button {
   color: var(--accent);
   padding: 8px;

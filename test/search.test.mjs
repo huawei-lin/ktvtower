@@ -239,7 +239,7 @@ test('one VocaDB result keeps eligible editions and deduplicates IDs', async (t)
 
 test('same title prefers HD to unknown and SD, but keeps available fallback editions', () => {
   const tracks = ['sd', undefined, 'hd'].map((definition, i) => ({
-    ...media('yt:TestVideo0' + i, '同名测试'),
+    ...media('yt:TestVideo0' + i, '同名测试 Official MV'),
     definition,
   }))
   const matches = searchSongs([], '同名测试', 'mv', tracks)
@@ -267,10 +267,11 @@ test('accompaniment intent ranks karaoke before alternatives, independent of son
     media('yt:TestVideo03', '无关 伴奏'),
   ]
   assert.deepEqual(
-    searchSongs([], '夜空 伴奏', 'mv', editions).map((x) => x.title),
+    searchSongs([], '夜空 伴奏', 'all', editions).map((x) => x.title),
     ['夜空 Off Vocal', '夜空']
   )
-  assert.equal(searchSongs([], '夜空', 'mv', editions)[0].edition, undefined)
+  assert.equal(searchSongs([], '夜空', 'all', editions)[0].edition, undefined)
+  assert.equal(searchSongs([], '夜空', 'mv', editions).length, 0)
   assert.equal(searchSongs([], '不存在1234567 伴奏').length, 0)
   assert.ok(!searchSongs([], '彩虹 伴奏', 'lyrics').length)
 })
@@ -321,7 +322,12 @@ test('a submitted accompaniment search checks the requested version and the base
   const both = await search(['yt'])
   assert.deepEqual(calls, ['Fire', 'Fire', 'Fire 伴奏'])
   assert.equal(both.tracks.length, 2)
-  assert.equal(searchSongs([], 'Fire 伴奏', 'mv', both.tracks)[0].source, 'Karaoke Nerds')
+  assert.equal(searchSongs([], 'Fire 伴奏', 'all', both.tracks)[0].source, 'Karaoke Nerds')
+  assert.equal(
+    searchSongs([], 'Fire 伴奏', 'mv', both.tracks).filter((t) => t.id.startsWith('yt:Test'))
+      .length,
+    0
+  )
   calls.length = 0
   await search(['yt'], 'Fire 伴奏', {})
   assert.deepEqual(calls, ['Fire'])
@@ -344,4 +350,44 @@ test('version tabs filter both local and remote results and exclude known covers
   assert.equal(list('北风 原唱', 'all')[0], '北风')
   assert.equal(list('北风 伴奏', 'all')[0], '北风 卡拉OK')
   assert.equal(list('晴天', 'karaoke').length, 0)
+
+  const curated = [
+    {
+      ...media('yt:Curated0001', '告白气球'),
+      artist: '周杰伦',
+      catalogEdition: 'original',
+      mv: true,
+    },
+    {
+      ...media('yt:Curated0002', '告白气球'),
+      artist: '周杰伦',
+      catalogEdition: 'karaoke',
+      mv: false,
+    },
+    {
+      ...media('yt:Curated0003', '告白气球 (Official Lyric Video)'),
+      artist: '周杰伦',
+      catalogEdition: 'original',
+      mv: false,
+    },
+  ]
+  assert.deepEqual(
+    searchSongs([], 'gbqq', 'karaoke', curated).map((t) => [t.id, t.edition, t.catalogEdition]),
+    [['yt:Curated0002', '伴奏', 'karaoke']]
+  )
+  assert.deepEqual(
+    searchSongs([], 'gbqq', 'mv', curated)
+      .filter((t) => t.id.startsWith('yt:Curated'))
+      .map((t) => [t.id, t.mv]),
+    [['yt:Curated0001', true]]
+  )
+  assert.deepEqual(
+    searchSongs([], '周杰倫 告白氣球', 'original', curated)
+      .filter((t) => t.id.startsWith('yt:Curated'))
+      .map((t) => [t.id, t.catalogEdition, t.mv]),
+    [
+      ['yt:Curated0001', 'original', true],
+      ['yt:Curated0003', 'original', false],
+    ]
+  )
 })

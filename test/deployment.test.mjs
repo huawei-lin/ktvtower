@@ -30,8 +30,20 @@ test('only the intended branch can generate each private deployment file', () =>
     assert.equal(config.vars.FEEDBACK_FROM, input.sender)
     assert.equal(config.ratelimits[0].namespace_id, input.namespace)
     assert.equal(config.durable_objects.bindings[0].name, 'PAIRING')
+    assert.equal(config.d1_databases, undefined)
     assert.deepEqual(config.analytics_engine_datasets, [
       { binding: 'METRICS', dataset: input.name.replaceAll('-', '_') + '_metrics' },
+    ])
+    const withCatalog = build(branch, {
+      ...input,
+      catalogDbId: '12345678-1234-4123-8123-123456789abc',
+    })
+    assert.deepEqual(withCatalog.config.d1_databases, [
+      {
+        binding: 'CATALOG_DB',
+        database_name: 'ktvtower-catalog',
+        database_id: '12345678-1234-4123-8123-123456789abc',
+      },
     ])
     for (const wrong of ['stable', 'main', 'preview', undefined].filter((b) => b !== branch))
       assert.throws(() => build(wrong, input), /branch/)
@@ -51,6 +63,8 @@ test('reject missing, malformed, sensitive or unsafe deployment inputs without e
     { hostname: 'site.example.org; script-src *' },
     { sender: 'hidden@invalid\n' },
     { namespace: -1 },
+    { catalogDbId: 'not-a-uuid' },
+    { catalogDbId: 12345 },
     { FEEDBACK_TO: 'hidden' },
   ])
     assert.throws(

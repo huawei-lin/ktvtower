@@ -5,7 +5,7 @@ export const guideCopy = {
     htmlLang: 'zh-CN',
     title: '音乐平台指南 · KTV Tower',
     description:
-      'KTV Tower 房间内音乐来源（YouTube MV、Apple Music）图文配置步骤、常见问题与安全 Agent 提示词。',
+      'KTV Tower 房间内音乐来源（YouTube、Apple Music）图文配置步骤、常见问题与安全 Agent 提示词。',
     homeLabel: '返回首页',
     langLabel: 'English',
     llmsLabel: 'Agent 文档 (/llms.txt)',
@@ -40,7 +40,7 @@ export const guideCopy = {
     htmlLang: 'en',
     title: 'Music Platform Guide · KTV Tower',
     description:
-      'Illustrated setup steps, official links, troubleshooting and safe browser-agent prompts for KTV Tower music sources (YouTube MV, Apple Music).',
+      'Illustrated setup steps, official links, troubleshooting and safe browser-agent prompts for KTV Tower music sources (YouTube, Apple Music).',
     homeLabel: 'Homepage',
     langLabel: '中文',
     llmsLabel: 'Agent docs (/llms.txt)',
@@ -76,7 +76,7 @@ export const guideCopy = {
 export const platforms = [
   {
     id: 'youtube',
-    name: { zh: 'YouTube MV', en: 'YouTube MV' },
+    name: { zh: 'YouTube', en: 'YouTube' },
     inRoom: true,
     provider: 'yt',
     links: [
@@ -106,7 +106,7 @@ export const platforms = [
       steps: [
         {
           title: '先试内置搜索（无需密钥）',
-          body: '在大屏打开「房间设置 → 音乐来源」，确认已勾选 YouTube。朋友扫码后，在手机输入歌名或歌手点「搜索」，选带 YouTube MV 标签的版本点右侧加号即可。',
+          body: '在大屏打开「房间设置 → 音乐来源」，确认已勾选 YouTube。朋友扫码后，在手机输入歌名或歌手点「搜索」，选带 YouTube 标签的版本点右侧加号即可。',
           image: 'yt-sources-zh.png',
           alt: '房间设置中的「音乐来源」界面，显示已勾选 YouTube 以及可展开的扩展搜索入口',
           caption: '大屏「房间设置 → 音乐来源」· 默认已勾选 YouTube，无需申请 Key 即可点歌。',
@@ -177,7 +177,7 @@ export const platforms = [
       steps: [
         {
           title: 'Try the built-in catalog first (no key needed)',
-          body: 'Open Room settings → Music sources on the big screen and confirm YouTube is checked. Join by phone, enter a title or artist, tap Search, choose a YouTube MV version and tap the plus button.',
+          body: 'Open Room settings → Music sources on the big screen and confirm YouTube is checked. Join by phone, enter a title or artist, tap Search, choose a YouTube version and tap the plus button.',
           image: 'yt-sources-en.png',
           alt: 'Music sources section in Room settings showing YouTube checked and the expandable YouTube search toggle',
           caption: 'Room settings → Music sources · YouTube works out of the box with no API key.',

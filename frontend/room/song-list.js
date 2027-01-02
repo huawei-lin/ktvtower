@@ -104,19 +104,43 @@ export function renderSongs(
     row.prepend(songArt(t, appleArt))
     row.classList.toggle('singing', current && view === 'library')
     const source = tr(
-      { yt: 'YouTube MV', am: 'Apple Music' }[t.provider] || (t.lyrics ? '同步歌词' : '无歌词')
+      { yt: 'YouTube', am: 'Apple Music' }[t.provider] || (t.lyrics ? '同步歌词' : '无歌词')
     )
-    const line = [
-      tr(t.edition),
-      source.startsWith(t.artist) ? null : t.artist,
-      source,
-      t.source,
-      t.definition === 'hd' ? tr('高清') : null,
-      current ? tr('正在播放') : queued ? tr('已点') : null,
-    ]
-    meta.querySelector('small').textContent = browsing
-      ? line.filter(Boolean).join(' · ')
-      : tr('来自 {0}', item.name)
+    const small = meta.querySelector('small')
+    if (browsing) {
+      const parts = []
+      if (t.edition === '其他版本') {
+        parts.push(tr('其他版本'))
+      } else if (t.edition === '伴奏' || t.catalogEdition === 'karaoke') {
+        const tag = document.createElement('span')
+        tag.className = 'edTag karaoke'
+        tag.textContent = tr('伴奏')
+        parts.push(tag)
+      } else if (t.catalogEdition === 'original') {
+        const tag = document.createElement('span')
+        tag.className = 'edTag original'
+        tag.textContent = tr('原唱')
+        parts.push(tag)
+      }
+      for (const text of [source.startsWith(t.artist) ? null : t.artist, source]) {
+        if (text) parts.push(text)
+      }
+      if (t.mv) {
+        const mvTag = document.createElement('span')
+        mvTag.className = 'edTag mv'
+        mvTag.textContent = 'MV'
+        parts.push(mvTag)
+      }
+      for (const text of [t.source, current ? tr('正在播放') : queued ? tr('已点') : null]) {
+        if (text) parts.push(text)
+      }
+      parts.forEach((part, index) => {
+        if (index) small.append(' · ')
+        small.append(part)
+      })
+    } else {
+      small.textContent = tr('来自 {0}', item.name)
+    }
     if (view === 'queue') {
       const actions = queueButtons(item, t, item === state.queue[0], control, myId, send)
       if (actions.childElementCount) row.append(actions)

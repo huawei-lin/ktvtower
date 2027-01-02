@@ -1,0 +1,431 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { catalogResultLimit } from '../shared/limits.js'
+import {
+  artistIndexKeys,
+  buildSongKeySet,
+  parseCatalogQuery,
+  titleSuffixKeys,
+} from '../shared/catalog-keys.js'
+import {
+  buildSongRecords,
+  createPinyinFn,
+  isExcludedVideoTitle,
+  parseIsoDuration,
+  parseYouTubeEntry,
+  renderUpsertSql,
+} from '../scripts/catalog-parse.mjs'
+import { resetCatalogCache, searchCatalog } from '../backend/services/catalog.js'
+import { mediaRequest } from '../backend/services/media.js'
+
+const schemaSql = readFileSync(
+  new URL('../backend/services/catalog-schema.sql', import.meta.url),
+  'utf8'
+)
+const channelsManifest = JSON.parse(
+  readFileSync(new URL('../scripts/catalog-channels.json', import.meta.url), 'utf8')
+)
+
+function createMockD1(db) {
+  let statementCount = 0
+  const plans = []
+  const runStmt = (sql, args) => {
+    statementCount++
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + sql)
+      .all(...args)
+      .map((r) => r.detail)
+    plans.push({ sql, plan })
+    const results = db.prepare(sql).all(...args)
+    return { results, success: true }
+  }
+  return {
+    get statementCount() {
+      return statementCount
+    },
+    get plans() {
+      return plans
+    },
+    resetStats() {
+      statementCount = 0
+      plans.length = 0
+    },
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            _sql: sql,
+            _args: args,
+            async all() {
+              return runStmt(sql, args)
+            },
+          }
+        },
+      }
+    },
+    async batch(stmts) {
+      return stmts.map((stmt) => runStmt(stmt._sql, stmt._args))
+    },
+  }
+}
+
+test('curated channel manifest has unique valid YouTube channel IDs and editions', () => {
+  assert.ok(channelsManifest.channels.length >= 20)
+  const seen = new Set()
+  for (const ch of channelsManifest.channels) {
+    assert.match(ch.channelId, /^UC[A-Za-z0-9_-]{20,}$/)
+    assert.ok(['karaoke', 'original'].includes(ch.edition))
+    assert.ok(!seen.has(ch.channelId), 'Duplicate channelId ' + ch.channelId)
+    seen.add(ch.channelId)
+  }
+})
+
+test('catalog key extraction supports suffixes, 1-char CJK, English words, bilingual artists and pinyin', async () => {
+  const pinyinFn = await createPinyinFn()
+
+  assert.deepEqual(titleSuffixKeys('告白气球'), ['t:告白气球', 't:白气球', 't:气球'])
+  assert.deepEqual(titleSuffixKeys('枫'), ['t:枫'])
+  assert.ok(titleSuffixKeys('Shape of You').includes('t:shapeofyou'))
+  assert.ok(titleSuffixKeys('Shape of You').includes('t:you'))
+  assert.ok(!titleSuffixKeys('Shape of You').includes('t:ofyou'))
+
+  const artistKeys = artistIndexKeys('周杰倫 Jay Chou', [], pinyinFn)
+  for (const expected of ['a:周杰伦', 'a:jaychou', 'a:zhoujielun', 'a:zjl', 'a:jay', 'a:chou'])
+    assert.ok(artistKeys.includes(expected), 'Missing artist key ' + expected)
+
+  const songKeys = buildSongKeySet(
+    { title: '告白氣球', artist: '周杰倫', aliases: ['Jay Chou'] },
+    pinyinFn
+  )
+  for (const expected of ['t:告白气球', 't:气球', 'p:gaobaiqiqiu', 'i:gbqq', 'a:周杰伦', 'a:zjl'])
+    assert.ok(songKeys.includes(expected), 'Missing song key ' + expected)
+
+  const parsed = parseCatalogQuery('周杰倫 告白氣球 伴奏')
+  assert.equal(parsed.preference, 'karaoke')
+  assert.deepEqual(parsed.tokens, ['周杰伦', '告白气球'])
+})
+
+test('YouTube video parser extracts clean titles/artists and rejects noise or non-embeddable videos', () => {
+  assert.equal(parseIsoDuration('PT3M45S'), 225)
+  assert.equal(parseIsoDuration('PT1H2M3S'), 3723)
+  assert.equal(parseIsoDuration('invalid'), 0)
+  assert.equal(isExcludedVideoTitle('周杰伦 新歌 幕后花絮'), true)
+  assert.equal(isExcludedVideoTitle('Album Trailer (Official)'), true)
+  assert.equal(isExcludedVideoTitle('周杰伦 - 晴天 (KTV伴奏版)'), false)
+
+  const jayChannel = channelsManifest.channels.find((c) => c.handle === '@jaychou')
+  const taylorChannel = channelsManifest.channels.find((c) => c.handle === '@TaylorSwift')
+  const karaokeChannel = channelsManifest.channels.find((c) => c.handle === '@KaraokeForever')
+  const enKaraoke = channelsManifest.channels.find((c) => c.handle === '@ZoomKaraokeOfficial')
+
+  const video = (id, title, extra = {}) => ({
+    id,
+    snippet: { title },
+    contentDetails: { duration: 'PT4M12S', definition: 'hd', ...extra.contentDetails },
+    status: { embeddable: true, privacyStatus: 'public', ...extra.status },
+  })
+
+  const jayMv = parseYouTubeEntry(
+    video('bu7nU9Mhpyo', '周杰倫 Jay Chou【告白氣球 Love Confession】Official MV'),
+    jayChannel
+  )
+  assert.equal(jayMv.title, '告白气球')
+  assert.equal(jayMv.artist, '周杰伦')
+  assert.equal(jayMv.edition, 'original')
+  assert.equal(jayMv.mv, 1)
+  assert.equal(jayMv.hd, 1)
+  assert.ok(jayMv.aliases.includes('Jay Chou'))
+
+  const lyricVideo = parseYouTubeEntry(
+    video('LyricVid001', 'Taylor Swift - Anti-Hero (Official Lyric Video)'),
+    taylorChannel
+  )
+  assert.equal(lyricVideo.edition, 'original')
+  assert.equal(lyricVideo.mv, 0)
+
+  const ktv = parseYouTubeEntry(
+    video('KtvQingTian', '周杰倫 - 晴天 (KTV純伴奏版 / 動態歌詞)'),
+    karaokeChannel
+  )
+  assert.equal(ktv.title, '晴天')
+  assert.equal(ktv.artist, '周杰伦')
+  assert.equal(ktv.edition, 'karaoke')
+  assert.equal(ktv.mv, 0)
+
+  const zoom = parseYouTubeEntry(
+    video('ZoomShape01', 'Shape of You (In the Style of Ed Sheeran) [Karaoke Version]'),
+    enKaraoke
+  )
+  assert.equal(zoom.title, 'Shape of You')
+  assert.equal(zoom.artist, 'Ed Sheeran')
+  assert.equal(zoom.edition, 'karaoke')
+  assert.equal(zoom.mv, 0)
+
+  const taylor = parseYouTubeEntry(
+    video('b1kbLwvqugk', 'Anti-Hero (Official Music Video)'),
+    taylorChannel
+  )
+  assert.equal(taylor.title, 'Anti-Hero')
+  assert.equal(taylor.artist, 'Taylor Swift')
+  assert.equal(taylor.edition, 'original')
+  assert.equal(taylor.mv, 1)
+
+  // Reject non-embeddable, short clips, long compilations, teasers, and covers on original channels.
+  assert.equal(
+    parseYouTubeEntry(video('NoEmbed0001', 'A - B', { status: { embeddable: false } }), jayChannel),
+    null
+  )
+  assert.equal(
+    parseYouTubeEntry(
+      video('ShortVid001', 'A - B', { contentDetails: { duration: 'PT45S' } }),
+      jayChannel
+    ),
+    null
+  )
+  assert.equal(
+    parseYouTubeEntry(
+      video('LongMix0001', 'A - B', { contentDetails: { duration: 'PT45M' } }),
+      jayChannel
+    ),
+    null
+  )
+  assert.equal(parseYouTubeEntry(video('Teaser00001', '周杰伦 新歌预告 Teaser'), jayChannel), null)
+  assert.equal(
+    parseYouTubeEntry(video('CoverVid001', 'Someone - 晴天 (Acoustic Cover)'), jayChannel),
+    null
+  )
+})
+
+test('D1 catalog search supports exact, substring, pinyin, initials, 2-word pairs, bounded plans, balanced cap and caching', async () => {
+  resetCatalogCache()
+  const db = new DatabaseSync(':memory:')
+  db.exec(schemaSql)
+  const pinyinFn = await createPinyinFn()
+
+  const seed = [
+    {
+      vid: 'DYptgVvkVLQ',
+      title: '晴天',
+      artist: '周杰伦',
+      aliases: ['Jay Chou'],
+      edition: 'original',
+      mv: 1,
+      hd: 1,
+      prio: 95,
+    },
+    {
+      vid: 'KtvQingTian',
+      title: '晴天',
+      artist: '周杰伦',
+      aliases: ['Jay Chou'],
+      edition: 'karaoke',
+      mv: 0,
+      hd: 1,
+      prio: 88,
+    },
+    {
+      vid: 'bu7nU9Mhpyo',
+      title: '告白气球',
+      artist: '周杰伦',
+      aliases: ['Jay Chou'],
+      edition: 'original',
+      hd: 1,
+      prio: 95,
+    },
+    {
+      vid: 'KtvQiQiu001',
+      title: '告白气球',
+      artist: '周杰伦',
+      aliases: ['Jay Chou'],
+      edition: 'karaoke',
+      hd: 1,
+      prio: 88,
+    },
+    {
+      vid: 'Feng0000001',
+      title: '枫',
+      artist: '周杰伦',
+      aliases: ['Jay Chou'],
+      edition: 'original',
+      hd: 1,
+      prio: 92,
+    },
+    {
+      vid: 'JGwWNGJdvx8',
+      title: 'Shape of You',
+      artist: 'Ed Sheeran',
+      aliases: [],
+      edition: 'original',
+      hd: 1,
+      prio: 92,
+    },
+    {
+      vid: 'ZoomShape01',
+      title: 'Shape of You',
+      artist: 'Ed Sheeran',
+      aliases: [],
+      edition: 'karaoke',
+      hd: 1,
+      prio: 88,
+    },
+  ]
+
+  // Add 40 songs for one prolific artist to test balanced finite cap (<= 24) and bounded plans.
+  for (let i = 0; i < 25; i++) {
+    seed.push({
+      vid: 'OrigMany' + String(i).padStart(3, '0'),
+      title: '星海漫步' + i,
+      artist: '高产歌手',
+      aliases: [],
+      edition: 'original',
+      hd: 1,
+      prio: 90 - (i % 5),
+    })
+  }
+  for (let i = 0; i < 15; i++) {
+    seed.push({
+      vid: 'KaraMany' + String(i).padStart(3, '0'),
+      title: '星海伴奏' + i,
+      artist: '高产歌手',
+      aliases: [],
+      edition: 'karaoke',
+      hd: 1,
+      prio: 85 - (i % 5),
+    })
+  }
+
+  const records = buildSongRecords(seed, pinyinFn, 1700000000)
+  const sql = renderUpsertSql(records)
+  db.exec(sql)
+  // Upsert SQL must be idempotent on repeated execution.
+  db.exec(sql)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM songs').get().n, seed.length)
+
+  const mockD1 = createMockD1(db)
+  const events = []
+  const observe = (outcome, count) => events.push([outcome, count])
+  const env = { CATALOG_DB: mockD1 }
+
+  // 1. Exact title returns both verified original and karaoke without channel source names.
+  const qingtian = await searchCatalog('晴天', env, observe)
+  assert.deepEqual(
+    qingtian.map((t) => [t.id, t.catalogEdition, t.mv, t.source]),
+    [
+      ['yt:DYptgVvkVLQ', 'original', true, undefined],
+      ['yt:KtvQingTian', 'karaoke', false, undefined],
+    ]
+  )
+
+  // 2. Verify every executed SQL plan uses covering B-Tree indexes with zero table scans or temp sort.
+  for (const { sql: stmtSql, plan } of mockD1.plans) {
+    for (const step of plan) {
+      assert.doesNotMatch(step, /^SCAN\b/, 'Unexpected full scan for: ' + stmtSql + ' -> ' + step)
+      assert.doesNotMatch(
+        step,
+        /TEMP B-TREE/,
+        'Unexpected temp sort for: ' + stmtSql + ' -> ' + step
+      )
+    }
+  }
+
+  // 3. Repeat query hits L1 memory cache with zero SQL queries.
+  mockD1.resetStats()
+  const cached = await searchCatalog('晴天', env, observe)
+  assert.equal(mockD1.statementCount, 0)
+  assert.equal(cached.length, 2)
+  assert.deepEqual(events.at(-1), ['d1_hit', 2])
+
+  // 4. Middle substring ("contains"), 1-char CJK, full pinyin, prefix pinyin, initials, Traditional.
+  assert.ok((await searchCatalog('气球', env)).some((t) => t.title === '告白气球'))
+  assert.ok((await searchCatalog('枫', env)).some((t) => t.title === '枫'))
+  assert.ok((await searchCatalog('qingtian', env)).some((t) => t.title === '晴天'))
+  assert.ok((await searchCatalog('gaobai', env)).some((t) => t.title === '告白气球'))
+  assert.ok((await searchCatalog('gbqq', env)).some((t) => t.title === '告白气球'))
+  assert.ok((await searchCatalog('zjl', env)).some((t) => t.artist === '周杰伦'))
+  assert.ok((await searchCatalog('周杰倫', env)).some((t) => t.artist === '周杰伦'))
+  assert.ok((await searchCatalog('Jay Chou', env)).some((t) => t.artist === '周杰伦'))
+
+  // 5. Multi-token pairs: artist + title, title + artist, initials + initials, English multi-word.
+  for (const q of ['周杰伦 晴天', '晴天 周杰伦', 'zjl qt', 'Jay Chou 晴天', '周杰伦 气球']) {
+    const hits = await searchCatalog(q, env)
+    assert.ok(hits.length >= 2, 'Expected hits for ' + q)
+    assert.equal(hits[0].artist, '周杰伦')
+  }
+  const shape = await searchCatalog('Ed Sheeran Shape of You', env)
+  assert.deepEqual(
+    shape.map((t) => t.catalogEdition),
+    ['original', 'karaoke']
+  )
+
+  // 6. Karaoke preference puts karaoke ahead of original.
+  const pref = await searchCatalog('晴天 伴奏', env)
+  assert.equal(pref[0].catalogEdition, 'karaoke')
+
+  // 7. Strict finite cap (catalogResultLimit = 24) with balanced original/karaoke slots.
+  const capped = await searchCatalog('高产歌手', env)
+  assert.equal(capped.length, catalogResultLimit)
+  const karaokeCount = capped.filter((t) => t.catalogEdition === 'karaoke').length
+  const originalCount = capped.filter((t) => t.catalogEdition === 'original').length
+  assert.equal(karaokeCount, 12)
+  assert.equal(originalCount, 12)
+
+  // 8. Missing CATALOG_DB returns empty cleanly.
+  assert.deepEqual(await searchCatalog('晴天', {}), [])
+  resetCatalogCache()
+  db.close()
+})
+
+test('/api/search queries D1 catalog in parallel and preserves curated metadata on dedup', async (t) => {
+  resetCatalogCache()
+  const db = new DatabaseSync(':memory:')
+  db.exec(schemaSql)
+  const pinyinFn = await createPinyinFn()
+  db.exec(
+    renderUpsertSql(
+      buildSongRecords(
+        [
+          {
+            vid: 'TestVideo01',
+            title: '告白气球',
+            artist: '周杰伦',
+            aliases: ['Jay Chou'],
+            edition: 'karaoke',
+            hd: 1,
+            prio: 90,
+          },
+        ],
+        pinyinFn,
+        1700000000
+      )
+    )
+  )
+  const mockD1 = createMockD1(db)
+
+  t.mock.method(globalThis, 'fetch', async () => {
+    return new Response(
+      '<select name="webFilter"></select><tr class="group"><a href="/Song/Other/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
+    )
+  })
+
+  const res = await mediaRequest(
+    new Request('https://example.org/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: 'gbqq', enabled: ['yt'] }),
+    }),
+    { CATALOG_DB: mockD1 }
+  )
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.tracks.length, 1)
+  assert.equal(body.tracks[0].id, 'yt:TestVideo01')
+  assert.equal(body.tracks[0].title, '告白气球')
+  assert.equal(body.tracks[0].artist, '周杰伦')
+  assert.equal(body.tracks[0].catalogEdition, 'karaoke')
+  assert.equal(body.tracks[0].source, undefined)
+
+  resetCatalogCache()
+  db.close()
+})

@@ -10,8 +10,10 @@ import {
 } from './apple.js'
 import { media, parseShare, validQuery } from '../../shared/media.js'
 import { youtubeTracks } from './youtube.js'
+import { searchCatalog } from './catalog.js'
 import { recordProvider } from '../usage.js'
 export { resetYouTubeCache } from './youtube.js'
+export { resetCatalogCache } from './catalog.js'
 
 function json(body, status = 200) {
   return Response.json(body, {
@@ -66,6 +68,7 @@ async function search(request, env) {
     }
   }
   const terms = [...new Set([title, backing].filter(validQuery))]
+  if (env?.CATALOG_DB && enabled.includes('yt')) queries.push(searchCatalog(query, env, observe))
   if (enabled.includes('yt'))
     queries.push(tracked('kn_ok', 'kn_err', () => karaoke(title, options)))
   if (enabled.includes('am') && hasApple(env) && !body.mv) {
@@ -78,9 +81,22 @@ async function search(request, env) {
     for (const term of terms) queries.push(youtubeTracks(term, env.YOUTUBE_API_KEY, observe))
 
   const results = await Promise.allSettled(queries)
-  const tracks = [
-    ...new Map(results.flatMap((x) => x.value || []).map((track) => [track.id, track])).values(),
-  ]
+  const merged = new Map()
+  for (const track of results.flatMap((x) => x.value || [])) {
+    const prev = merged.get(track.id)
+    if (!prev) {
+      merged.set(track.id, track)
+    } else if (prev.catalogEdition && !track.catalogEdition) {
+      merged.set(track.id, {
+        ...prev,
+        ...(track.definition && !prev.definition ? { definition: track.definition } : {}),
+        ...(typeof prev.mv === 'boolean' ? { mv: prev.mv } : {}),
+      })
+    } else {
+      merged.set(track.id, track)
+    }
+  }
+  const tracks = [...merged.values()]
   const partial = results.some((x) => x.status === 'rejected')
   const failedAll = results.length && results.every((x) => x.status === 'rejected')
   observe(
