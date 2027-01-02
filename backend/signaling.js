@@ -1,8 +1,17 @@
 import { allowHost, hostAccess, reserveHost } from './host-access.js'
-import { clientEvent, count, countApi, recordClose, recordRoom, recordSession } from './usage.js'
+import {
+  clientEvent,
+  count,
+  countApi,
+  recordClose,
+  recordProvider,
+  recordRoom,
+  recordSession,
+} from './usage.js'
 import { allowRequest } from './traffic.js'
 import { feedback } from './services/feedback.js'
 import { mediaRequest } from './services/media.js'
+import { pruneCatalog } from './services/catalog.js'
 import { DurableObject } from 'cloudflare:workers'
 import {
   attachHost,
@@ -26,7 +35,10 @@ const roleKind = (role) => (role === 'host' ? 'host' : role.startsWith('up-') ? 
 
 // No database or message history. Only routing labels and socket state are needed.
 export default {
-  async fetch(request, env) {
+  async scheduled(_controller, env) {
+    await pruneCatalog(env, (outcome, items, ms) => recordProvider(env, outcome, items, ms, 'XX'))
+  },
+  async fetch(request, env, ctx) {
     const started = Date.now()
     const path = new URL(request.url).pathname
     const country = request.cf?.country
@@ -51,7 +63,13 @@ export default {
         if (response.status >= 400) countApi(path, response, env, country, Date.now() - started)
         return response
       }
-      return countApi(path, await mediaRequest(request, env), env, country, Date.now() - started)
+      return countApi(
+        path,
+        await mediaRequest(request, env, ctx),
+        env,
+        country,
+        Date.now() - started
+      )
     }
     const match = route(request)
     if (!match) return new Response(null, { status: 404 })

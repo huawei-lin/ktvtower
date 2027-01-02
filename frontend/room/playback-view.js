@@ -70,23 +70,31 @@ export function renderStage({
   if (lyricStage && sheet) showNearbyLyrics(rows, sheet, lineIndex, language)
   else {
     stageSheet = undefined
-    $('before').textContent = current ? track.artist : ''
-    $('after').textContent = current
+    const before = current ? track.artist : ''
+    const after = current
       ? lyricStage
         ? rows.length
           ? line[2]
           : tr(line[2])
         : tr('来自 {0}', current.name)
       : tr('请用手机扫码或打开邀请链接')
+    if ($('before').textContent !== before) $('before').textContent = before
+    if ($('after').textContent !== after) $('after').textContent = after
   }
 }
 export function renderTimeline({ track, current, pos, duration, scrubbing, paused }) {
-  $('title').textContent = track?.title || ''
-  $('artist').textContent = current ? track.artist + ' · ' + tr('来自 {0}', current.name) : ''
-  $('elapsed').textContent = fmt(pos)
-  $('duration').textContent = fmt(duration)
-  $('seek').max = duration || 1
-  if (!scrubbing) range($('seek'), pos)
+  const title = track?.title || ''
+  if ($('title').textContent !== title) $('title').textContent = title
+  const artist = current ? track.artist + ' · ' + tr('来自 {0}', current.name) : ''
+  if ($('artist').textContent !== artist) $('artist').textContent = artist
+  if (track?.provider !== 'yt') {
+    const elapsedText = fmt(pos)
+    const durationText = fmt(duration)
+    if ($('elapsed').textContent !== elapsedText) $('elapsed').textContent = elapsedText
+    if ($('duration').textContent !== durationText) $('duration').textContent = durationText
+    $('seek').max = duration || 1
+    if (!scrubbing) range($('seek'), pos)
+  }
   if ($('localPlay')) $('localPlay').textContent = tr(paused ? '继续' : '暂停')
 }
 export function renderHint({ video, apple, error, paused, current }) {
@@ -149,6 +157,12 @@ export function renderPhonePlayback(msg, current, canControl) {
   $('mobileLine').classList.toggle('synced', !!msg.sheet && !status)
   $('mobileLine').textContent = status ? tr(msg.lyric) : msg.lyric
   renderPhoneTime(msg)
-  $('playLabel').textContent = tr(msg.paused ? '继续' : '暂停')
-  icon($('playIcon'), msg.paused ? 'Play' : 'Pause', $('playLabel').textContent)
+  const playLabel = tr(msg.paused ? '继续' : '暂停')
+  const playIconKey = msg.paused ? 'Play' : 'Pause'
+  if ($('playLabel').textContent !== playLabel) $('playLabel').textContent = playLabel
+  const playIcon = $('playIcon')
+  if (playIcon.dataset.icon !== playIconKey || playIcon.getAttribute('aria-label') !== playLabel) {
+    playIcon.dataset.icon = playIconKey
+    icon(playIcon, playIconKey, playLabel)
+  }
 }

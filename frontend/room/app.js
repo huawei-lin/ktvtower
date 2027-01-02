@@ -55,7 +55,7 @@ import { clearYouTubeKey, loadYouTubeKey, saveYouTubeKey } from './youtube.js'
 let paintedWidth = 0
 function paint() {
   const land = $('land')
-  const maxWidth = guest ? 480 : 2400
+  const maxWidth = guest ? 480 : 1600
   land.width = Math.min(maxWidth, Math.max(1, Math.round(innerWidth * devicePixelRatio)))
   land.height = Math.max(1, Math.round((land.width * innerHeight) / Math.max(1, innerWidth)))
   paintedWidth = innerWidth

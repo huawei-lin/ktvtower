@@ -166,65 +166,79 @@ export function searchFor(peer, touch) {
       last = Date.now()
       touch()
       const signal = AbortSignal.any([job.signal, AbortSignal.timeout(7500)])
-      const queries = []
-      if (enabled.includes('yt') || (!mv && enabled.includes('am')))
-        queries.push(
-          json('/api/search', signal, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              q,
-              mv: !!mv,
-              enabled,
-              ...(storefront ? { storefront } : {}),
-              ...(lang ? { lang } : {}),
-            }),
-          })
-        )
-      if (enabled.includes('yt')) {
-        const { title } = editionQuery(q)
-        queries.push(vocal(title, signal, enabled), videos(title, signal))
-        if (loadYouTubeKey()) queries.push(searchYouTubeLocal(q, signal))
-      }
-      if (!queries.length) return reply([], true, false)
+      const formatTracks = (rows) =>
+        (rows || [])
+          .map(resultTrack)
+          .filter((t) => t && enabled.includes(t.provider))
+          .slice(0, 64)
+          .map(
+            ({ id, title, artist, source, catalogEdition, mv, definition, artwork, duration }) => ({
+              id,
+              title,
+              artist,
+              source,
+              ...(catalogEdition ? { catalogEdition } : {}),
+              ...(typeof mv === 'boolean' ? { mv } : {}),
+              definition,
+              ...(artwork ? { artwork } : {}),
+              ...(duration ? { duration } : {}),
+            })
+          )
+
+      const needServer = enabled.includes('yt') || (!mv && enabled.includes('am'))
+      if (!needServer) return reply([], true, false)
+
       const packets = []
-      let left = queries.length,
-        limited = false,
-        partial = false
+      let limited = false,
+        partial = false,
+        catalogHit = false
+
+      try {
+        const data = await json('/api/search', signal, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            q,
+            mv: !!mv,
+            enabled,
+            ...(storefront ? { storefront } : {}),
+            ...(lang ? { lang } : {}),
+          }),
+        })
+        limited ||= !!data.limited
+        partial ||= !!data.partial
+        catalogHit = !!data.catalogHit
+        const tracks = formatTracks(data.tracks)
+        if (job.signal.aborted) return
+        if (tracks.length) packets.push(tracks)
+        const needFallback = enabled.includes('yt') && !catalogHit
+        reply(tracks, !needFallback, partial, limited)
+        if (!needFallback) {
+          if (key && !job.signal.aborted && !partial && !limited && packets.length) {
+            if (picks.size >= 64) picks.delete(picks.keys().next().value)
+            picks.set(key, { until: Date.now() + 3600000, packets })
+          }
+          return
+        }
+      } catch {
+        partial = true
+        if (job.signal.aborted) return
+        if (!enabled.includes('yt')) return reply([], true, true, limited)
+        reply([], false, true, limited)
+      }
+
+      const { title } = editionQuery(q)
+      const fallback = [vocal(title, signal, enabled), videos(title, signal)]
+      if (loadYouTubeKey()) fallback.push(searchYouTubeLocal(q, signal))
+      let left = fallback.length
       await Promise.all(
-        queries.map(async (query) => {
+        fallback.map(async (query) => {
           let tracks = []
           try {
             const data = await query
             limited ||= !!data.limited
             partial ||= !!data.partial
-            tracks = data.tracks
-              .map(resultTrack)
-              .filter((t) => t && enabled.includes(t.provider))
-              .slice(0, 64)
-              .map(
-                ({
-                  id,
-                  title,
-                  artist,
-                  source,
-                  catalogEdition,
-                  mv,
-                  definition,
-                  artwork,
-                  duration,
-                }) => ({
-                  id,
-                  title,
-                  artist,
-                  source,
-                  ...(catalogEdition ? { catalogEdition } : {}),
-                  ...(typeof mv === 'boolean' ? { mv } : {}),
-                  definition,
-                  ...(artwork ? { artwork } : {}),
-                  ...(duration ? { duration } : {}),
-                })
-              )
+            tracks = formatTracks(data.tracks)
           } catch {
             partial = true
           }

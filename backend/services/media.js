@@ -10,7 +10,7 @@ import {
 } from './apple.js'
 import { media, parseShare, validQuery } from '../../shared/media.js'
 import { youtubeTracks } from './youtube.js'
-import { searchCatalog } from './catalog.js'
+import { ingestCatalogCandidates, searchCatalog } from './catalog.js'
 import { recordProvider } from '../usage.js'
 export { resetYouTubeCache } from './youtube.js'
 export { resetCatalogCache } from './catalog.js'
@@ -22,7 +22,26 @@ function json(body, status = 200) {
   })
 }
 
-async function search(request, env) {
+function mergeTracks(list) {
+  const merged = new Map()
+  for (const track of list) {
+    const prev = merged.get(track.id)
+    if (!prev) {
+      merged.set(track.id, track)
+    } else if (prev.catalogEdition && !track.catalogEdition) {
+      merged.set(track.id, {
+        ...prev,
+        ...(track.definition && !prev.definition ? { definition: track.definition } : {}),
+        ...(typeof prev.mv === 'boolean' ? { mv: prev.mv } : {}),
+      })
+    } else {
+      merged.set(track.id, track)
+    }
+  }
+  return [...merged.values()]
+}
+
+async function search(request, env, ctx) {
   if (
     request.headers.get('Content-Type') !== 'application/json' ||
     Number(request.headers.get('Content-Length')) > searchBodyBytes
@@ -46,7 +65,6 @@ async function search(request, env) {
   if (!validQuery(query)) return json({}, 400)
   const options = { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(4800) }
   const enabled = Array.isArray(body.enabled) ? body.enabled : ['yt']
-  const queries = []
   const { title, preference } = editionQuery(query)
   // Only the submitted song gets an additional lookup. A tag change is local.
   const backing =
@@ -68,35 +86,53 @@ async function search(request, env) {
     }
   }
   const terms = [...new Set([title, backing].filter(validQuery))]
-  if (env?.CATALOG_DB && enabled.includes('yt')) queries.push(searchCatalog(query, env, observe))
-  if (enabled.includes('yt'))
-    queries.push(tracked('kn_ok', 'kn_err', () => karaoke(title, options)))
+  const appleQueries = []
   if (enabled.includes('am') && hasApple(env) && !body.mv) {
     const storefront = validStorefront(body.storefront) ? body.storefront : undefined
     const lang = validAppleLang(body.lang) ? body.lang : undefined
     for (const term of terms)
-      queries.push(appleTracks(term, storefront, lang, env, options, observe))
+      appleQueries.push(appleTracks(term, storefront, lang, env, options, observe))
   }
-  if (env.YOUTUBE_API_KEY && enabled.includes('yt'))
-    for (const term of terms) queries.push(youtubeTracks(term, env.YOUTUBE_API_KEY, observe))
 
-  const results = await Promise.allSettled(queries)
-  const merged = new Map()
-  for (const track of results.flatMap((x) => x.value || [])) {
-    const prev = merged.get(track.id)
-    if (!prev) {
-      merged.set(track.id, track)
-    } else if (prev.catalogEdition && !track.catalogEdition) {
-      merged.set(track.id, {
-        ...prev,
-        ...(track.definition && !prev.definition ? { definition: track.definition } : {}),
-        ...(typeof prev.mv === 'boolean' ? { mv: prev.mv } : {}),
-      })
-    } else {
-      merged.set(track.id, track)
+  let catalogHit = false
+  let results = []
+
+  // Tier 1: Query curated D1 catalog first when bound. Only fall back to external
+  // YouTube providers when curated D1 finds no matching track for the request.
+  if (env?.CATALOG_DB && enabled.includes('yt')) {
+    const d1Promise = searchCatalog(query, env, observe)
+    const [d1Result, ...appleResults] = await Promise.allSettled([d1Promise, ...appleQueries])
+    const d1Tracks = d1Result.status === 'fulfilled' ? d1Result.value : []
+    catalogHit =
+      preference === 'karaoke'
+        ? d1Tracks.some((t) => t.catalogEdition === 'karaoke')
+        : d1Tracks.length > 0
+    results = [d1Result, ...appleResults]
+
+    if (!catalogHit) {
+      const rawVideos = []
+      const fallback = [tracked('kn_ok', 'kn_err', () => karaoke(title, options))]
+      if (env.YOUTUBE_API_KEY)
+        for (const term of terms)
+          fallback.push(youtubeTracks(term, env.YOUTUBE_API_KEY, observe, rawVideos))
+      const fallbackResults = await Promise.allSettled(fallback)
+      results.push(...fallbackResults)
+      if (rawVideos.length) {
+        const ingest = ingestCatalogCandidates(query, rawVideos, env, observe)
+        if (ctx?.waitUntil) ctx.waitUntil(ingest)
+        else await ingest
+      }
     }
+  } else {
+    const queries = [...appleQueries]
+    if (enabled.includes('yt'))
+      queries.push(tracked('kn_ok', 'kn_err', () => karaoke(title, options)))
+    if (env.YOUTUBE_API_KEY && enabled.includes('yt'))
+      for (const term of terms) queries.push(youtubeTracks(term, env.YOUTUBE_API_KEY, observe))
+    results = await Promise.allSettled(queries)
   }
-  const tracks = [...merged.values()]
+
+  const tracks = mergeTracks(results.flatMap((x) => x.value || []))
   const partial = results.some((x) => x.status === 'rejected')
   const failedAll = results.length && results.every((x) => x.status === 'rejected')
   observe(
@@ -104,14 +140,14 @@ async function search(request, env) {
     tracks.length,
     Date.now() - started
   )
-  return json({ tracks, partial }, failedAll ? 502 : 200)
+  return json({ tracks, partial, catalogHit }, failedAll ? 502 : 200)
 }
 
 // Lookup is deliberately separate from room signaling. No room parameters or cookies
 // are forwarded, and the server only contacts fixed provider endpoints.
-export async function mediaRequest(request, env) {
+export async function mediaRequest(request, env, ctx) {
   const url = new URL(request.url)
-  if (request.method === 'POST' && url.pathname === '/api/search') return search(request, env)
+  if (request.method === 'POST' && url.pathname === '/api/search') return search(request, env, ctx)
   if (request.method !== 'GET') return json({}, 405)
   const route = url.pathname
   const get = (key) => url.searchParams.get(key) || ''

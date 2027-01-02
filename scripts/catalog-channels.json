@@ -67,6 +67,36 @@
       "prio": 80
     },
     {
+      "region": "zh",
+      "edition": "karaoke",
+      "handle": "@douyinktv",
+      "channelId": "UCpW-I5oU0Bq0DjcZ5-dsMYw",
+      "prio": 84
+    },
+    {
+      "region": "zh",
+      "edition": "karaoke",
+      "format": "bracket-title-artist",
+      "handle": "@Bspr_KTV",
+      "channelId": "UCMbTy192YJYSTAO0p7WZ9Ng",
+      "prio": 84
+    },
+    {
+      "region": "zh",
+      "edition": "original",
+      "handle": "@YunMengMusic",
+      "channelId": "UCpXfbJbkLelafwR0Rx2mnuA",
+      "prio": 82
+    },
+    {
+      "region": "zh",
+      "edition": "original",
+      "handle": "@ALinOfficial",
+      "channelId": "UCURRzgKx4DkVozbOjFflMpg",
+      "prio": 90,
+      "defaultArtist": "A-Lin"
+    },
+    {
       "region": "zh-hk",
       "edition": "original",
       "handle": "@RockRecordsTaipei",

@@ -93,8 +93,11 @@ export function renderSongs(
   root,
   { state, view, entries, connected, control, myId, enabled, appleArt, openSearch, send, addSong }
 ) {
-  root.replaceChildren()
-  if (!entries.length) return showEmpty(root, view, connected, state.ready, openSearch)
+  if (!entries.length) {
+    root.replaceChildren()
+    return showEmpty(root, view, connected, state.ready, openSearch)
+  }
+  const fragment = document.createDocumentFragment()
   const browsing = view === 'library'
   const tracks = browsing ? null : new Map(state.tracks.map((track) => [track.id, track]))
   const queue = new Set(state.queue.map((entry) => entry.id))
@@ -164,6 +167,7 @@ export function renderSongs(
       b.className = 'add'
       b.disabled = current || queued || !!(t.provider && !enabled.includes(t.provider))
     }
-    root.append(row)
+    fragment.append(row)
   }
+  root.replaceChildren(fragment)
 }
