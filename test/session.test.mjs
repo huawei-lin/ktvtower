@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import { phoneMemory, monitorConnection } from '../frontend/room/recovery.js'
 import assert from 'node:assert/strict'
-import { hostSession, remembered, lifetime } from '../frontend/session.js'
+import {
+  hostSession,
+  remembered,
+  lifetime,
+  rememberPhoneInvite,
+  savedPhoneInvite,
+  clearPhoneInvite,
+} from '../frontend/session.js'
 
 test('1h local host lease, code rotation and expiry', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 123456 })
@@ -178,4 +185,39 @@ test('only a confirmed display name persists across rooms, never tickets or priv
   assert.equal(second.preferredName, '')
   second.remember('测试三', 'ephemeral')
   assert.equal(second.previous.name, '测试三')
+})
+
+test('same-tab phone invite recovery validates token, expires after 1h, and clears cleanly', (t) => {
+  const storage = new Map()
+  t.mock.timers.enable({ apis: ['Date'], now: 500000 })
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      setItem: (k, v) => storage.set(k, v),
+      getItem: (k) => storage.get(k) ?? null,
+      removeItem: (k) => storage.delete(k),
+    },
+  })
+  t.after(() => delete globalThis.sessionStorage)
+
+  assert.equal(savedPhoneInvite(), null)
+  rememberPhoneInvite('invalid')
+  assert.equal(savedPhoneInvite(), null)
+
+  const valid = 'a'.repeat(96) + '.x'
+  rememberPhoneInvite(valid, '886620')
+  assert.deepEqual(savedPhoneInvite(), { token: valid, number: '886620' })
+
+  t.mock.timers.tick(lifetime - 1)
+  assert.deepEqual(savedPhoneInvite(), { token: valid, number: '886620' })
+
+  t.mock.timers.tick(2)
+  assert.equal(savedPhoneInvite(), null)
+  assert.equal(storage.size, 0)
+
+  rememberPhoneInvite(valid, 'bad')
+  assert.deepEqual(savedPhoneInvite(), { token: valid, number: '' })
+  clearPhoneInvite()
+  assert.equal(savedPhoneInvite(), null)
+  assert.equal(storage.size, 0)
 })

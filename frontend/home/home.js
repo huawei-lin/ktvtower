@@ -71,8 +71,9 @@ export function home(create, options = {}) {
   const currentSamples = () => PREVIEW_SONGS[pageLang()] || PREVIEW_SONGS.zh
   const buttons = currentSamples().map((_, i) => {
     const b = document.createElement('button')
+    b.type = 'button'
     b.innerHTML =
-      '<span class="art"></span><span><b></b><small></small></span><span class="pickIcon"></span>'
+      '<span class="art"></span><span class="demoSongMeta"><b></b><small></small></span><span class="pickIcon"></span>'
     b.onclick = () => preview(i)
     $('demoSongs').append(b)
     return b
@@ -83,7 +84,14 @@ export function home(create, options = {}) {
     buttons.forEach((b, n) => {
       const { title, artist, id } = samples[n]
       b.querySelector('b').textContent = title
-      b.querySelector('small').textContent = artist
+      const small = b.querySelector('small')
+      const orig = document.createElement('span')
+      orig.className = 'edTag original'
+      orig.textContent = t.demoEditionOriginal
+      const mv = document.createElement('span')
+      mv.className = 'edTag mv'
+      mv.textContent = 'MV'
+      small.replaceChildren(orig, ' · ' + artist + ' · ', mv)
       const art = b.querySelector('.art')
       if (art.dataset.track !== id) {
         art.dataset.track = id
@@ -105,8 +113,9 @@ export function home(create, options = {}) {
   }
   function preview(i) {
     activePreview = i
-    const { title, artist, id } = currentSamples()[i]
-    $('demoArtist').textContent = artist
+    const samples = currentSamples()
+    const { title, artist, id } = samples[i]
+    const next = samples[(i + 1) % samples.length]
     const image = $('demoMV')
     image.hidden = true
     const showText = () => {
@@ -121,8 +130,8 @@ export function home(create, options = {}) {
     image.onerror = showText
     image.src = artwork(id).replace('mqdefault', 'hqdefault')
     image.dataset.track = id
-    $('demoTitle').textContent = document.querySelector('.demoTrack strong').textContent = title
-    $('demoLine').textContent = artist + ' · MV'
+    $('demoTitle').textContent = title
+    $('demoNext').textContent = next.title
     document
       .querySelectorAll('.demoWords > *')
       .forEach((el, n) => (el.textContent = [artist, title, 'MV'][n]))

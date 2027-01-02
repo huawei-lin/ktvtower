@@ -536,7 +536,7 @@ textarea {
 .guest header {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
   grid-template-rows: 1fr 1fr;
   row-gap: 0;
   align-items: center;
@@ -571,6 +571,9 @@ textarea {
 }
 .guest header #phoneShare {
   grid-area: 1 / 5 / 3;
+}
+.guest header #phoneLeave {
+  grid-area: 1 / 6 / 3;
 }
 #phoneInvitation {
   text-align: center;
@@ -998,6 +1001,24 @@ body:has(#pin:not([hidden])) h1.long {
   text-align: right;
   max-width: 42%;
   gap: 5px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  transition:
+    background 0.35s,
+    border-color 0.35s,
+    box-shadow 0.35s;
+}
+#upcoming.endingSoon {
+  background: linear-gradient(135deg, #c5b4ff20, #76ebc61c);
+  border-color: #c5b4ff4d;
+  box-shadow: 0 0 20px #9f8cff22;
+}
+#upcoming.endingSoon small {
+  color: #9ef0d4;
+}
+#upcoming.endingSoon strong {
+  color: #fff;
 }
 #upcoming strong {
   font-size: clamp(17px, 1.35vw, 24px);
@@ -1229,6 +1250,7 @@ body.theater {
   margin: 0;
   flex-shrink: 0;
 }
+.theater #hostPickToggle,
 .theater #screenMode,
 .theater #settings {
   padding: 9px;
@@ -1236,6 +1258,185 @@ body.theater {
   border: 1px solid var(--rim);
   border-radius: 50%;
   background: #ffffff08;
+}
+#hostPickToggle {
+  padding: 9px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+}
+@media (max-width: 640px) {
+  #hostPickToggle {
+    padding: 8px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+@media (max-width: 370px) {
+  body:not(.theater):not(.guest) header {
+    padding: 0 8px;
+  }
+  body:not(.theater):not(.guest) .brand {
+    font-size: 15px;
+    gap: 6px;
+  }
+  body:not(.theater) #hostNav :is(#hostPickToggle, #screenMode, #settings) {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 5px;
+  }
+  body:not(.theater) #hostNav :is(#hostPickToggle, #screenMode, #settings) svg {
+    width: 16px;
+    height: 16px;
+  }
+  body:not(.theater) #hostNav #invite {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
+#hostPickToggle[aria-expanded='true'],
+.theater #hostPickToggle[aria-expanded='true'] {
+  background: var(--accent);
+  color: #211731;
+  border-color: #d5c4ff66;
+  box-shadow: 0 4px 18px #b29cff38;
+}
+:root {
+  --host-drawer: 372px;
+}
+#hostDrawer {
+  position: fixed;
+  top: var(--drawer-top, clamp(82px, 12vh, 128px));
+  right: 0;
+  bottom: 0;
+  width: min(var(--host-drawer), 100vw);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: #141229f7;
+  border-left: 1px solid var(--rim);
+  border-top: 1px solid var(--rim);
+  border-top-left-radius: 18px;
+  overflow: hidden;
+  box-shadow: -16px 0 48px #04031466;
+}
+body.theater #hostDrawer {
+  --drawer-top: calc(var(--topbar) + var(--update-height, 0px));
+  border-top-left-radius: 0;
+  border-top: 0;
+}
+body.hostDrawerOpen:not(.theater) > #pin {
+  display: none;
+}
+@media (min-width: 960px) {
+  body.hostDrawerOpen #stage {
+    right: var(--host-drawer);
+  }
+  body.hostDrawerOpen.guided #stage {
+    right: calc(var(--host-drawer) + 20px);
+    left: 24px;
+  }
+  body.hostDrawerOpen.guided .guideSteps {
+    gap: 10px;
+  }
+  body.hostDrawerOpen.guided #onboarding {
+    padding: 16px 18px;
+  }
+  body.hostDrawerOpen #cinema,
+  body.hostDrawerOpen.theater #lyricBox {
+    right: var(--host-drawer);
+  }
+}
+.hdTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rim);
+  flex-shrink: 0;
+}
+.hdTabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  background: #ffffff0a;
+  padding: 3px;
+  border-radius: 14px;
+}
+.hdTabs button {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 11px;
+  color: var(--soft);
+  gap: 5px;
+}
+.hdTabs button.active {
+  background: var(--accent);
+  color: #211731;
+}
+#hostQueueCount {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: #ffffff22;
+}
+.hdTabs button.active #hostQueueCount {
+  background: #21173124;
+}
+.hdClose {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--soft);
+}
+.hdBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 18px;
+}
+.hdBody .searchBox {
+  margin-top: 0;
+}
+.hdBody .row {
+  padding: 11px 0;
+  contain: layout style;
+}
+.hdBody .row strong {
+  font-size: 14.5px;
+}
+.hdBody .row small {
+  font-size: 12px;
+}
+.hdBody .pickNames {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hdFooter {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--rim);
+  background: #100e22;
+  flex-shrink: 0;
+}
+.hdFooter button {
+  flex: 1;
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--rim);
+  background: #ffffff08;
+  border-radius: 12px;
+}
+@media (max-width: 640px) {
+  #hostDrawer {
+    --drawer-top: 72px;
+    border-left: 0;
+    border-top-left-radius: 0;
+  }
 }
 .theater > #pin {
   transition: background 0.18s;
@@ -1395,6 +1596,24 @@ body.theater #presence {
 #videoInfo #mvNext {
   color: var(--accent);
 }
+#videoInfo div:last-child {
+  border-radius: 10px;
+  transition:
+    background 0.35s,
+    border-color 0.35s,
+    box-shadow 0.35s;
+}
+#videoInfo.endingSoon div:last-child {
+  background: linear-gradient(135deg, #c5b4ff22, #76ebc61e);
+  border-left-color: #76ebc699;
+  box-shadow: inset 0 0 0 1px #c5b4ff38;
+}
+#videoInfo.endingSoon div:last-child small {
+  color: #9ef0d4;
+}
+#videoInfo.endingSoon #mvNext {
+  color: #fff;
+}
 #videoNote {
   font-size: 0.82em;
   color: #ffcdaf;
@@ -1451,9 +1670,14 @@ body.theater #presence {
     grid-column: 2;
     gap: 2px;
   }
-  .theater #hostNav :is(#settings, #screenMode) {
-    min-height: 36px;
-    padding: 7px;
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px;
+  }
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) svg {
+    width: 17px;
+    height: 17px;
   }
   body.theater #online {
     padding: 1px 0 0;
@@ -1478,6 +1702,30 @@ body.theater #presence {
   #videoInfo small {
     margin: 0;
     font-size: 11px;
+  }
+}
+@media (max-width: 400px) {
+  body.theater {
+    --code-size: 56px;
+    --edge: 8px;
+  }
+  .theater header {
+    padding-left: 8px;
+    column-gap: 4px;
+  }
+  .theater:has(> #pin:not([hidden])) header {
+    padding-right: calc(var(--code-size) + var(--edge) + 6px);
+  }
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+  }
+  .theater #hostNav :is(#hostPickToggle, #settings, #screenMode) svg {
+    width: 16px;
+    height: 16px;
   }
 }
 .lyricSize {
@@ -2381,7 +2629,8 @@ html:has(#panel[open] #playbackCard) {
 }
 
 .guest #feedback,
-.guest #phoneShare {
+.guest #phoneShare,
+.guest #phoneLeave {
   width: 44px;
   height: 44px;
   padding: 0;
@@ -2429,8 +2678,36 @@ html:has(#panel[open] #playbackCard) {
 }
 @media (max-width: 400px) {
   .guest header {
-    padding-inline: 12px;
-    gap: 5px;
+    padding-inline: 10px;
+    gap: 2px;
+  }
+  .guest header .brand {
+    font-size: 16px;
+  }
+  .guest header .mark {
+    height: 28px;
+    margin-right: 4px;
+  }
+  .guest #feedback,
+  .guest #phoneShare,
+  .guest #phoneLeave {
+    width: 34px;
+    height: 34px;
+  }
+  .guest #feedback svg,
+  .guest #phoneShare svg,
+  .guest #phoneLeave svg {
+    width: 19px;
+    height: 19px;
+  }
+  .guest #nickname {
+    padding: 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .guest #nickname svg {
+    width: 15px;
+    height: 15px;
   }
 }
 

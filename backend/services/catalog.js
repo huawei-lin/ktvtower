@@ -22,13 +22,26 @@ const MAX_INGEST_PER_EDITION = 2
 const MAX_INGEST_PER_HOUR = 20
 const INGEST_WINDOW_MS = 60 * 60 * 1000
 const PRUNE_BATCH_LIMIT = 1000
+const MAX_ON_DEMAND_ROWS = 20000
+const TRANSIENT_COOLDOWN_MS = 5 * 60 * 1000
+const QUOTA_COOLDOWN_MS = 30 * 60 * 1000
+const QUOTA_ERROR = /quota|limit|exceeded|full|storage|too many|rate|429/i
 
 const catalogCache = new Map()
 let ingestTimes = []
+let readBlockedUntil = 0
+let writeBlockedUntil = 0
 
 export function resetCatalogCache() {
   catalogCache.clear()
   ingestTimes = []
+  readBlockedUntil = 0
+  writeBlockedUntil = 0
+}
+
+function cooldownFor(err) {
+  const text = String(err?.message || err || '')
+  return QUOTA_ERROR.test(text) ? QUOTA_COOLDOWN_MS : TRANSIENT_COOLDOWN_MS
 }
 
 function cacheRequest(key) {
@@ -258,6 +271,7 @@ export async function searchCatalog(query, env, observe) {
     observe?.('d1_hit', cached.length, Date.now() - started)
     return cached
   }
+  if (Date.now() < readBlockedUntil) return []
 
   const plans = buildKeyPlans(parsed)
   if (!plans.length) return []
@@ -313,8 +327,9 @@ export async function searchCatalog(query, env, observe) {
     observe?.('d1_miss', tracks.length, Date.now() - started)
     return tracks
   } catch (err) {
+    readBlockedUntil = Date.now() + cooldownFor(err)
     observe?.('d1_err', 0, Date.now() - started)
-    throw err
+    return []
   }
 }
 
@@ -323,6 +338,7 @@ export async function ingestCatalogCandidates(query, rawVideos, env, observe) {
   if (!db || !Array.isArray(rawVideos) || !rawVideos.length) return 0
 
   const nowMs = Date.now()
+  if (nowMs < writeBlockedUntil || nowMs < readBlockedUntil) return 0
   ingestTimes = ingestTimes.filter((t) => nowMs - t < INGEST_WINDOW_MS)
   if (ingestTimes.length >= MAX_INGEST_PER_HOUR) return 0
 
@@ -390,26 +406,38 @@ export async function ingestCatalogCandidates(query, rawVideos, env, observe) {
     }
     observe?.('d1_ingest', accepted.length, Date.now() - started)
     return accepted.length
-  } catch {
+  } catch (err) {
+    writeBlockedUntil = Date.now() + cooldownFor(err)
     observe?.('d1_err', 0, Date.now() - started)
     return 0
   }
 }
 
-export async function pruneCatalog(env, observe, limit = PRUNE_BATCH_LIMIT) {
+export async function pruneCatalog(
+  env,
+  observe,
+  limit = PRUNE_BATCH_LIMIT,
+  maxOnDemand = MAX_ON_DEMAND_ROWS
+) {
   const db = env?.CATALOG_DB
   const apiKey = env?.YOUTUBE_API_KEY
   if (!db || !apiKey) return { checked: 0, kept: 0, dropped: 0 }
 
   const started = Date.now()
   const batchLimit = Math.max(1, Math.min(PRUNE_BATCH_LIMIT, Math.floor(limit)))
-  const selected = await db
-    .prepare(
-      'SELECT id, vid FROM songs ORDER BY CASE WHEN prio <= 60 THEN 0 ELSE 1 END, verified_at ASC LIMIT ?'
-    )
-    .bind(batchLimit)
-    .all()
-  const rows = selected?.results || []
+  let rows = []
+  try {
+    const selected = await db
+      .prepare(
+        'SELECT id, vid FROM songs ORDER BY CASE WHEN prio <= 60 THEN 0 ELSE 1 END, verified_at ASC LIMIT ?'
+      )
+      .bind(batchLimit)
+      .all()
+    rows = selected?.results || []
+  } catch {
+    observe?.('d1_err', 0, Date.now() - started)
+    return { checked: 0, kept: 0, dropped: 0 }
+  }
   if (!rows.length) return { checked: 0, kept: 0, dropped: 0 }
 
   const keepIds = []
@@ -421,11 +449,16 @@ export async function pruneCatalog(env, observe, limit = PRUNE_BATCH_LIMIT) {
       id: chunk.map((r) => r.vid).join(','),
       fields: 'items(id,contentDetails/duration,status(embeddable,privacyStatus))',
     })
-    const res = await fetch('https://www.googleapis.com/youtube/v3/videos?' + params, {
-      redirect: 'manual',
-      headers: { 'X-Goog-Api-Key': apiKey },
-      signal: AbortSignal.timeout(10000),
-    })
+    let res
+    try {
+      res = await fetch('https://www.googleapis.com/youtube/v3/videos?' + params, {
+        redirect: 'manual',
+        headers: { 'X-Goog-Api-Key': apiKey },
+        signal: AbortSignal.timeout(10000),
+      })
+    } catch {
+      break
+    }
     if (!res.ok) break
     const items = (await res.json()).items || []
     const byVid = new Map(items.map((item) => [item.id, item]))
@@ -442,23 +475,58 @@ export async function pruneCatalog(env, observe, limit = PRUNE_BATCH_LIMIT) {
     }
   }
 
+  // Cap total on-demand rows (prio <= 60) so curated tracks are never squeezed out.
+  if (Number.isFinite(maxOnDemand) && maxOnDemand >= 0) {
+    try {
+      const overflow = await db
+        .prepare(
+          'SELECT id FROM songs WHERE prio <= 60 ORDER BY verified_at DESC, id DESC LIMIT -1 OFFSET ?'
+        )
+        .bind(Math.floor(maxOnDemand))
+        .all()
+      const dropSet = new Set(dropIds)
+      for (const row of overflow?.results || []) {
+        if (!dropSet.has(row.id)) {
+          dropIds.push(row.id)
+          dropSet.add(row.id)
+        }
+      }
+      if (dropSet.size) {
+        for (let i = keepIds.length - 1; i >= 0; i--)
+          if (dropSet.has(keepIds[i])) keepIds.splice(i, 1)
+      }
+    } catch {
+      // Non-fatal; continue with verified removals.
+    }
+  }
+
   const nowSec = Math.floor(Date.now() / 1000)
-  const stmts = []
+  const deleteStmts = []
+  const updateStmts = []
   for (let i = 0; i < dropIds.length; i += 50) {
     const ids = dropIds.slice(i, i + 50)
     const ph = ids.map(() => '?').join(', ')
-    stmts.push(db.prepare(`DELETE FROM song_keys WHERE song_id IN (${ph})`).bind(...ids))
-    stmts.push(db.prepare(`DELETE FROM songs WHERE id IN (${ph})`).bind(...ids))
+    deleteStmts.push(db.prepare(`DELETE FROM song_keys WHERE song_id IN (${ph})`).bind(...ids))
+    deleteStmts.push(db.prepare(`DELETE FROM songs WHERE id IN (${ph})`).bind(...ids))
   }
   for (let i = 0; i < keepIds.length; i += 50) {
     const ids = keepIds.slice(i, i + 50)
     const ph = ids.map(() => '?').join(', ')
-    stmts.push(
+    updateStmts.push(
       db.prepare(`UPDATE songs SET verified_at = ? WHERE id IN (${ph})`).bind(nowSec, ...ids)
     )
   }
-  stmts.push(db.prepare('DELETE FROM song_keys WHERE song_id NOT IN (SELECT id FROM songs)'))
-  if (stmts.length) await db.batch(stmts)
+  deleteStmts.push(db.prepare('DELETE FROM song_keys WHERE song_id NOT IN (SELECT id FROM songs)'))
+
+  // Run deletes first so a full database can always reclaim space even if updates fail.
+  try {
+    if (deleteStmts.length) await db.batch(deleteStmts)
+    if (updateStmts.length) await db.batch(updateStmts)
+  } catch (err) {
+    writeBlockedUntil = Date.now() + cooldownFor(err)
+    observe?.('d1_err', 0, Date.now() - started)
+    return { checked: keepIds.length + dropIds.length, kept: keepIds.length, dropped: 0 }
+  }
 
   observe?.('d1_prune', dropIds.length, Date.now() - started)
   return { checked: keepIds.length + dropIds.length, kept: keepIds.length, dropped: dropIds.length }

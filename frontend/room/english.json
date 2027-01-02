@@ -12,6 +12,14 @@
   "全屏": "Fullscreen",
   "退出全屏": "Exit fullscreen",
   "分享邀请": "Share invite",
+  "大屏点歌": "Pick songs",
+  "离开房间": "Leave room",
+  "返回主页": "Home",
+  "退出房间": "Leave room",
+  "确认退出房间？": "Leave this room?",
+  "确认退出": "Confirm leave",
+  "返回主页会保留当前标签页的「恢复房间」入口；退出房间将断开连接并清除恢复记录，大屏房间保持开放。": "Home keeps a Resume room button in this tab. Leave room disconnects this phone and clears recovery while the big screen stays open.",
+  "将断开当前手机连接并清除恢复记录，之后需重新扫码加入，大屏房间保持开放。": "This phone will disconnect and clear recovery. Scan the QR code again to rejoin. The room stays open on the big screen.",
   "扫码加入房间，请勿公开分享。": "Scan to join. Keep this invitation private.",
   "邀请成员": "Invite",
   "意见反馈": "Feedback",
@@ -397,5 +405,10 @@
   "已排队，等待上屏": "Queued for the big screen",
   "已上屏 · {0} 秒后可再发": "On screen · Send again in {0}s",
   "点表情加入弹幕": "Tap an emoji to add it to your comment",
-  "点表情发特效，点输入框可组合": "Tap to react, or focus the field to combine emoji."
+  "点表情发特效，点输入框可组合": "Tap to react, or focus the field to combine emoji.",
+  "房主": "Host",
+  "成员": "Guest",
+  "{0} 切到了下一首": "{0} skipped to next",
+  "下一首轮到你唱：{0}": "Up next for you: {0}",
+  "轮到你上场：{0}": "Your turn now: {0}"
 }

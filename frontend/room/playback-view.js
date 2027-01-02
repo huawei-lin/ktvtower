@@ -97,6 +97,12 @@ export function renderTimeline({ track, current, pos, duration, scrubbing, pause
   }
   if ($('localPlay')) $('localPlay').textContent = tr(paused ? '继续' : '暂停')
 }
+export function renderEndingSoon(active) {
+  const on = Boolean(active)
+  $('videoInfo').classList.toggle('endingSoon', on)
+  $('upcoming').classList.toggle('endingSoon', on)
+}
+
 export function renderHint({ video, apple, error, paused, current }) {
   if (video || (apple && !error) || !paused || !current) $('hint').hidden = true
   else if (error) {

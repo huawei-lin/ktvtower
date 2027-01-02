@@ -649,7 +649,8 @@ test('strict 4-gate on-demand ingestion filters noise, preserves curated rows, a
   let ytFetchCount = 0
   t.mock.method(globalThis, 'fetch', async (input) => {
     const url = typeof input === 'string' ? input : input.url
-    if (url.startsWith('https://karaokenerds.com/')) return new Response('')
+    if (url.startsWith('https://karaokenerds.com/'))
+      return new Response('<select name="webFilter"></select>')
     if (url.startsWith('https://www.googleapis.com/youtube/v3/search?')) {
       ytFetchCount++
       return Response.json({
@@ -801,5 +802,169 @@ test('weekly pruneCatalog removes unavailable or non-embeddable videos and orpha
     .prepare('SELECT COUNT(*) AS n FROM song_keys WHERE song_id NOT IN (SELECT id FROM songs)')
     .get().n
   assert.equal(orphanKeys, 0)
+  db.close()
+})
+
+test('D1 read/write quota failures trip cooldown and degrade cleanly to YouTube fallback', async (t) => {
+  resetCatalogCache()
+  resetYouTubeCache()
+
+  let readCalls = 0
+  let writeCalls = 0
+  const failingD1 = {
+    prepare(sql) {
+      return {
+        _sql: sql,
+        bind() {
+          return { _sql: sql }
+        },
+      }
+    },
+    async batch(stmts) {
+      const isRead = /^\s*(?:SELECT|WITH)\b/i.test(stmts[0]?._sql || '')
+      if (isRead) readCalls++
+      else writeCalls++
+      throw Error('D1_ERROR: daily rows_written quota exceeded')
+    },
+  }
+
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = typeof input === 'string' ? input : input.url
+    if (url.startsWith('https://karaokenerds.com/'))
+      return new Response('<select name="webFilter"></select>')
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/search?')) {
+      return Response.json({
+        items: [
+          { id: { videoId: 'Fallback001' }, snippet: { title: '歌手 - 兜底测试 (Official MV)' } },
+        ],
+      })
+    }
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/videos?')) {
+      return Response.json({
+        items: [
+          {
+            id: 'Fallback001',
+            snippet: { title: '歌手 - 兜底测试 (Official MV)', categoryId: '10' },
+            contentDetails: { duration: 'PT3M30S', definition: 'hd' },
+            status: { embeddable: true, privacyStatus: 'public' },
+            statistics: { viewCount: '50000' },
+          },
+        ],
+      })
+    }
+    throw Error('Unexpected URL ' + url)
+  })
+
+  // 1. D1 read failure degrades silently to YouTube fallback with partial: false and skips write.
+  const first = await mediaRequest(
+    new Request('https://example.org/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: '兜底测试', enabled: ['yt'] }),
+    }),
+    { CATALOG_DB: failingD1, YOUTUBE_API_KEY: 'test-key' }
+  )
+  assert.equal(first.status, 200)
+  const body = await first.json()
+  assert.equal(body.catalogHit, false)
+  assert.equal(body.partial, false)
+  assert.equal(body.tracks[0].id, 'yt:Fallback001')
+  assert.equal(readCalls, 1)
+  assert.equal(writeCalls, 0)
+
+  // 2. Subsequent search while in read cooldown does not slam D1 again.
+  const second = await mediaRequest(
+    new Request('https://example.org/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: '兜底测试二', enabled: ['yt'] }),
+    }),
+    { CATALOG_DB: failingD1, YOUTUBE_API_KEY: 'test-key' }
+  )
+  assert.equal(second.status, 200)
+  assert.equal(readCalls, 1)
+
+  // 3. Direct write failure trips write cooldown so repeated ingests skip D1 immediately.
+  resetCatalogCache()
+  const video = {
+    id: 'Fallback001',
+    snippet: { title: '歌手 - 兜底测试 (Official MV)', categoryId: '10' },
+    contentDetails: { duration: 'PT3M30S', definition: 'hd' },
+    status: { embeddable: true, privacyStatus: 'public' },
+    statistics: { viewCount: '50000' },
+  }
+  assert.equal(await ingestCatalogCandidates('兜底测试', [video], { CATALOG_DB: failingD1 }), 0)
+  assert.equal(writeCalls, 1)
+  assert.equal(await ingestCatalogCandidates('兜底测试', [video], { CATALOG_DB: failingD1 }), 0)
+  assert.equal(writeCalls, 1)
+
+  // 4. pruneCatalog evicts oldest on-demand rows past maxOnDemand while keeping curated rows.
+  resetCatalogCache()
+  const db = new DatabaseSync(':memory:')
+  db.exec(schemaSql)
+  const pinyinFn = await createPinyinFn()
+  db.exec(
+    renderUpsertSql(
+      buildSongRecords(
+        [
+          {
+            vid: 'CuratedKeep',
+            title: '经典',
+            artist: '周杰伦',
+            aliases: [],
+            edition: 'original',
+            hd: 1,
+            prio: 95,
+          },
+          {
+            vid: 'OnDemandOld',
+            title: '旧歌',
+            artist: '歌手甲',
+            aliases: [],
+            edition: 'original',
+            hd: 1,
+            prio: 60,
+          },
+          {
+            vid: 'OnDemandNew',
+            title: '新歌',
+            artist: '歌手乙',
+            aliases: [],
+            edition: 'original',
+            hd: 1,
+            prio: 60,
+          },
+        ],
+        pinyinFn,
+        1700000000
+      )
+    )
+  )
+  db.prepare("UPDATE songs SET verified_at = 1600000000 WHERE vid = 'OnDemandOld'").run()
+  db.prepare("UPDATE songs SET verified_at = 1750000000 WHERE vid = 'OnDemandNew'").run()
+  const mockD1 = createMockD1(db)
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      items: ['CuratedKeep', 'OnDemandOld', 'OnDemandNew'].map((id) => ({
+        id,
+        contentDetails: { duration: 'PT3M30S' },
+        status: { embeddable: true, privacyStatus: 'public' },
+      })),
+    })
+  )
+  const pruned = await pruneCatalog(
+    { CATALOG_DB: mockD1, YOUTUBE_API_KEY: 'test-key' },
+    undefined,
+    10,
+    1
+  )
+  assert.equal(pruned.dropped, 1)
+  const vids = db
+    .prepare('SELECT vid FROM songs ORDER BY vid')
+    .all()
+    .map((r) => r.vid)
+  assert.deepEqual(vids, ['CuratedKeep', 'OnDemandNew'])
+  resetCatalogCache()
+  resetYouTubeCache()
   db.close()
 })

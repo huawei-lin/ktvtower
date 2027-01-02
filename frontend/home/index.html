@@ -25,6 +25,13 @@
         ><br /><span data-t="heroLead">{{heroLead}}</span><em data-t="heroEnd">{{heroEnd}}</em>
       </h1>
       <div class="homeActions">
+        <button id="resumePhoneRoom" hidden type="button">
+          <i data-lucide="rotate-ccw"></i
+          ><span
+            ><span data-t="resumePhoneRoom">{{resumePhoneRoom}}</span
+            ><span id="resumeRoomNumber" hidden></span
+          ></span>
+        </button>
         <button id="createRoom">
           <span data-t="createRoom">{{createRoom}}</span> <i data-lucide="arrow-right"></i>
         </button>
@@ -77,27 +84,64 @@
             ><small><i data-lucide="lock-keyhole"></i> <span id="siteHost"></span></small>
           </div>
           <div class="demoStage">
-            <canvas id="view" width="1440" height="810" aria-hidden="true"></canvas>
-            <img id="demoMV" hidden alt="" referrerpolicy="no-referrer" />
-            <div class="demoWords" aria-live="polite"><span></span><b></b><span></span></div>
-            <div class="demoTrack">
-              <div></div>
-              <strong></strong><span id="demoArtist"></span>
+            <div class="demoTopbar">
+              <div class="demoScreenBrand">
+                <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="demoScreenName">KTV Tower</span>
+              </div>
+              <div class="demoInfo">
+                <div>
+                  <small data-t="demoNow">{{demoNow}}</small>
+                  <strong id="demoTitle"></strong>
+                </div>
+                <div>
+                  <small data-t="demoNext">{{demoNext}}</small>
+                  <strong id="demoNext"></strong>
+                </div>
+              </div>
+              <span class="demoQR" aria-hidden="true">
+                <svg viewBox="0 0 13 13" shape-rendering="crispEdges" fill="#141225">
+                  <path
+                    fill-rule="evenodd"
+                    d="M0 0h5v5H0V0zm1 1v3h3V1H1zm1 1h1v1H2V2zM8 0h5v5H8V0zm1 1v3h3V1H9zm1 1h1v1h-1V2zM0 8h5v5H0V8zm1 1v3h3V9H1zm1 1h1v1H2v-1zM6 0h1v1H6zm0 2h1v1H6zm0 2h1v1H6zM0 6h1v1H0zm2 0h1v1H2zm2 0h1v1H4zm2 0h1v1H6zm2 0h1v1H8zm2 0h1v1h-1zm2 0h1v1h-1zM6 8h1v1H6zm2 0h1v1H8zm3 0h2v1h-2zM9 9h2v1H9zM6 10h1v1H6zm2 0h1v1H8zm2 0h1v1h-1zm2 0h1v1h-1zM7 11h1v1H7zm4 0h1v1h-1zM6 12h1v1H6zm3 0h1v1H9zm3 0h1v1h-1z"
+                  />
+                </svg>
+              </span>
+            </div>
+            <div class="demoVideo">
+              <canvas id="view" width="1440" height="810" aria-hidden="true"></canvas>
+              <img id="demoMV" hidden alt="" referrerpolicy="no-referrer" />
+              <div class="demoWords" aria-live="polite"><span></span><b></b><span></span></div>
             </div>
           </div>
         </div>
         <div class="phoneDemo">
-          <div class="phoneBar">
+          <div class="phoneBar" aria-hidden="true">
             9:41 <span></span><i data-lucide="wifi"></i><i data-lucide="battery-full"></i>
           </div>
-          <div class="demoBrand"><img src="./brand.svg" alt="" />KTV Tower</div>
-          <div class="demoNow">
-            <span><i data-lucide="audio-lines"></i> {{nowPlaying}}</span>
-            <b id="demoTitle"></b>
-            <small id="demoLine"></small>
+          <div class="demoPhoneHead">
+            <div class="demoBrand">
+              <img src="./brand.svg" alt="" /><span class="demoPhoneBrandName">KTV Tower</span>
+            </div>
+            <div class="demoPhoneStatus">
+              <i class="demoDot" aria-hidden="true"></i
+              ><span data-t="demoConnected">{{demoConnected}}</span>
+            </div>
           </div>
-          <div class="demoPick">{{demoPick}}</div>
+          <div class="demoSearchBar" aria-hidden="true">
+            <i data-lucide="search"></i>
+            <span class="demoSearchInput" data-t="demoSearchPlaceholder"
+              >{{demoSearchPlaceholder}}</span
+            >
+          </div>
           <div id="demoSongs"></div>
+          <div class="demoTabs" aria-hidden="true">
+            <span class="demoTab"><i data-lucide="list-music"></i></span>
+            <span class="demoTab"><i data-lucide="mic-vocal"></i></span>
+            <span class="demoNowOrb"><i data-lucide="audio-lines"></i></span>
+            <span class="demoTab active"><i data-lucide="search"></i></span>
+            <span class="demoTab"><i data-lucide="sparkles"></i></span>
+          </div>
         </div>
       </div>
       <figcaption>
