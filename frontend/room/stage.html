@@ -19,6 +19,15 @@
     <span class="dot"></span><span id="roomNumber" hidden></span><span id="presence"></span>
   </button>
   <nav id="hostNav">
+    <button
+      id="hostPickToggle"
+      title="大屏点歌"
+      aria-label="大屏点歌"
+      aria-expanded="false"
+      aria-controls="hostDrawer"
+    >
+      <i data-lucide="list-music"></i>
+    </button>
     <button id="screenMode" title="全屏" aria-label="全屏"></button>
     <button id="settings" title="房间设置" aria-label="房间设置">
       <i data-lucide="sliders-horizontal"></i>
@@ -38,6 +47,9 @@
     aria-haspopup="dialog"
   >
     <i data-lucide="share-2"></i>
+  </button>
+  <button hidden id="phoneLeave" title="退出房间" aria-label="退出房间" aria-haspopup="dialog">
+    <i data-lucide="log-out"></i>
   </button>
 </header>
 <button hidden id="pin" title="放大点歌码">
@@ -198,6 +210,26 @@
   </div>
   <div id="phoneList"></div>
 </section>
+<aside id="hostDrawer" hidden aria-label="大屏点歌">
+  <div class="hdTop">
+    <div class="hdTabs" role="tablist" aria-label="大屏点歌">
+      <button id="hostTabSearch" role="tab" aria-selected="true" class="active">搜索</button>
+      <button id="hostTabRecommend" role="tab" aria-selected="false">推荐</button>
+      <button id="hostTabQueue" role="tab" aria-selected="false">
+        已点<span id="hostQueueCount" hidden></span>
+      </button>
+    </div>
+    <button id="hostDrawerClose" class="hdClose" title="关闭" aria-label="关闭">
+      <i data-lucide="x"></i>
+    </button>
+  </div>
+  <div id="hostDrawerBody" class="hdBody"></div>
+  <div id="hostDrawerControls" class="hdFooter" hidden>
+    <button id="hostDrawerPlay">暂停</button>
+    <button id="hostDrawerRestart">重唱</button>
+    <button id="hostDrawerSkip">切歌</button>
+  </div>
+</aside>
 <dialog id="panel" aria-labelledby="heading">
   <div class="dialogTitle">
     <h2 id="heading"></h2>

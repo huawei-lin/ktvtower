@@ -28,7 +28,14 @@ import { phoneLyrics } from './phone-lyrics.js'
 import { synchronizedLyrics } from './lrclib.js'
 import { random } from '../../shared/sealed.js'
 import { phoneMemory, monitorConnection } from './recovery.js'
-import { claimHost, hostSession, remembered } from '../session.js'
+import {
+  claimHost,
+  hostSession,
+  remembered,
+  rememberPhoneInvite,
+  clearPhoneInvite,
+} from '../session.js'
+import { createHostDrawer } from './host-drawer.js'
 import { home } from '../home/home.js'
 import { homeCopy, pageLang } from '../home/copy.js'
 import { $, modal, close, icon, toast } from '../ui.js'
@@ -78,7 +85,10 @@ function applyLanguage(language) {
     renderPhoneLyrics()
     if (playback.type === 'tick')
       renderPhonePlayback(playback, state.current, admin || state.sharedControls)
-  } else updateFullscreen()
+  } else {
+    updateFullscreen()
+    hostDrawer?.refreshLanguage()
+  }
 }
 function enterStage() {
   history.replaceState(null, '', guest ? routes.remote + location.hash : routes.screen)
@@ -114,6 +124,7 @@ function browseHome() {
     $('homeHint').textContent = t.pausedHint(roomNumber)
   }
   close()
+  hostDrawer?.close()
   if (state.current) {
     pendingSeek = position()
     switchTrack(true)
@@ -126,6 +137,10 @@ function browseHome() {
   document.body.prepend(homePage)
   homePage.after($('update'))
   homePage.hidden = false
+  if ($('resumePhoneRoom')) {
+    $('resumePhoneRoom').hidden = true
+    $('resumePhoneRoom').parentElement?.classList.remove('hasResume')
+  }
   $('toast').hidden = true
   home(resumeRoom, { onLanguage: applyPaused })
   applyPaused(pageLang())
@@ -164,6 +179,7 @@ let state = { tracks: [], queue: [], history: [], count: 0 }
 let worker,
   admission,
   onboarding,
+  hostDrawer,
   channel,
   myId = 'host',
   admin = !guest,
@@ -402,6 +418,7 @@ function restoreApple(onDone) {
       if (session?.data.appleOff !== true && !enabled.includes('am')) {
         enabled = [...enabled, 'am']
         broadcast({ type: 'sources', enabled })
+        hostDrawer?.resetSearch()
       }
       onDone?.()
       tick(true)
@@ -535,6 +552,7 @@ function host(saved, token) {
       else label($('upNext'), state.current ? '暂无待播歌曲' : '用手机扫码选歌')
       document.body.classList.toggle('performing', !!state.current)
       onboarding?.sync({ members: state.count, playing: !!state.current })
+      hostDrawer?.sync()
       publishQueue(peers, state, changed ? null : playback)
       if (changed) {
         if (restoring) {
@@ -564,6 +582,41 @@ function host(saved, token) {
     members: peers.size,
     playing: !!state.current,
     restored: Boolean(restoring?.current || restoring?.queue?.length || restoring?.history?.length),
+  })
+  const hostSearch = searchFor(
+    {
+      send(msg) {
+        if (msg.type === 'results') hostDrawer?.receive(msg)
+      },
+    },
+    () => session.touch()
+  )
+  hostDrawer = createHostDrawer({
+    getState: () => state,
+    getEnabled: () => enabled,
+    getPaused: paused,
+    appleArt,
+    send,
+    run,
+    onSearchCommand(cmd) {
+      if (!checkExpiry()) return false
+      if (cmd.op === 'cancelSearch') {
+        hostSearch.cancel()
+        return true
+      }
+      if (cmd.op === 'search') {
+        const active = enabled.filter((p) => p !== 'am' || apple.authorized)
+        const lang = appleLangOptions.includes(session?.data.appleLang)
+          ? session.data.appleLang
+          : 'zh-Hans-CN'
+        hostSearch.run(cmd, active, apple.authorized ? apple.storefront : undefined, lang)
+        return true
+      }
+      return false
+    },
+    onToggle() {
+      wake()
+    },
   })
   setVolume(0.8)
   tick()
@@ -662,15 +715,41 @@ function phone(resumingUpdate) {
     tabs.hidden = $('nickname').hidden = $('phoneList').hidden = !connected
     $('phoneShare').hidden = !connected
     $('phoneShare').disabled = !connected || !shareUrl
+    $('phoneLeave').hidden = !connected
     $('online').disabled = !connected
     $('retry').hidden = $('checkRoom').hidden = $('phoneHome').hidden = true
   }
-  $('phoneHome').onclick = () => {
+  function leavePhoneRoom(clear = true) {
     ended = true
     clearTimeout(retryTimer)
-    memory.clear()
-    history.replaceState(null, '', routes.home)
+    if (clear) {
+      memory.clear()
+      clearPhoneInvite()
+    } else if (validInvitation(sharedCode)) {
+      rememberPhoneInvite(sharedCode, roomNumber)
+    }
+    channel?.stop()
+    history.replaceState(null, '', homeCopy[pageLang()].path)
     location.reload()
+  }
+  $('phoneHome').onclick = () => leavePhoneRoom(true)
+  $('phoneLeave').onclick = () => {
+    if (!channel) return
+    modal(
+      '离开房间',
+      '<p class="help">返回主页会保留当前标签页的「恢复房间」入口；退出房间将断开连接并清除恢复记录，大屏房间保持开放。</p>' +
+        '<div class="actions"><button id="phoneGoHome">返回主页</button><button class="primary" id="phoneExitAsk">退出房间</button></div>'
+    )
+    $('phoneGoHome').onclick = () => leavePhoneRoom(false)
+    $('phoneExitAsk').onclick = () => {
+      modal(
+        '确认退出房间？',
+        '<p class="help">将断开当前手机连接并清除恢复记录，之后需重新扫码加入，大屏房间保持开放。</p>' +
+          '<div class="actions"><button id="cancelLeave">取消</button><button class="primary" id="confirmLeave">确认退出</button></div>'
+      )
+      $('cancelLeave').onclick = close
+      $('confirmLeave').onclick = () => leavePhoneRoom(true)
+    }
   }
   $('checkRoom').onclick = () => check()
   const retryLimit = 12
@@ -744,7 +823,10 @@ function phone(resumingUpdate) {
         }
         $('checkRoom').hidden = false
         retry(() => check(undefined, true))
-      } else memory.clear()
+      } else {
+        memory.clear()
+        clearPhoneInvite()
+      }
     }
   }
   attribute($('online'), 'title', '连接状态')
@@ -811,10 +893,12 @@ function phone(resumingUpdate) {
       sharedCode = token
       history.replaceState(null, '', shareUrl)
     }
+    if (shareUrl) rememberPhoneInvite(token, roomNumber)
   }
   function endSession(msg) {
     replaced = msg.type === 'replaced'
     memory.clear()
+    clearPhoneInvite()
     clearTimeout(retryTimer)
     kicked = msg.type === 'kicked'
     ended = true
@@ -826,6 +910,7 @@ function phone(resumingUpdate) {
   }
   function welcome(msg) {
     if (myId === msg.id) return
+    if (validInvitation(sharedCode)) rememberPhoneInvite(sharedCode, roomNumber)
     progress.connect(channel, msg.progressSubscriptions)
     syncProgress()
     if (roomNumber) label($('phoneRoom'), '房间 {0}', roomNumber)
@@ -1047,6 +1132,7 @@ function endRoom() {
   comments.reset()
   if (leaving) return
   leaving = true
+  hostDrawer?.close()
   onboarding?.reset()
   captions.clear()
   session?.end()
@@ -1212,6 +1298,7 @@ function tick(force = false) {
   if (video && playback.paused !== isPaused) wake()
   renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex, language })
   renderTimeline({ track, current, pos, duration, scrubbing, paused: isPaused })
+  hostDrawer?.syncControls()
   renderHint({
     video: !!video,
     apple: !!applePlayer,
@@ -1525,9 +1612,10 @@ let quietTimer
 function wake() {
   document.body.classList.remove('quiet')
   clearTimeout(quietTimer)
-  if (!guest && state.current && !homePage.isConnected)
+  if (!guest && state.current && !homePage.isConnected && !hostDrawer?.isOpen())
     quietTimer = setTimeout(() => {
-      if (!$('panel').open && !paused()) document.body.classList.add('quiet')
+      if (!$('panel').open && !paused() && !hostDrawer?.isOpen())
+        document.body.classList.add('quiet')
     }, 3500)
 }
 document.onpointermove = document.onpointerdown = wake
@@ -1609,6 +1697,7 @@ $('settings').onclick =
         session.touch()
         stopSearches()
         broadcast({ type: 'sources', enabled })
+        hostDrawer?.resetSearch()
       }
       function syncAppleUI() {
         const visible = hasApple || apple.authorized
@@ -1648,6 +1737,7 @@ $('settings').onclick =
         session.data.enabled = enabled.filter((p) => p !== 'am')
         session.touch()
         broadcast({ type: 'sources', enabled })
+        hostDrawer?.resetSearch()
       }
       const ytKeyInput = $('ytKey')
       const ytKeySummary = $('ytKeySummary')
@@ -1704,6 +1794,7 @@ $('settings').onclick =
           if (!enabled.includes('am')) enabled = [...enabled, 'am']
           session.touch()
           broadcast({ type: 'sources', enabled })
+          hostDrawer?.resetSearch()
           toast('已登录 Apple Music')
           if (track?.provider === 'am' && !applePlayer) start()
         } catch (err) {
@@ -1727,6 +1818,7 @@ $('settings').onclick =
         }
         session.touch()
         broadcast({ type: 'sources', enabled })
+        hostDrawer?.resetSearch()
         toast('已退出 Apple Music')
         if (appleStatus.isConnected) syncAppleUI()
       }
@@ -1882,6 +1974,8 @@ export function canAutoUpdate(reload) {
     !leaving &&
     !loading &&
     !claiming &&
+    !document.activeElement?.matches('input, textarea') &&
+    !$('search')?.value &&
     remembered()?.token === session.data.token &&
     !(session.data.locked && peers.size) &&
     ![...members.values()].some((m) => m.admin)
@@ -1919,7 +2013,10 @@ export function upgrade(next) {
     install(module)
     if (guest) {
       renderList()
-    } else if (worker) tick()
+    } else if (worker) {
+      tick()
+      hostDrawer?.sync()
+    }
     window.scrollTo(0, scroll)
   }
   try {

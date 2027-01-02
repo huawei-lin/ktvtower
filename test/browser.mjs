@@ -253,6 +253,42 @@ try {
     await admin.click('#pick')
     await spare.context().browser().close()
   }
+  // Desktop right-side song-picking sidebar: icon-only toggle, search/picks/queue, host queueing without consuming phone slots, and playback controls.
+  await host.click('#hostPickToggle')
+  await host.waitForSelector('#hostDrawer:visible')
+  assert.equal(await host.getAttribute('#hostPickToggle', 'aria-expanded'), 'true')
+  // Onboarding stays inside the left pane without overlapping the open sidebar on desktop.
+  assert.ok(
+    await host.evaluate(() => {
+      const guide = document.querySelector('#onboarding')
+      const drawer = document.querySelector('#hostDrawer')
+      if (!guide || guide.hidden) return true
+      return guide.getBoundingClientRect().right <= drawer.getBoundingClientRect().left + 1
+    }),
+    'onboarding must not clip behind the open host drawer'
+  )
+  await host.click('#hostTabRecommend')
+  await host.waitForSelector('#hostDrawer .pickNames button')
+  await host.click('#hostTabQueue')
+  await host.waitForSelector('#hostDrawer #waiting')
+  await host.click('#hostTabSearch')
+  await host.waitForSelector('#hostDrawer #songs .row')
+  await host.locator('#hostDrawer').getByRole('button', { name: '点歌 测试甲' }).click()
+  await host.waitForFunction(() => document.querySelector('#audio').currentTime > 0)
+  await host.getByText('2 人在线', { exact: true }).waitFor()
+  await host.waitForSelector('#hostDrawerControls:visible')
+  await host.click('#hostDrawerPlay')
+  await host.locator('#hostDrawerPlay').filter({ hasText: '继续' }).waitFor()
+  await host.click('#hostDrawerPlay')
+  await host.locator('#hostDrawerPlay').filter({ hasText: '暂停' }).waitFor()
+  await host.click('#hostDrawerRestart')
+  await host.waitForFunction(() => document.querySelector('#audio').currentTime < 1.5)
+  await host.click('#hostDrawerSkip')
+  await host.locator('#hostDrawerControls').waitFor({ state: 'hidden' })
+  await host.click('#hostDrawerClose')
+  await host.locator('#hostDrawer').waitFor({ state: 'hidden' })
+  assert.equal(await host.getAttribute('#hostPickToggle', 'aria-expanded'), 'false')
+
   // Block further HTTP on the phones; only the host may request audio.
   for (const p of [phone, admin]) await p.route('**/*', (r) => r.abort())
   const media = []

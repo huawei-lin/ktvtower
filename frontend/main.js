@@ -1,7 +1,7 @@
-import { routes } from './routes.js'
+import { routes, invitationUrl } from './routes.js'
 import { home } from './home/home.js'
 import { homeCopy, pageLang } from './home/copy.js'
-import { remembered, forget } from './session.js'
+import { remembered, forget, savedPhoneInvite } from './session.js'
 import { updates } from './updates.js'
 import { $ } from './ui.js'
 
@@ -73,6 +73,22 @@ if (invitation() || (!smallPhone() && navigator.locks && remembered())) {
 } else {
   const path = location.pathname === routes.english + '/' ? routes.english : t().path
   if (location.pathname !== path) history.replaceState(null, '', path)
+  const savedPhone = savedPhoneInvite()
+  const resumeBtn = $('resumePhoneRoom')
+  if (resumeBtn) {
+    resumeBtn.hidden = !savedPhone
+    resumeBtn.parentElement?.classList.toggle('hasResume', !!savedPhone)
+    const numEl = $('resumeRoomNumber')
+    if (numEl) {
+      numEl.textContent = savedPhone?.number ? ' · ' + savedPhone.number : ''
+      numEl.hidden = !savedPhone?.number
+    }
+    resumeBtn.onclick = savedPhone
+      ? () => {
+          location.href = invitationUrl(savedPhone.token)
+        }
+      : null
+  }
   home(enter)
 }
 window.addEventListener('hashchange', () => {

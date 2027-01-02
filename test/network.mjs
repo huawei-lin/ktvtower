@@ -532,6 +532,52 @@ try {
   await invalid.goto(fresh)
   await host.getByText('3 人在线').waitFor()
   await invalid.locator('#nickname span').filter({ hasText: '临时成员' }).waitFor()
+  // Phone topbar with leave icon stays free of overflow and overlap even at 320x568.
+  await invalid.setViewportSize({ width: 320, height: 568 })
+  await invalid.waitForSelector('#phoneLeave:visible')
+  assert.ok(
+    await invalid.evaluate(() => {
+      const header = document.querySelector('header')
+      const items = ['#nickname', '#feedback', '#phoneShare', '#phoneLeave'].map((s) =>
+        document.querySelector(s).getBoundingClientRect()
+      )
+      return (
+        document.documentElement.scrollWidth <= window.innerWidth &&
+        header.scrollWidth <= header.clientWidth + 1 &&
+        items.every((r, i) => !i || r.left >= items[i - 1].right - 1)
+      )
+    }),
+    '320px phone header must not overflow or overlap with leave icon'
+  )
+  // Top-right leave icon offers "返回主页" (keeps same-tab "恢复房间") or "退出房间" (requires second confirmation).
+  await invalid.click('#phoneLeave')
+  await invalid.waitForSelector('#phoneGoHome:visible')
+  assert.equal((await invalid.textContent('#phoneGoHome')).trim(), '返回主页')
+  assert.equal((await invalid.textContent('#phoneExitAsk')).trim(), '退出房间')
+  await invalid.click('#phoneGoHome')
+  await invalid.waitForSelector('#resumePhoneRoom:visible')
+  const roomNum = (await host.textContent('#roomNumber')).match(/\d{6}/)[0]
+  assert.equal((await invalid.textContent('#resumePhoneRoom')).trim(), '恢复房间 · ' + roomNum)
+  await invalid.click('#resumePhoneRoom')
+  await invalid.waitForSelector('#phoneLeave:visible')
+  await invalid.locator('#nickname span').filter({ hasText: '临时成员' }).waitFor()
+  // Clicking "退出房间" opens a second confirmation modal; cancel stays connected, confirm disconnects & clears resume.
+  await invalid.click('#phoneLeave')
+  await invalid.click('#phoneExitAsk')
+  await invalid.waitForSelector('#confirmLeave:visible')
+  await invalid.click('#cancelLeave')
+  assert.equal(await invalid.isVisible('#phoneLeave'), true)
+  await invalid.click('#phoneLeave')
+  await invalid.click('#phoneExitAsk')
+  await invalid.click('#confirmLeave')
+  await invalid.waitForSelector('#createRoom:visible')
+  assert.equal(await invalid.isVisible('#resumePhoneRoom'), false)
+  assert.equal(await invalid.evaluate(() => sessionStorage.length), 0)
+  await host.getByText('2 人在线', { exact: true }).waitFor()
+  // Rejoin so subsequent invite-rotation checks run with 3 phones as before.
+  await invalid.goto(fresh)
+  await host.getByText('3 人在线').waitFor()
+  await invalid.locator('#nickname span').filter({ hasText: '临时成员' }).waitFor()
   await invalid.click('#pending')
   assert.equal(await invalid.locator('#phoneManage').count(), 0)
   await host.click('#pin')

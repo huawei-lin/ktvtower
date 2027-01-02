@@ -536,7 +536,7 @@ textarea {
 .guest header {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
   grid-template-rows: 1fr 1fr;
   row-gap: 0;
   align-items: center;
@@ -571,6 +571,23 @@ textarea {
 }
 .guest header #phoneShare {
   grid-area: 1 / 5 / 3;
+}
+.guest header #phoneLeave {
+  grid-area: 1 / 6 / 3;
+}
+@media (max-width: 400px) {
+  .guest header {
+    padding: 0 12px;
+    column-gap: 2px;
+  }
+  .guest header #feedback,
+  .guest header #phoneShare,
+  .guest header #phoneLeave {
+    padding: 8px;
+  }
+  .guest header #nickname {
+    padding: 8px 6px;
+  }
 }
 #phoneInvitation {
   text-align: center;
@@ -1229,6 +1246,7 @@ body.theater {
   margin: 0;
   flex-shrink: 0;
 }
+.theater #hostPickToggle,
 .theater #screenMode,
 .theater #settings {
   padding: 9px;
@@ -1236,6 +1254,156 @@ body.theater {
   border: 1px solid var(--rim);
   border-radius: 50%;
   background: #ffffff08;
+}
+#hostPickToggle {
+  padding: 9px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+}
+#hostPickToggle[aria-expanded='true'],
+.theater #hostPickToggle[aria-expanded='true'] {
+  background: var(--accent);
+  color: #211731;
+  border-color: #d5c4ff66;
+  box-shadow: 0 4px 18px #b29cff38;
+}
+:root {
+  --host-drawer: 372px;
+}
+#hostDrawer {
+  position: fixed;
+  top: var(--drawer-top, clamp(82px, 12vh, 128px));
+  right: 0;
+  bottom: 0;
+  width: min(var(--host-drawer), 100vw);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: #141229f7;
+  border-left: 1px solid var(--rim);
+  border-top: 1px solid var(--rim);
+  border-top-left-radius: 18px;
+  overflow: hidden;
+  box-shadow: -16px 0 48px #04031466;
+}
+body.theater #hostDrawer {
+  --drawer-top: calc(var(--topbar) + var(--update-height, 0px));
+  border-top-left-radius: 0;
+  border-top: 0;
+}
+body.hostDrawerOpen:not(.theater) > #pin {
+  display: none;
+}
+@media (min-width: 960px) {
+  body.hostDrawerOpen #stage {
+    right: var(--host-drawer);
+  }
+  body.hostDrawerOpen.guided #stage {
+    right: calc(var(--host-drawer) + 20px);
+    left: 24px;
+  }
+  body.hostDrawerOpen.guided .guideSteps {
+    gap: 10px;
+  }
+  body.hostDrawerOpen.guided #onboarding {
+    padding: 16px 18px;
+  }
+  body.hostDrawerOpen #cinema,
+  body.hostDrawerOpen.theater #lyricBox {
+    right: var(--host-drawer);
+  }
+}
+.hdTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rim);
+  flex-shrink: 0;
+}
+.hdTabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  background: #ffffff0a;
+  padding: 3px;
+  border-radius: 14px;
+}
+.hdTabs button {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 11px;
+  color: var(--soft);
+  gap: 5px;
+}
+.hdTabs button.active {
+  background: var(--accent);
+  color: #211731;
+}
+#hostQueueCount {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: #ffffff22;
+}
+.hdTabs button.active #hostQueueCount {
+  background: #21173124;
+}
+.hdClose {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--soft);
+}
+.hdBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 18px;
+}
+.hdBody .searchBox {
+  margin-top: 0;
+}
+.hdBody .row {
+  padding: 11px 0;
+  contain: layout style;
+}
+.hdBody .row strong {
+  font-size: 14.5px;
+}
+.hdBody .row small {
+  font-size: 12px;
+}
+.hdBody .pickNames {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hdFooter {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--rim);
+  background: #100e22;
+  flex-shrink: 0;
+}
+.hdFooter button {
+  flex: 1;
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--rim);
+  background: #ffffff08;
+  border-radius: 12px;
+}
+@media (max-width: 640px) {
+  #hostDrawer {
+    --drawer-top: 72px;
+    border-left: 0;
+    border-top-left-radius: 0;
+  }
 }
 .theater > #pin {
   transition: background 0.18s;

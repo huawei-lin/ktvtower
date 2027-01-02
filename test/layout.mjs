@@ -241,7 +241,7 @@ try {
     )
     await checkIntroLayout(width, false)
     assert.equal(await p.locator('#joinRoom,#raw').count(), 0)
-    assert.equal(await p.locator('.homeActions button').count(), 1)
+    assert.equal(await p.locator('.homeActions button:visible').count(), 1)
   }
   for (const userAgent of [
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148',

@@ -1,7 +1,53 @@
 import { random } from '../shared/sealed.js'
 
 const storageKey = 'ktvtower.host.v1'
+const phoneInviteKey = 'ktvtower.phone-invite.v1'
 export const lifetime = 60 * 60 * 1000
+const validPhoneToken = (token) => typeof token === 'string' && /^[a-f0-9]{96}\.x$/.test(token)
+
+export function clearPhoneInvite() {
+  try {
+    sessionStorage.removeItem(phoneInviteKey)
+  } catch {
+    // Storage may be disabled by the browser.
+  }
+}
+
+export function rememberPhoneInvite(token, roomNumber = '') {
+  if (!validPhoneToken(token)) return
+  const number = /^[1-9]\d{5}$/.test(roomNumber) ? roomNumber : ''
+  try {
+    sessionStorage.setItem(
+      phoneInviteKey,
+      JSON.stringify({ token, number, until: Date.now() + lifetime })
+    )
+  } catch {
+    // Storage may be disabled by the browser.
+  }
+}
+
+export function savedPhoneInvite() {
+  try {
+    const raw = sessionStorage.getItem(phoneInviteKey)
+    if (!raw) return null
+    const saved = JSON.parse(raw)
+    if (
+      validPhoneToken(saved?.token) &&
+      Number.isFinite(saved.until) &&
+      saved.until > Date.now() &&
+      saved.until <= Date.now() + lifetime
+    )
+      return {
+        token: saved.token,
+        number: /^[1-9]\d{5}$/.test(saved.number) ? saved.number : '',
+      }
+  } catch {
+    // Failed reads and invalid snapshots must not prevent opening the site.
+  }
+  clearPhoneInvite()
+  return null
+}
+
 export function forget() {
   try {
     localStorage.removeItem(storageKey)

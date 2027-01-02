@@ -26,6 +26,9 @@ test('bilingual homepage copy renders cleanly without missing tokens', () => {
   })
   assert.match(zh, /id="langSwitch" href="\/en"/)
   assert.match(en, /id="langSwitch" href="\/"/)
+  assert.equal(homeCopy.zh.resumePhoneRoom, '恢复房间')
+  assert.equal(homeCopy.en.resumePhoneRoom, 'Resume room')
+  assert.doesNotMatch(homeCopy.zh.resumePhoneRoom + homeCopy.en.resumePhoneRoom, /->|→/)
 })
 
 test('GitHub opens in English while the website opens in Chinese', () => {
