@@ -575,33 +575,6 @@ textarea {
 .guest header #phoneLeave {
   grid-area: 1 / 6 / 3;
 }
-@media (max-width: 400px) {
-  .guest header {
-    padding: 0 10px;
-    column-gap: 0;
-  }
-  .guest header .brand {
-    font-size: 16px;
-  }
-  .guest header .mark {
-    height: 30px;
-    margin-right: 6px;
-  }
-  .guest header #feedback,
-  .guest header #phoneShare,
-  .guest header #phoneLeave {
-    padding: 6px;
-  }
-  .guest header #nickname {
-    padding: 6px 4px;
-    gap: 4px;
-    font-size: 13px;
-  }
-  .guest header #nickname svg {
-    width: 15px;
-    height: 15px;
-  }
-}
 #phoneInvitation {
   text-align: center;
 }
@@ -2562,7 +2535,8 @@ html:has(#panel[open] #playbackCard) {
 }
 
 .guest #feedback,
-.guest #phoneShare {
+.guest #phoneShare,
+.guest #phoneLeave {
   width: 44px;
   height: 44px;
   padding: 0;
@@ -2610,8 +2584,36 @@ html:has(#panel[open] #playbackCard) {
 }
 @media (max-width: 400px) {
   .guest header {
-    padding-inline: 12px;
-    gap: 5px;
+    padding-inline: 10px;
+    gap: 2px;
+  }
+  .guest header .brand {
+    font-size: 16px;
+  }
+  .guest header .mark {
+    height: 28px;
+    margin-right: 4px;
+  }
+  .guest #feedback,
+  .guest #phoneShare,
+  .guest #phoneLeave {
+    width: 34px;
+    height: 34px;
+  }
+  .guest #feedback svg,
+  .guest #phoneShare svg,
+  .guest #phoneLeave svg {
+    width: 19px;
+    height: 19px;
+  }
+  .guest #nickname {
+    padding: 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .guest #nickname svg {
+    width: 15px;
+    height: 15px;
   }
 }
 
