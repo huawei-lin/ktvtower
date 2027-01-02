@@ -1146,6 +1146,7 @@ body:has(#pin:not([hidden])) h1.long {
   #upcoming strong {
     font-size: 15px;
   }
+  #hostPickToggle,
   #settings,
   #screenMode {
     padding: 8px;
@@ -1240,17 +1241,7 @@ body.theater {
   background: #ffffff08;
 }
 #hostPickToggle {
-  padding: 9px;
-  min-width: 40px;
-  min-height: 40px;
   border-radius: 50%;
-}
-@media (max-width: 640px) {
-  #hostPickToggle {
-    padding: 8px;
-    min-width: 36px;
-    min-height: 36px;
-  }
 }
 @media (max-width: 370px) {
   body:not(.theater):not(.guest) header {
@@ -3024,6 +3015,7 @@ html:has(#panel[open] #playbackCard) {
 .hosting:not(.theater) footer {
   background: linear-gradient(transparent, #0e0a22aa);
 }
+.hosting #hostPickToggle:not([aria-expanded='true']),
 .hosting #settings,
 .hosting #screenMode {
   background: #daceff0c;

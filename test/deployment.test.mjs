@@ -48,7 +48,7 @@ test('only the intended branch can generate each private deployment file', () =>
     ])
     assert.deepEqual(
       withCatalog.config.triggers,
-      target === 'test' ? { crons: ['0 4 * * 0'] } : undefined
+      target === 'test' ? { crons: ['0 4 * * SUN'] } : undefined
     )
     for (const wrong of ['stable', 'main', 'preview', undefined].filter((b) => b !== branch))
       assert.throws(() => build(wrong, input), /branch/)

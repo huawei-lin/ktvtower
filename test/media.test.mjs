@@ -37,6 +37,7 @@ test('MV embeds hide the player controls and disable keyboard shortcuts on start
     const params = frameURL(yt, 'https://example.org', start, autoplay).searchParams
     assert.equal(params.get('controls'), '0')
     assert.equal(params.get('disablekb'), '1')
+    assert.equal(params.get('cc_load_policy'), '0')
     assert.equal(params.get('iv_load_policy'), '3')
     assert.equal(params.get('enablejsapi'), '1')
     assert.equal(params.get('start'), String(start))

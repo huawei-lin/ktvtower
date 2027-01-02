@@ -73,6 +73,7 @@ export function frameURL(id, origin, start = 0, autoplay = true) {
     playsinline: 1,
     controls: 0,
     disablekb: 1,
+    cc_load_policy: 0,
     iv_load_policy: 3,
     origin,
     rel: 0,

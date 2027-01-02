@@ -158,6 +158,18 @@ test('YouTube video parser extracts clean titles/artists and rejects noise or no
   assert.equal(lyricVideo.edition, 'original')
   assert.equal(lyricVideo.mv, 0)
 
+  // Bracketed quality/lyrics descriptors like 【高音質|動態歌詞Lyrics】 must never become the song title.
+  const hqLyric = parseYouTubeEntry(
+    video(
+      'HqLyric0001',
+      'Uu - 氣象站台【高音質|動態歌詞Lyrics】♪ 『當天空突然斷了層刮起了風，當你不再等一個人在雨中。』'
+    ),
+    { edition: 'original', lang: 'zh', priority: 60 }
+  )
+  assert.equal(hqLyric.title, '气象站台')
+  assert.equal(hqLyric.artist, 'Uu')
+  assert.equal(hqLyric.mv, 0)
+
   const ktv = parseYouTubeEntry(
     video('KtvQingTian', '周杰倫 - 晴天 (KTV純伴奏版 / 動態歌詞)'),
     karaokeChannel

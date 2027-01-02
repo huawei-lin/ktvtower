@@ -82,7 +82,7 @@ export function deployment({
     config.d1_databases = [
       { binding: 'CATALOG_DB', database_name: 'ktvtower-catalog', database_id: catalogDbId },
     ]
-    if (test) config.triggers = { crons: ['0 4 * * 0'] }
+    if (test) config.triggers = { crons: ['0 4 * * SUN'] }
   }
   if (test) {
     config.main = 'backend/test-site.js'
