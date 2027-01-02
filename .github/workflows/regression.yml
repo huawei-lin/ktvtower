@@ -45,13 +45,13 @@ jobs:
           npm run test:worker
 
   shard:
-    name: KTV browser shard ${{ matrix.shard }}/4
+    name: KTV browser shard ${{ matrix.shard }}/5
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     env:
       WRANGLER_SEND_METRICS: 'false'
       TEST_SITE: https://127.0.0.1:8848/
@@ -83,9 +83,15 @@ jobs:
           for attempt in {1..90}; do
             kill -0 "$worker" || { echo "Local Worker exited before startup"; exit 1; }
             if curl --insecure --silent --fail --max-time 2 "${TEST_SITE}version.json" >/dev/null; then
-              KTV_TEST_SHARD=${{ matrix.shard }} \
-                KTV_CONTROL_SUMMARY_OUT="controls-shard-${{ matrix.shard }}.json" \
-                node test/all.mjs
+              if [[ "${{ matrix.shard }}" == "1" ]]; then
+                KTV_TEST_SHARD=1 \
+                  KTV_CONTROL_SUMMARY_OUT="controls-shard-1.json" \
+                  npm run test:all
+              else
+                KTV_TEST_SHARD=${{ matrix.shard }} \
+                  KTV_CONTROL_SUMMARY_OUT="controls-shard-${{ matrix.shard }}.json" \
+                  node test/all.mjs
+              fi
               exit 0
             fi
             sleep 1
@@ -103,7 +109,7 @@ jobs:
   regression:
     name: KTV full regression
     needs: [checks, shard]
-    if: always()
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -126,4 +132,4 @@ jobs:
           path: controls-artifacts
           merge-multiple: true
       - name: Verify complete control coverage across all shards
-        run: node test/all.mjs --verify-controls controls-artifacts --expected-shards 4
+        run: node test/all.mjs --verify-controls controls-artifacts --expected-shards 5

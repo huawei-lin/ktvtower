@@ -82,8 +82,8 @@ function runSuite(file, { useSite = true, label = file } = {}, index) {
   })
 }
 
-// Four LPT-balanced shards for GitHub Actions matrix runners; local full runs combine them
-// into 4 parallel lanes scaled automatically to available RAM and CPU cores.
+// Five LPT-balanced shards for GitHub Actions matrix runners; local full runs combine them
+// into up to 4 parallel lanes scaled automatically to available RAM and CPU cores.
 const shards = [
   {
     // Run room-capacity alone first so its 12-phone burst never collides with other suites on 127.0.0.1.
@@ -110,15 +110,15 @@ const shards = [
   },
   {
     serial: [],
-    lanes: [[{ file: 'video.mjs', useSite: true }], [{ file: 'network.mjs', useSite: true }]],
+    lanes: [[{ file: 'video.mjs', useSite: true }]],
   },
   {
     serial: [],
-    lanes: [
-      [{ file: 'reactions.mjs', useSite: true }],
-      [{ file: 'updates.mjs', useSite: true }],
-      [{ file: 'layout.mjs', useSite: true }],
-    ],
+    lanes: [[{ file: 'network.mjs', useSite: true }], [{ file: 'layout.mjs', useSite: true }]],
+  },
+  {
+    serial: [],
+    lanes: [[{ file: 'reactions.mjs', useSite: true }], [{ file: 'updates.mjs', useSite: true }]],
   },
 ]
 
