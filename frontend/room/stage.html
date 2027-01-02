@@ -160,8 +160,7 @@
       <div><strong id="phoneNextTitle"></strong><small id="phoneNextBy"></small></div>
     </div>
     <div id="controlGroup" hidden>
-      <button id="toggleControls" aria-expanded="false" aria-controls="remote">控歌</button>
-      <div hidden id="remote">
+      <div id="remote">
         <button data-cmd="restart"><i data-lucide="rotate-ccw"></i>重唱</button>
         <button data-cmd="play"><span id="playIcon"></span><span id="playLabel">暂停</span></button>
         <button data-cmd="next"><i data-lucide="skip-forward"></i>切歌</button>
@@ -225,9 +224,11 @@
   </div>
   <div id="hostDrawerBody" class="hdBody"></div>
   <div id="hostDrawerControls" class="hdFooter" hidden>
-    <button id="hostDrawerPlay">暂停</button>
-    <button id="hostDrawerRestart">重唱</button>
-    <button id="hostDrawerSkip">切歌</button>
+    <button id="hostDrawerRestart"><i data-lucide="rotate-ccw"></i><span>重唱</span></button>
+    <button id="hostDrawerPlay">
+      <span id="hostDrawerPlayIcon"></span><span id="hostDrawerPlayLabel">暂停</span>
+    </button>
+    <button id="hostDrawerSkip"><i data-lucide="skip-forward"></i><span>切歌</span></button>
   </div>
 </aside>
 <dialog id="panel" aria-labelledby="heading">

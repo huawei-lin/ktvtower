@@ -11,7 +11,6 @@ import {
 import {
   range,
   renderControls,
-  expandControls,
   renderPhoneTime,
   renderPhonePlayback,
   renderPhoneNext,
@@ -747,7 +746,6 @@ function phone(resumingUpdate) {
   }
   now.onclick = () => {
     if (!channel || $('panel').open) return
-    expandControls(false)
     modal('当前播放', '', () => {
       card.hidden = true
       $('mobile').prepend(card)
@@ -873,7 +871,7 @@ function phone(resumingUpdate) {
       if (joined && result === 'missing') {
         if (retries < retryLimit && navigator.onLine) {
           label($('mobileSong'), '正在等待大屏恢复连接…')
-          label($('mobileLine'), '大屏恢复后将自动重连。')
+          label($('mobileLine'), '大屏可能已掉线、刷新或休眠，恢复后将自动重连。')
         }
         $('checkRoom').hidden = false
         retry(() => check(undefined, true))
@@ -890,16 +888,9 @@ function phone(resumingUpdate) {
   for (const [key, page] of Object.entries(phoneTabs)) {
     $(key).onclick = () => show(page)
   }
-  const toggle = $('toggleControls')
-  toggle.onclick = () => {
-    // Keep a second tap on the disclosure even when the sheet starts scrolling.
-    const before = toggle.getBoundingClientRect().top
-    expandControls($('remote').hidden)
-    $('panel').scrollTop += toggle.getBoundingClientRect().top - before
-  }
   $('remote').onclick = (e) => {
     const op = e.target.closest('button')?.dataset.cmd
-    if (!op || !state.current || $('controlGroup').hidden || $('remote').hidden) return
+    if (!op || !state.current || $('controlGroup').hidden) return
     send(op === 'play' ? (playback.paused ? 'resume' : 'pause') : op, state.current.seq)
   }
   show(memory.page)

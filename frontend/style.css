@@ -843,18 +843,18 @@ body.guest {
   color: #e4ddee;
   font-size: 15px;
 }
-.guest #search {
+:is(.guest, #hostDrawer) #search {
   background: #100e20a3;
 }
-.guest .row {
+:is(.guest, #hostDrawer) .row {
   padding: 18px 0;
   gap: 14px;
 }
-.guest .thumb {
+:is(.guest, #hostDrawer) .thumb {
   width: 50px;
   height: 50px;
 }
-.guest .row button.add:not(:disabled) {
+:is(.guest, #hostDrawer) .row button.add:not(:disabled) {
   background: #d3baff24;
   width: 38px;
   height: 38px;
@@ -1037,8 +1037,6 @@ body:has(#pin:not([hidden])) h1.long {
   margin-left: 14px;
 }
 #controlGroup {
-  display: flex;
-  flex-direction: column-reverse;
   margin-top: 16px;
   border: 1px solid #ffffff21;
   border-radius: 20px;
@@ -1052,29 +1050,11 @@ body:has(#pin:not([hidden])) h1.long {
   border-radius: 12px;
   touch-action: manipulation;
 }
-#toggleControls {
-  justify-content: space-between;
-  padding: 0 18px;
-  font-size: 15px;
-  color: #e8dff8;
-}
-#toggleControls::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid;
-  border-bottom: 2px solid;
-  transform: translateY(-2px) rotate(45deg);
-}
-#toggleControls[aria-expanded='true']::after {
-  transform: translateY(2px) rotate(225deg);
-}
 #remote {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 10px 8px;
   background: #ffffff06;
-  border-bottom: 1px solid #ffffff20;
 }
 #remote button {
   position: relative;
@@ -1332,19 +1312,11 @@ body.hostDrawerOpen:not(.theater) > #pin {
   body.hostDrawerOpen #stage {
     right: var(--host-drawer);
   }
-  body.hostDrawerOpen.guided #stage {
-    right: calc(var(--host-drawer) + 20px);
-    left: 24px;
-  }
   body.hostDrawerOpen.guided .guideSteps {
     gap: 10px;
   }
   body.hostDrawerOpen.guided #onboarding {
     padding: 16px 18px;
-  }
-  body.hostDrawerOpen #cinema,
-  body.hostDrawerOpen.theater #lyricBox {
-    right: var(--host-drawer);
   }
 }
 .hdTop {
@@ -1426,10 +1398,24 @@ body.hostDrawerOpen:not(.theater) > #pin {
 .hdFooter button {
   flex: 1;
   font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
   padding: 8px 10px;
   border: 1px solid var(--rim);
   background: #ffffff08;
   border-radius: 12px;
+}
+.hdFooter svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+#hostDrawerPlayIcon {
+  display: flex;
+}
+#hostDrawerPlayIcon svg,
+#hostDrawerSkip svg {
+  fill: currentColor;
 }
 @media (max-width: 640px) {
   #hostDrawer {
@@ -2539,7 +2525,7 @@ html:has(#panel[open] #playbackCard) {
   overflow: hidden;
   background: #1c1a36;
 }
-.guest .songArt > * {
+:is(.guest, #hostDrawer) .songArt > * {
   grid-area: 1/1;
   display: block;
   width: 48px;
@@ -2549,7 +2535,7 @@ html:has(#panel[open] #playbackCard) {
 .songArt img {
   position: relative;
 }
-.guest .row {
+:is(.guest, #hostDrawer) .row {
   scroll-margin-bottom: 100px;
   contain: layout style;
 }
@@ -2560,14 +2546,14 @@ html:has(#panel[open] #playbackCard) {
   #onlineSearch {
     padding: 8px 14px;
   }
-  .guest .songArt > * {
+  :is(.guest, #hostDrawer) .songArt > * {
     width: 42px;
     height: 42px;
   }
 }
 
 @media (min-width: 370px) {
-  .guest .songArt.photo > * {
+  :is(.guest, #hostDrawer) .songArt.photo > * {
     width: 70px;
     height: 48px;
   }
@@ -2954,7 +2940,7 @@ html:has(#panel[open] #playbackCard) {
   color: #241630;
   box-shadow: 0 4px 22px #af76f92b;
 }
-.guest .searchBox input#search {
+:is(.guest, #hostDrawer) .searchBox input#search {
   background: #09091d88;
   box-shadow: inset 0 1px 4px #01011355;
 }
@@ -2970,20 +2956,20 @@ html:has(#panel[open] #playbackCard) {
   color: #f7ecff;
   box-shadow: inset 0 0 0 1px #ceabff44;
 }
-.guest .row {
+:is(.guest, #hostDrawer) .row {
   border-color: #d6c4ff14;
 }
-.guest .row .add {
+:is(.guest, #hostDrawer) .row .add {
   border-color: var(--rim);
 
   background: var(--glass);
   color: #e0cdff;
 }
-.guest .songArt {
+:is(.guest, #hostDrawer) .songArt {
   border-radius: 12px;
   box-shadow: 0 5px 14px #0002;
 }
-.guest .row small {
+:is(.guest, #hostDrawer) .row small {
   color: var(--soft);
 }
 .guest #phoneLyrics.full div[aria-current] strong {
@@ -3247,6 +3233,13 @@ body.guided:has(> #update:not([hidden])) #stage {
 }
 body.guided:has(> #pin:not([hidden])) #stage {
   right: calc(var(--pad) + clamp(135px, 11.8vw, 230px) + 28px);
+}
+@media (min-width: 960px) {
+  body.hostDrawerOpen.guided #stage,
+  body.hostDrawerOpen.guided:has(> #pin:not([hidden])) #stage {
+    right: calc(var(--host-drawer) + 20px);
+    left: 24px;
+  }
 }
 body.guided .lyrics {
   position: static;

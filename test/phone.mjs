@@ -24,12 +24,8 @@ export async function openPlayer(p) {
   assert.equal(await p.getAttribute('#nowPlaying', 'aria-expanded'), 'true')
 }
 export async function expandControls(p) {
-  await p.waitForSelector('#toggleControls')
-  assert.equal(await p.getAttribute('#toggleControls', 'aria-expanded'), 'false')
-  assert.ok(await p.isHidden('#remote'))
-  await p.click('#toggleControls')
+  assert.equal(await p.locator('#toggleControls').count(), 0)
   await p.waitForSelector('#remote:visible')
-  assert.equal(await p.getAttribute('#toggleControls', 'aria-expanded'), 'true')
 }
 export async function closePlayer(p) {
   await p.click('#close')

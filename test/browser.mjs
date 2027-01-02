@@ -296,6 +296,16 @@ try {
   })
   await Promise.all(
     [phone, admin].map((p) =>
+      p.waitForFunction(() => {
+        const b = [...document.querySelectorAll('button')].find(
+          (el) => el.getAttribute('aria-label') === '点歌 测试甲'
+        )
+        return b && !b.disabled
+      })
+    )
+  )
+  await Promise.all(
+    [phone, admin].map((p) =>
       p.getByRole('button', { name: '点歌 测试甲' }).evaluate((b) => b.click())
     )
   )
@@ -402,7 +412,7 @@ try {
   await host.click('#manage')
   await host.getByRole('button', { name: /撤销管理 房主测试/ }).click()
   await admin.locator('#remote').waitFor({ state: 'hidden' })
-  assert.ok(await admin.isHidden('#toggleControls'))
+  assert.ok(await admin.isHidden('#controlGroup'))
   await host.getByRole('button', { name: /设为管理员 房主测试/ }).click()
   await expandControls(admin)
   await admin.locator('#remote').waitFor()
@@ -466,7 +476,7 @@ try {
   await admin.locator('#phoneNext > span').filter({ hasText: 'Up next' }).waitFor()
   assert.equal(await admin.textContent('#phoneNextTitle'), '测试乙')
   assert.match(await admin.textContent('#phoneNextBy'), / · Added by .+/)
-  assert.equal((await admin.textContent('#toggleControls')).trim(), 'Playback controls')
+  assert.equal((await admin.locator('#remote [data-cmd=next]').textContent()).trim(), 'Skip')
   assert.equal(await otherPhone.textContent('#presence'), '已连接')
   assert.equal(await other.getAttribute('body', 'lang'), 'zh-CN')
   assert.equal(await host.textContent('#title'), '测试甲')
@@ -714,6 +724,27 @@ try {
   await host.keyboard.press('/')
   await host.waitForSelector('#hostDrawer:visible')
   assert.equal(await host.evaluate(() => document.activeElement?.id), 'search')
+  // Idle guided onboarding must fit cleanly to the left of #hostDrawer without overlapping it,
+  // and song rows + thumbnails inside #hostDrawer must stay bounded inside the drawer width.
+  assert.ok(
+    await host.evaluate(() => {
+      const drawer = document.querySelector('#hostDrawer').getBoundingClientRect()
+      const guide = document.querySelector('#onboarding').getBoundingClientRect()
+      const row = document.querySelector('#hostDrawerBody .row')
+      const art = row?.querySelector('.songArt')?.getBoundingClientRect()
+      const add = row?.querySelector('button.add')?.getBoundingClientRect()
+      return (
+        guide.right <= drawer.left + 1 &&
+        art &&
+        art.width <= 72 &&
+        art.height <= 52 &&
+        add &&
+        add.right <= drawer.right + 1 &&
+        add.width >= 32
+      )
+    }),
+    'host drawer keeps onboarding clear and thumbnails/add buttons bounded'
+  )
   await host.keyboard.type('f/')
   assert.equal(await host.inputValue('#search'), 'f/')
   assert.equal(await host.isVisible('#hostDrawer'), true)
@@ -743,6 +774,35 @@ try {
   await uxPhone1.getByRole('button', { name: '点歌 测试乙' }).click()
   await uxPhone1.locator('#toast').filter({ hasText: '下一首轮到你唱：测试乙' }).waitFor()
   await host.waitForFunction(() => document.querySelector('#audio').readyState >= 1)
+
+  // Desktop host drawer footer shows Lucide icons on restart/play/skip and toggles play icon cleanly.
+  await host.click('#hostPickToggle')
+  await host.waitForSelector('#hostDrawerControls:visible')
+  assert.ok(
+    await host.evaluate(() =>
+      ['#hostDrawerRestart svg', '#hostDrawerPlayIcon svg', '#hostDrawerSkip svg'].every((sel) => {
+        const svg = document.querySelector(sel)
+        return svg && svg.getBoundingClientRect().width >= 14
+      })
+    ),
+    'host drawer footer controls render Lucide icons'
+  )
+  await host.click('#hostDrawerPlay')
+  await host.waitForFunction(
+    () =>
+      document.querySelector('#audio').paused &&
+      document.querySelector('#hostDrawerPlayLabel').textContent === '继续' &&
+      document.querySelector('#hostDrawerPlayIcon').dataset.icon === 'Play'
+  )
+  await host.click('#hostDrawerPlay')
+  await host.waitForFunction(
+    () =>
+      !document.querySelector('#audio').paused &&
+      document.querySelector('#hostDrawerPlayLabel').textContent === '暂停' &&
+      document.querySelector('#hostDrawerPlayIcon').dataset.icon === 'Pause'
+  )
+  await host.click('#hostDrawerClose')
+  await host.waitForSelector('#hostDrawer', { state: 'hidden' })
 
   // Final-15s big-screen highlight toggles cleanly on #upcoming.
   await host.evaluate(() => {
