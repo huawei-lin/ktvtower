@@ -1265,6 +1265,35 @@ body.theater {
   min-height: 40px;
   border-radius: 50%;
 }
+@media (max-width: 640px) {
+  #hostPickToggle {
+    padding: 8px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+@media (max-width: 370px) {
+  body:not(.theater):not(.guest) header {
+    padding: 0 8px;
+  }
+  body:not(.theater):not(.guest) .brand {
+    font-size: 15px;
+    gap: 6px;
+  }
+  body:not(.theater) #hostNav :is(#hostPickToggle, #screenMode, #settings) {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 5px;
+  }
+  body:not(.theater) #hostNav :is(#hostPickToggle, #screenMode, #settings) svg {
+    width: 16px;
+    height: 16px;
+  }
+  body:not(.theater) #hostNav #invite {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
 #hostPickToggle[aria-expanded='true'],
 .theater #hostPickToggle[aria-expanded='true'] {
   background: var(--accent);

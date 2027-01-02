@@ -1,8 +1,26 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism, freemem, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { verify } from './controls.mjs'
+
+if (process.argv[2] === '--verify-controls') {
+  const dir = process.argv[3]
+  if (!dir) throw Error('Usage: node test/all.mjs --verify-controls <dir> [--expected-shards N]')
+  const expectedIndex = process.argv.indexOf('--expected-shards')
+  const expectedShards = expectedIndex > 0 ? Number(process.argv[expectedIndex + 1]) : 0
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json'))
+  if (!files.length) throw Error('No control audit JSON files found in ' + dir)
+  if (expectedShards > 0 && files.length !== expectedShards) {
+    throw Error(`Expected ${expectedShards} shard control files, found ${files.length}`)
+  }
+  const collected = new Set()
+  for (const name of files) {
+    for (const key of JSON.parse(readFileSync(join(dir, name), 'utf8'))) collected.add(key)
+  }
+  verify(collected)
+  process.exit(0)
+}
 
 const site = process.env.TEST_SITE || 'https://127.0.0.1:8848/'
 try {
@@ -29,10 +47,10 @@ function availableMemoryGb() {
 function pickConcurrency() {
   const override = Number(process.env.KTV_TEST_CONCURRENCY)
   if (Number.isInteger(override) && override >= 1) return Math.min(4, override)
-  const byCpu = Math.max(1, Math.floor(availableParallelism() / 2))
+  const byCpu = Math.max(1, availableParallelism())
   const memGb = availableMemoryGb()
-  const byMem = memGb >= 6 ? 3 : memGb >= 3 ? 2 : 1
-  return Math.min(3, byCpu, byMem)
+  const byMem = memGb >= 8 ? 4 : memGb >= 5 ? 3 : memGb >= 3 ? 2 : 1
+  return Math.min(4, byCpu, byMem)
 }
 
 const auditDir = mkdtempSync(join(tmpdir(), 'ktv-controls-'))
@@ -64,37 +82,66 @@ function runSuite(file, { useSite = true, label = file } = {}, index) {
   })
 }
 
+// Four LPT-balanced shards for GitHub Actions matrix runners; local full runs combine them
+// into 4 parallel lanes scaled automatically to available RAM and CPU cores.
+const shards = [
+  {
+    // Run room-capacity alone first so its 12-phone burst never collides with other suites on 127.0.0.1.
+    serial: [{ file: 'room-capacity.mjs', useSite: true }],
+    lanes: [
+      [{ file: 'browser.mjs', useSite: false, label: 'browser.mjs (http)' }],
+      [
+        { file: 'nickname.mjs', useSite: true },
+        { file: 'capacity.mjs', useSite: true },
+      ],
+    ],
+  },
+  {
+    serial: [],
+    lanes: [
+      [{ file: 'browser.mjs', useSite: true, label: 'browser.mjs (https)' }],
+      [
+        { file: 'branding.mjs', useSite: true },
+        { file: 'readings.mjs', useSite: true },
+        { file: 'host-access.mjs', useSite: true },
+        { file: 'guide.mjs', useSite: true },
+      ],
+    ],
+  },
+  {
+    serial: [],
+    lanes: [[{ file: 'video.mjs', useSite: true }], [{ file: 'network.mjs', useSite: true }]],
+  },
+  {
+    serial: [],
+    lanes: [
+      [{ file: 'reactions.mjs', useSite: true }],
+      [{ file: 'updates.mjs', useSite: true }],
+      [{ file: 'layout.mjs', useSite: true }],
+    ],
+  },
+]
+
+const shardEnv = process.env.KTV_TEST_SHARD
+const shardNumber = shardEnv ? Number(shardEnv) : 0
+if (shardEnv && (!Number.isInteger(shardNumber) || shardNumber < 1 || shardNumber > shards.length))
+  throw Error(`Invalid KTV_TEST_SHARD=${shardEnv}; expected 1..${shards.length}`)
+
 const collected = new Set()
 try {
-  // Run room-capacity alone first so its 12-phone burst never collides with other suites on 127.0.0.1.
-  for (const key of await runSuite('room-capacity.mjs', { useSite: true }, 0)) collected.add(key)
+  const serialSuites = shardNumber
+    ? shards[shardNumber - 1].serial
+    : shards.flatMap((shard) => shard.serial)
+  const groups = shardNumber
+    ? shards[shardNumber - 1].lanes
+    : shards.map((shard) => shard.lanes.flat())
 
-  // Three LPT-balanced groups keep browser.mjs HTTP/HTTPS in the same lane (non-overlapping)
-  // and automatically scale from 1 lane (low-RAM hosts) up to 3 lanes (CI / desktops with >= 6 GB free).
-  const groups = [
-    [
-      { file: 'video.mjs', useSite: true },
-      { file: 'network.mjs', useSite: true },
-      { file: 'branding.mjs', useSite: true },
-    ],
-    [
-      { file: 'browser.mjs', useSite: false, label: 'browser.mjs (http)' },
-      { file: 'browser.mjs', useSite: true, label: 'browser.mjs (https)' },
-      { file: 'nickname.mjs', useSite: true },
-      { file: 'capacity.mjs', useSite: true },
-    ],
-    [
-      { file: 'reactions.mjs', useSite: true },
-      { file: 'updates.mjs', useSite: true },
-      { file: 'layout.mjs', useSite: true },
-      { file: 'readings.mjs', useSite: true },
-      { file: 'host-access.mjs', useSite: true },
-      { file: 'guide.mjs', useSite: true },
-    ],
-  ]
+  let nextIndex = 0
+  for (const suite of serialSuites) {
+    for (const key of await runSuite(suite.file, suite, nextIndex++)) collected.add(key)
+  }
 
-  const concurrency = pickConcurrency()
-  let nextIndex = 1
+  const concurrency = Math.min(groups.length, pickConcurrency())
   let failed = null
   let nextGroup = 0
   async function worker() {
@@ -114,7 +161,11 @@ try {
   }
   await Promise.all(Array.from({ length: concurrency }, () => worker()))
   if (failed) throw failed
-  verify(collected)
+
+  if (process.env.KTV_CONTROL_SUMMARY_OUT) {
+    writeFileSync(process.env.KTV_CONTROL_SUMMARY_OUT, JSON.stringify([...collected]))
+  }
+  if (!shardNumber) verify(collected)
 } finally {
   rmSync(auditDir, { recursive: true, force: true })
 }

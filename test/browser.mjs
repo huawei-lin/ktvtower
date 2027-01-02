@@ -51,6 +51,7 @@ async function decode(p, selector = '#roomLink') {
   assert(qr, 'unreadable QR')
   return qr.data
 }
+const snapTag = process.env.TEST_SITE ? '' : '-http'
 await mkdir('test-results', { recursive: true })
 try {
   const host = await page()
@@ -75,9 +76,9 @@ try {
     (await host.evaluate(async () => (await fetch('./version.json')).json())).version,
     version
   )
-  await host.screenshot({ path: 'test-results/home.png' })
+  await host.screenshot({ path: `test-results/home${snapTag}.png` })
   await host.setViewportSize({ width: 390, height: 844 })
-  await host.screenshot({ path: 'test-results/mobile-home.png' })
+  await host.screenshot({ path: `test-results/mobile-home${snapTag}.png` })
   assert.equal(await host.evaluate(() => document.documentElement.scrollWidth), 390)
   await host.getByRole('button', { name: '预览 江南' }).click()
   assert.equal(await host.textContent('.demoWords b'), '江南')
@@ -99,7 +100,7 @@ try {
   assert.match(await host.title(), /^KTV Tower/)
   await host.waitForTimeout(550)
   if (process.env.TEST_SITE) await host.waitForSelector('#pin:visible')
-  await host.screenshot({ path: 'test-results/stage.png' })
+  await host.screenshot({ path: `test-results/stage${snapTag}.png` })
   assert.equal(await host.locator('#library,#queue').count(), 0)
   assert.equal(await host.locator('input[type=file]').count(), 0)
   await host.locator('#line').filter({ hasText: '等待点歌' }).waitFor()
@@ -320,7 +321,7 @@ try {
   await admin.getByRole('button', { name: '点歌 测试乙' }).click()
   await phone.getByText('已点 2').waitFor()
   await phone.waitForTimeout(2800)
-  await phone.screenshot({ path: 'test-results/phone.png' })
+  await phone.screenshot({ path: `test-results/phone${snapTag}.png` })
   await phone.click('#pending')
   assert.equal(await phone.locator('button[title="删除"]').count(), 2)
   await phone.getByRole('button', { name: '删除' }).last().click()
