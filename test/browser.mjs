@@ -296,6 +296,16 @@ try {
   })
   await Promise.all(
     [phone, admin].map((p) =>
+      p.waitForFunction(() => {
+        const b = [...document.querySelectorAll('button')].find(
+          (el) => el.getAttribute('aria-label') === '点歌 测试甲'
+        )
+        return b && !b.disabled
+      })
+    )
+  )
+  await Promise.all(
+    [phone, admin].map((p) =>
       p.getByRole('button', { name: '点歌 测试甲' }).evaluate((b) => b.click())
     )
   )
