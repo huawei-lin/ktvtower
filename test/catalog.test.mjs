@@ -134,8 +134,16 @@ test('YouTube video parser extracts clean titles/artists and rejects noise or no
   assert.equal(jayMv.title, '告白气球')
   assert.equal(jayMv.artist, '周杰伦')
   assert.equal(jayMv.edition, 'original')
+  assert.equal(jayMv.mv, 1)
   assert.equal(jayMv.hd, 1)
   assert.ok(jayMv.aliases.includes('Jay Chou'))
+
+  const lyricVideo = parseYouTubeEntry(
+    video('LyricVid001', 'Taylor Swift - Anti-Hero (Official Lyric Video)'),
+    taylorChannel
+  )
+  assert.equal(lyricVideo.edition, 'original')
+  assert.equal(lyricVideo.mv, 0)
 
   const ktv = parseYouTubeEntry(
     video('KtvQingTian', '周杰倫 - 晴天 (KTV純伴奏版 / 動態歌詞)'),
@@ -144,6 +152,7 @@ test('YouTube video parser extracts clean titles/artists and rejects noise or no
   assert.equal(ktv.title, '晴天')
   assert.equal(ktv.artist, '周杰伦')
   assert.equal(ktv.edition, 'karaoke')
+  assert.equal(ktv.mv, 0)
 
   const zoom = parseYouTubeEntry(
     video('ZoomShape01', 'Shape of You (In the Style of Ed Sheeran) [Karaoke Version]'),
@@ -152,6 +161,7 @@ test('YouTube video parser extracts clean titles/artists and rejects noise or no
   assert.equal(zoom.title, 'Shape of You')
   assert.equal(zoom.artist, 'Ed Sheeran')
   assert.equal(zoom.edition, 'karaoke')
+  assert.equal(zoom.mv, 0)
 
   const taylor = parseYouTubeEntry(
     video('b1kbLwvqugk', 'Anti-Hero (Official Music Video)'),
@@ -160,6 +170,7 @@ test('YouTube video parser extracts clean titles/artists and rejects noise or no
   assert.equal(taylor.title, 'Anti-Hero')
   assert.equal(taylor.artist, 'Taylor Swift')
   assert.equal(taylor.edition, 'original')
+  assert.equal(taylor.mv, 1)
 
   // Reject non-embeddable, short clips, long compilations, teasers, and covers on original channels.
   assert.equal(
@@ -200,6 +211,7 @@ test('D1 catalog search supports exact, substring, pinyin, initials, 2-word pair
       artist: '周杰伦',
       aliases: ['Jay Chou'],
       edition: 'original',
+      mv: 1,
       hd: 1,
       prio: 95,
     },
@@ -209,6 +221,7 @@ test('D1 catalog search supports exact, substring, pinyin, initials, 2-word pair
       artist: '周杰伦',
       aliases: ['Jay Chou'],
       edition: 'karaoke',
+      mv: 0,
       hd: 1,
       prio: 88,
     },
@@ -298,10 +311,10 @@ test('D1 catalog search supports exact, substring, pinyin, initials, 2-word pair
   // 1. Exact title returns both verified original and karaoke without channel source names.
   const qingtian = await searchCatalog('晴天', env, observe)
   assert.deepEqual(
-    qingtian.map((t) => [t.id, t.catalogEdition, t.source]),
+    qingtian.map((t) => [t.id, t.catalogEdition, t.mv, t.source]),
     [
-      ['yt:DYptgVvkVLQ', 'original', undefined],
-      ['yt:KtvQingTian', 'karaoke', undefined],
+      ['yt:DYptgVvkVLQ', 'original', true, undefined],
+      ['yt:KtvQingTian', 'karaoke', false, undefined],
     ]
   )
 

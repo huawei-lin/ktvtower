@@ -90,6 +90,7 @@ async function search(request, env) {
       merged.set(track.id, {
         ...prev,
         ...(track.definition && !prev.definition ? { definition: track.definition } : {}),
+        ...(typeof prev.mv === 'boolean' ? { mv: prev.mv } : {}),
       })
     } else {
       merged.set(track.id, track)

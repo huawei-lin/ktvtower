@@ -104,7 +104,7 @@ export function renderSongs(
     row.prepend(songArt(t, appleArt))
     row.classList.toggle('singing', current && view === 'library')
     const source = tr(
-      { yt: 'YouTube MV', am: 'Apple Music' }[t.provider] || (t.lyrics ? '同步歌词' : '无歌词')
+      { yt: 'YouTube', am: 'Apple Music' }[t.provider] || (t.lyrics ? '同步歌词' : '无歌词')
     )
     const small = meta.querySelector('small')
     if (browsing) {
@@ -122,12 +122,16 @@ export function renderSongs(
         tag.textContent = tr('原唱')
         parts.push(tag)
       }
-      for (const text of [
-        source.startsWith(t.artist) ? null : t.artist,
-        source,
-        t.source,
-        current ? tr('正在播放') : queued ? tr('已点') : null,
-      ]) {
+      for (const text of [source.startsWith(t.artist) ? null : t.artist, source]) {
+        if (text) parts.push(text)
+      }
+      if (t.mv) {
+        const mvTag = document.createElement('span')
+        mvTag.className = 'edTag mv'
+        mvTag.textContent = 'MV'
+        parts.push(mvTag)
+      }
+      for (const text of [t.source, current ? tr('正在播放') : queued ? tr('已点') : null]) {
         if (text) parts.push(text)
       }
       parts.forEach((part, index) => {

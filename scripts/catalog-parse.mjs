@@ -13,6 +13,10 @@ const KARAOKE_TITLE =
 
 const COVER_OR_REMIX =
   /翻唱|翻弹|翻彈|改编版|改編版|\b(?:cover|remix|nightcore|sped\s+up|slowed)\b/i
+const NON_MV_TITLE =
+  /動態歌詞|动态歌词|歌詞版|歌词版|純歌詞|纯歌词|纯音频|純音頻|音档|音檔|\b(?:lyric\s+video|lyrics?\b|official\s+audio|audio\s+only|visualizer)\b/i
+const MV_TITLE =
+  /\b(?:official\s+)?(?:music\s+video|mv)\b|\bofficial\s+video\b|音乐录影带|音樂錄影帶/i
 
 const BRACKET_NOISE =
   /\s*(?:\([^)]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|男声|女声|原版|字幕|高音质|高音質|in\s+the\s+style\s+of|originally\s+performed\s+by|originally\s+by)[^)]*\)|\[[^\]]*(?:official|music\s*video|lyric|lyrics|audio|video|mv|hd|4k|uhd|1080p|720p|karaoke|instrumental|ktv|伴奏|纯伴奏|純伴奏|卡拉|消音|无损|無損|歌词|歌詞|完整版|高清|超清|原调|原調|降key|升key|原版|字幕|高音质|高音質)[^\]]*\]|【[^】]*(?:official|mv|hd|4k|伴奏|纯伴奏|純伴奏|卡拉|消音|歌词|歌詞|完整版|高清|超清|字幕|动态歌词|動態歌詞|原调|原調|ktv|主题曲|主題曲|片尾曲|插曲|片头曲|片頭曲)[^】]*】)/gi
@@ -215,6 +219,8 @@ export function parseYouTubeEntry(video, channel = {}) {
 
   const hd = video.contentDetails?.definition === 'hd' ? 1 : 0
   const prio = Number.isInteger(channel.prio) ? channel.prio : 80
+  const mv =
+    edition === 'original' && !NON_MV_TITLE.test(rawTitle) && MV_TITLE.test(rawTitle) ? 1 : 0
 
   return {
     vid,
@@ -222,6 +228,7 @@ export function parseYouTubeEntry(video, channel = {}) {
     artist: parsed.artist,
     aliases: parsed.aliases,
     edition,
+    mv,
     hd,
     prio,
   }
@@ -260,6 +267,7 @@ export function buildSongRecords(entries, pinyinFn, verifiedAt = Math.floor(Date
       title: song.title,
       artist: song.artist,
       edition: song.edition,
+      mv: song.mv ? 1 : 0,
       hd: song.hd ? 1 : 0,
       prio: song.prio,
       verifiedAt,
@@ -275,7 +283,7 @@ export function renderUpsertSql(records) {
   const lines = []
   for (const r of records) {
     lines.push(
-      `INSERT INTO songs (vid, title, artist, edition, hd, prio, verified_at) VALUES (${sqlString(r.vid)}, ${sqlString(r.title)}, ${sqlString(r.artist)}, ${sqlString(r.edition)}, ${r.hd}, ${r.prio}, ${r.verifiedAt}) ON CONFLICT(vid) DO UPDATE SET title = excluded.title, artist = excluded.artist, edition = excluded.edition, hd = excluded.hd, prio = excluded.prio, verified_at = excluded.verified_at;`
+      `INSERT INTO songs (vid, title, artist, edition, mv, hd, prio, verified_at) VALUES (${sqlString(r.vid)}, ${sqlString(r.title)}, ${sqlString(r.artist)}, ${sqlString(r.edition)}, ${r.mv}, ${r.hd}, ${r.prio}, ${r.verifiedAt}) ON CONFLICT(vid) DO UPDATE SET title = excluded.title, artist = excluded.artist, edition = excluded.edition, mv = excluded.mv, hd = excluded.hd, prio = excluded.prio, verified_at = excluded.verified_at;`
     )
     lines.push(
       `DELETE FROM song_keys WHERE song_id = (SELECT id FROM songs WHERE vid = ${sqlString(r.vid)});`

@@ -226,6 +226,7 @@ function toTrack(row) {
     track.label = track.title + ' · ' + row.artist
   }
   if (row.edition === 'karaoke' || row.edition === 'original') track.catalogEdition = row.edition
+  track.mv = Boolean(row.mv)
   if (row.hd) track.definition = 'hd'
   return track
 }
@@ -274,7 +275,7 @@ export async function searchCatalog(query, env, observe) {
     const placeholders = ids.map(() => '?').join(', ')
     const fetched = await db
       .prepare(
-        `SELECT id, vid, title, artist, edition, hd, prio FROM songs WHERE id IN (${placeholders})`
+        `SELECT id, vid, title, artist, edition, mv, hd, prio FROM songs WHERE id IN (${placeholders})`
       )
       .bind(...ids)
       .all()

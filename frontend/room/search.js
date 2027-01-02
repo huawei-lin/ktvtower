@@ -1,8 +1,8 @@
 import { sify } from 'chinese-conv'
-import { editionQuery, editionOf } from '../../shared/edition.js'
+import { editionQuery, editionOf, isMv } from '../../shared/edition.js'
 import { featured } from './featured.js'
 import groups from './songbook.json' with { type: 'json' }
-import { media, providers, videoProviders } from '../../shared/media.js'
+import { media, providers } from '../../shared/media.js'
 
 const compact = (value) =>
   sify(value.normalize('NFKC'))
@@ -25,6 +25,7 @@ const catalog = groups.flatMap(({ artist, aliases, songs }) => {
     }
     const ed = editionOf(base)
     if (ed === 'original' || ed === 'karaoke') base.catalogEdition = ed
+    if (base.provider === 'yt') base.mv = ed === 'original'
     return base
   })
 })
@@ -41,6 +42,7 @@ function mergeTracks(tracks, online) {
       const merged = {
         ...prev,
         ...(t.catalogEdition ? { catalogEdition: t.catalogEdition } : {}),
+        ...(typeof t.mv === 'boolean' ? { mv: t.mv } : {}),
         ...(t.definition ? { definition: t.definition } : {}),
         ...(t.artwork ? { artwork: t.artwork } : {}),
         ...(t.duration && !prev.duration ? { duration: t.duration } : {}),
@@ -89,10 +91,11 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
   if (query.trim() && !words.length) return []
   const found = []
   for (const item of options.values()) {
+    const mv = isMv(item)
     if (
       (item.provider && !providers.includes(item.provider)) ||
       (mode === 'lyrics' && !item.lyrics) ||
-      (mode === 'mv' && !videoProviders.includes(item.provider))
+      (mode === 'mv' && !mv)
     )
       continue
     const edition = editionOf(item)
@@ -111,11 +114,14 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
     const catalogEdition =
       item.catalogEdition || (item.provider === 'am' && edition === 'original' ? 'original' : '')
     const decorated =
-      label || (catalogEdition && catalogEdition !== item.catalogEdition)
+      label ||
+      (catalogEdition && catalogEdition !== item.catalogEdition) ||
+      (mv && item.mv !== true)
         ? {
             ...item,
             ...(label ? { edition: label } : {}),
             ...(catalogEdition ? { catalogEdition } : {}),
+            ...(mv ? { mv: true } : {}),
           }
         : item
     found.push({

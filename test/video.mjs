@@ -608,6 +608,7 @@ try {
   await phone.click('[data-mode=mv]')
   await phone.click('#more')
   assert.ok((await phone.locator('#songs .row').count()) > 18)
+  await phone.click('[data-mode=all]')
   await phone.fill('#search', '无匹配曲名1234')
   await phone.waitForTimeout(550)
   assert.deepEqual(queries, [])
@@ -657,12 +658,13 @@ try {
   const versions = phone.locator('#songs .row')
   assert.match(await versions.first().textContent(), /彩虹（卡拉 OK）伴奏/)
   assert.equal(await versions.first().locator('.edTag.karaoke').textContent(), '伴奏')
+  assert.equal(await versions.first().locator('.edTag.mv').count(), 0)
   assert.equal(
     await versions
       .first()
       .locator('small')
       .textContent()
-      .then((s) => s.includes('高清')),
+      .then((s) => s.includes('高清') || s.includes('YouTube MV')),
     false
   )
   assert.deepEqual(
@@ -681,6 +683,10 @@ try {
   assert.equal(await versions.count(), 1)
   assert.equal(await versions.first().locator('strong').textContent(), '彩虹')
   assert.equal(await versions.first().locator('.edTag.original').textContent(), '原唱')
+  assert.equal(await versions.first().locator('.edTag.mv').textContent(), 'MV')
+  await phone.click('[data-mode=mv]')
+  assert.equal(await versions.count(), 1)
+  assert.equal(await versions.first().locator('strong').textContent(), '彩虹')
   await phone.click('[data-mode=karaoke]')
   assert.equal(await versions.count(), 1)
   assert.equal(await versions.first().locator('strong').textContent(), '彩虹（卡拉 OK）')

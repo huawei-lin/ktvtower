@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS songs (
   title TEXT NOT NULL,
   artist TEXT NOT NULL,
   edition TEXT NOT NULL CHECK (edition IN ('karaoke', 'original')),
+  mv INTEGER NOT NULL DEFAULT 0 CHECK (mv IN (0, 1)),
   hd INTEGER NOT NULL DEFAULT 0,
   prio INTEGER NOT NULL DEFAULT 0,
   verified_at INTEGER NOT NULL
