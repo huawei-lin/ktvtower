@@ -220,12 +220,20 @@ export function landscape(canvas, album = false) {
     0.018,
     0.027
   )
-  // Reflect the shoreline in shallow ripples.
-  for (let i = 0; i < H - horizon; i++) {
-    const dx = (rand() - 0.5) * (3 + i * 0.15)
-    c.drawImage(canvas, 0, horizon - 1 - i, W, 1, dx - 20, horizon + i, W + 40, 1)
-    for (let j = 0; j < 6; j++)
-      box(rand() > 0.6 ? '#ffc2ab33' : '#14132822', rand() * W, horizon + i, rand() * W * 0.09, 1)
+  // Reflect the shoreline in shallow ripples using an offscreen slice
+  // instead of self-copying the live canvas on every scanline.
+  const reflectH = Math.max(0, Math.min(horizon, H - horizon))
+  if (reflectH > 0) {
+    const water = document.createElement('canvas')
+    water.width = W
+    water.height = reflectH
+    water.getContext('2d').drawImage(canvas, 0, horizon - reflectH, W, reflectH, 0, 0, W, reflectH)
+    for (let i = 0; i < reflectH; i++) {
+      const dx = (rand() - 0.5) * (3 + i * 0.15)
+      c.drawImage(water, 0, reflectH - 1 - i, W, 1, dx - 20, horizon + i, W + 40, 1)
+      for (let j = 0; j < 6; j++)
+        box(rand() > 0.6 ? '#ffc2ab33' : '#14132822', rand() * W, horizon + i, rand() * W * 0.09, 1)
+    }
   }
   box(
     gradient(0.68, 1, [

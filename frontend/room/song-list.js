@@ -9,26 +9,36 @@ export function appleCover(track, cache) {
     return validArtwork(track.artwork) ? track.artwork : cache.get(track.id)
 }
 
-export function songArt(t, appleArt) {
+function fallbackArt(t) {
   const art = document.createElement('canvas')
   art.width = art.height = 88
   art.className = 'thumb'
   art.getContext('2d').drawImage($('cover'), 0, 0, 88, 88)
   art.style.filter =
     'hue-rotate(' + [...t.id].reduce((n, c) => n + c.charCodeAt(0), 0) * 17 + 'deg)'
+  return art
+}
+
+export function songArt(t, appleArt) {
   const cover = document.createElement('span')
   cover.className = 'songArt'
-  cover.append(art)
   const src = artwork(t.id) || appleCover(t, appleArt)
   if (src) {
     cover.classList.add('photo')
     const img = new Image()
     img.alt = ''
     img.loading = 'lazy'
+    img.decoding = 'async'
     img.referrerPolicy = 'no-referrer'
-    img.onerror = () => img.remove()
+    img.onerror = () => {
+      img.remove()
+      cover.classList.remove('photo')
+      if (!cover.querySelector('canvas')) cover.append(fallbackArt(t))
+    }
     img.src = src
     cover.append(img)
+  } else {
+    cover.append(fallbackArt(t))
   }
   return cover
 }

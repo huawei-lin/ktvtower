@@ -642,6 +642,14 @@ try {
   const missing = phone.locator('#songs .row').filter({ hasText: '测试歌手' })
   await missing.locator('canvas').waitFor()
   await missing.locator('img').waitFor({ state: 'detached' })
+  assert.equal(
+    await phone.evaluate(() => {
+      const land = document.querySelector('#land')
+      const photoCanvases = document.querySelectorAll('#songs .songArt.photo canvas').length
+      return land.width <= 480 && photoCanvases === 0
+    }),
+    true
+  )
   simulateMissing = false
   assert.equal(await phone.locator('[data-mode=singer],#singers').count(), 0)
   await phone.fill('#search', '周杰伦')
