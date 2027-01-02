@@ -172,6 +172,100 @@ test('YouTube video parser extracts clean titles/artists and rejects noise or no
   assert.equal(taylor.edition, 'original')
   assert.equal(taylor.mv, 1)
 
+  // Real-world channel formats observed across curated karaoke channels.
+  const mmoOk = parseYouTubeEntry(
+    video('MmoTrack001', '誰願放手   陳慧琳〈MMO Bb 調〉'),
+    karaokeChannel
+  )
+  assert.equal(mmoOk.title, '谁愿放手')
+  assert.equal(mmoOk.artist, '陈慧琳')
+  assert.equal(mmoOk.edition, 'karaoke')
+  assert.equal(mmoOk.mv, 0)
+  assert.equal(
+    parseYouTubeEntry(video('MmoVocal001', '誰願放手   陳慧琳〈歌手演唱 Bb 調〉'), karaokeChannel),
+    null
+  )
+
+  const jweeChannel = channelsManifest.channels.find((c) => c.handle === '@JweeKaraokeMusic')
+  const jweeVocal = parseYouTubeEntry(
+    video('JweeVoc0001', '郑中基 《你的眼睛背叛你的心》 Pinyin Lyrics 动态拼音歌词 4k'),
+    jweeChannel
+  )
+  assert.equal(jweeVocal.edition, 'original')
+  assert.equal(jweeVocal.mv, 0)
+  const jweeKtv = parseYouTubeEntry(
+    video(
+      'JweeKtv0001',
+      '林俊杰 《黑武士》 Pinyin Karaoke Version Instrumental Music 拼音卡拉OK伴奏'
+    ),
+    jweeChannel
+  )
+  assert.equal(jweeKtv.edition, 'karaoke')
+  assert.equal(jweeKtv.mv, 0)
+
+  const mslChannel = channelsManifest.channels.find((c) => c.handle === '@Msl.Herzt1120')
+  const mslKtv = parseYouTubeEntry(
+    video('MslKtv00001', '（伴奏版）甲乙丙丁-李佳薇《歌词拼音Pinyin lyrics 》【副歌】'),
+    mslChannel
+  )
+  assert.equal(mslKtv.title, '甲乙丙丁')
+  assert.equal(mslKtv.artist, '李佳薇')
+  assert.equal(mslKtv.edition, 'karaoke')
+
+  const ccChannel = channelsManifest.channels.find((c) => c.handle === '@CCKaraoke')
+  const ccKtv = parseYouTubeEntry(
+    video(
+      'CcTrack0001',
+      'Green Day • Boulevard Of Broken Dreams (CC Karaoke / Instrumental) [UVR/SAM]'
+    ),
+    ccChannel
+  )
+  assert.equal(ccKtv.title, 'Boulevard Of Broken Dreams')
+  assert.equal(ccKtv.artist, 'Green Day')
+
+  const gdChannel = channelsManifest.channels.find((c) => c.handle === '@guangdongktv3271')
+  const gdKtv = parseYouTubeEntry(
+    video('GdTrack0001', 'Karaoke - 海闊天空 | Beyond【伴奏/伴唱】#海闊天空 #beyond'),
+    gdChannel
+  )
+  assert.equal(gdKtv.title, '海阔天空')
+  assert.equal(gdKtv.artist, 'Beyond')
+
+  const atomicChannel = channelsManifest.channels.find((c) => c.handle === '@AtomicKaraoke')
+  const atomicKtv = parseYouTubeEntry(
+    video('AtTrack0001', 'HOTEL CALIFORNIA - Eagles (HD Karaoke)'),
+    atomicChannel
+  )
+  assert.equal(atomicKtv.title, 'HOTEL CALIFORNIA')
+  assert.equal(atomicKtv.artist, 'Eagles')
+
+  const hkChannel = channelsManifest.channels.find((c) => c.handle === '@hungkongkaraoke')
+  const hkKtv = parseYouTubeEntry(
+    video('HkTrack0001', '許冠傑 財神到 賀年歌 Karaoke 原版伴奏 清晰無損音樂 Sam Hui'),
+    hkChannel
+  )
+  assert.equal(hkKtv.title, '财神到')
+  assert.equal(hkKtv.artist, '许冠杰')
+  assert.ok(hkKtv.aliases.includes('Sam Hui'))
+
+  const addenChannel = channelsManifest.channels.find((c) => c.handle === '@addenhua')
+  const addenKtv = parseYouTubeEntry(video('AdTrack0001', '[伴奏]黃詩扶-九萬字_C#m'), addenChannel)
+  assert.equal(addenKtv.title, '九万字')
+  assert.equal(addenKtv.artist, '黄诗扶')
+
+  const zoomClean = parseYouTubeEntry(
+    video('ZoomClean01', "Hozier - Nobody's Soldier (Karaoke Version) with Lyrics On Screen"),
+    enKaraoke
+  )
+  assert.equal(zoomClean.title, "Nobody's Soldier")
+  assert.equal(
+    parseYouTubeEntry(
+      video('ZoomShift01', 'Dion - Runaround Sue (Four Semitones Down) (Karaoke Version)'),
+      enKaraoke
+    ),
+    null
+  )
+
   // Reject non-embeddable, short clips, long compilations, teasers, and covers on original channels.
   assert.equal(
     parseYouTubeEntry(video('NoEmbed0001', 'A - B', { status: { embeddable: false } }), jayChannel),
