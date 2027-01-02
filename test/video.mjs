@@ -79,6 +79,7 @@ try {
   let resumeSearch, holdSearch, appleLyrics
   const recommendations = ['晴天', 'Love Story', '跳楼机', '周杰伦']
   let simulateMissing = false
+  let wideCovers = false
   for (const p of pages)
     await p.route('**/*', (route) => {
       const request = route.request(),
@@ -192,9 +193,10 @@ try {
           return route.fulfill({ status: 404 })
         if (simulateMissing && target.pathname.includes('TestVideo03'))
           return route.fulfill({ status: 404 })
+        const [w, h] = wideCovers && target.hostname === 'i.ytimg.com' ? [480, 360] : [120, 80]
         return route.fulfill({
           contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"></svg>',
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"></svg>`,
         })
       }
       if (
@@ -1038,6 +1040,43 @@ try {
   await phone.press('#search', 'Enter')
   await phone.getByRole('button', { name: /点歌 综合测试 · 测试歌手 .*YouTube/ }).click()
   await phone.getByText('已点 3').waitFor()
+  // Opening the right-side host drawer during MV playback must keep the MV flush against the drawer
+  // (zero double-offset gap) and keep real 480x360 YouTube cover thumbnails bounded inside rows.
+  wideCovers = true
+  await host.setViewportSize({ width: 1280, height: 720 })
+  await host.click('#hostPickToggle')
+  await host.waitForSelector('#hostDrawer:visible')
+  await host.waitForSelector('#hostDrawerBody .songArt.photo img')
+  await host.waitForFunction(() => {
+    const img = document.querySelector('#hostDrawerBody .songArt.photo img')
+    return img && img.complete && img.naturalWidth >= 480
+  })
+  assert.ok(
+    await host.evaluate(() => {
+      const cinema = document.querySelector('#cinema').getBoundingClientRect()
+      const frame = document.querySelector('iframe').getBoundingClientRect()
+      const drawer = document.querySelector('#hostDrawer').getBoundingClientRect()
+      const img = document.querySelector('#hostDrawerBody .songArt.photo img')
+      const imgRect = img.getBoundingClientRect()
+      const row = img.closest('.row')
+      const add = row.querySelector('button.add').getBoundingClientRect()
+      return (
+        Math.abs(drawer.left - cinema.right) <= 1 &&
+        Math.abs(drawer.left - frame.right) <= 1 &&
+        imgRect.width <= 72 &&
+        imgRect.height <= 52 &&
+        add.right <= drawer.right + 1 &&
+        add.left >= imgRect.right
+      )
+    }),
+    'MV stays flush against host drawer and 480x360 photo thumbnails stay bounded'
+  )
+  wideCovers = false
+  await host.click('#hostDrawerClose')
+  await host.waitForSelector('#hostDrawer', { state: 'hidden' })
+  await host.waitForFunction(
+    () => Math.abs(document.querySelector('iframe').getBoundingClientRect().width - innerWidth) <= 1
+  )
   await host.click('#settings')
   await host.uncheck('#sourceYT')
   await host.click('#close')
@@ -1090,10 +1129,8 @@ try {
   await host.setViewportSize({ width: 1568, height: 759 })
   await host.emulateMedia({ reducedMotion: 'reduce' })
   await checkYoutube(playingFrame)
-  await checkPlaybackLayout(phone, 'youtube')
   await expandControls(phone)
   await checkPlaybackLayout(phone, 'youtube')
-  await phone.click('#toggleControls')
   await phone.locator('#panel').screenshot({
     path: 'test-results/youtube-disabled.png',
     mask: [phone.locator('#phoneRoom')],

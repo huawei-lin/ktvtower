@@ -102,6 +102,7 @@ try {
   })
   await phone.reload()
   await phone.getByText('正在等待大屏恢复连接…').waitFor()
+  await phone.getByText('大屏可能已掉线、刷新或休眠，恢复后将自动重连。').waitFor()
   for (let i = 0; attempts < 7 && i < 120; i++) await phone.waitForTimeout(100)
   assert.ok(attempts >= 7, 'phone must keep checking while the host is offline')
   await host.evaluate(() => {

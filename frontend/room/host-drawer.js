@@ -1,5 +1,5 @@
-import { bindTemplate, label, tr } from './language.js'
-import { $ } from '../ui.js'
+import { bindTemplate, tr } from './language.js'
+import { $, icon } from '../ui.js'
 import { picker } from './picker.js'
 import { recommendations } from './recommendations.js'
 import { appleCover, renderSongs } from './song-list.js'
@@ -23,6 +23,8 @@ export function createHostDrawer({
   const closeBtn = $('hostDrawerClose')
   const controls = $('hostDrawerControls')
   const playBtn = $('hostDrawerPlay')
+  const playIcon = $('hostDrawerPlayIcon')
+  const playLabel = $('hostDrawerPlayLabel')
   const restartBtn = $('hostDrawerRestart')
   const skipBtn = $('hostDrawerSkip')
   const queueBadge = $('hostQueueCount')
@@ -62,7 +64,16 @@ export function createHostDrawer({
     queueBadge.textContent = count ? String(count) : ''
     queueBadge.hidden = !count
     controls.hidden = !state.current
-    if (state.current) label(playBtn, getPaused() ? '继续' : '暂停')
+    if (state.current) {
+      const paused = getPaused()
+      const text = tr(paused ? '继续' : '暂停')
+      const key = paused ? 'Play' : 'Pause'
+      if (playLabel.textContent !== text) playLabel.textContent = text
+      if (playIcon.dataset.icon !== key || playIcon.getAttribute('aria-label') !== text) {
+        playIcon.dataset.icon = key
+        icon(playIcon, key, text)
+      }
+    }
   }
 
   function renderList() {

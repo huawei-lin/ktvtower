@@ -102,7 +102,8 @@ try {
   await openPlayer(phone)
   assert.ok(await phone.isHidden('#reactions'))
   assert.ok(await phone.isHidden('#remote'))
-  assert.ok(await phone.isHidden('#toggleControls'))
+  assert.ok(await phone.isHidden('#controlGroup'))
+  assert.equal(await phone.locator('#toggleControls').count(), 0)
   assert.ok(await phone.isHidden('#commentForm'))
   assert.ok(await phone.isHidden('#phoneNext'))
   assert.equal(await phone.textContent('#phoneRoom'), await host.textContent('#roomNumber'))
@@ -216,26 +217,14 @@ try {
   await phone.waitForSelector('#commentText:enabled')
   await phone.locator('#mobileLine').filter({ hasText: '标记 2' }).waitFor()
   await phone.waitForFunction(() => !document.querySelector('#panel').getAnimations().length)
-  const toggle = phone.locator('#toggleControls')
-  assert.ok(await phone.isHidden('#remote'))
-  const box = await toggle.boundingBox()
-  const tapToggle = () => phone.touchscreen.tap(box.x + box.width - 30, box.y + box.height / 2)
-  await tapToggle()
+  assert.equal(await phone.locator('#toggleControls').count(), 0)
   assert.ok(await phone.isVisible('#remote'))
-  assert.ok(Math.abs((await toggle.boundingBox()).y - box.y) < 2)
-  await tapToggle()
-  assert.ok(await phone.isHidden('#remote'))
-  await toggle.press('Enter')
-  assert.ok(await phone.isVisible('#remote'))
-  await toggle.press('Space')
-  assert.ok(await phone.isHidden('#remote'))
   assert.equal(await host.textContent('#mvTitle'), '互动测试甲')
   assert.ok(
     await host.evaluate(
       () => window.MusicKit.getInstance().playbackState === window.MusicKit.PlaybackStates.playing
     )
   )
-  await checkPlaybackLayout(phone, 'active')
   await expandControls(phone)
   await checkPlaybackLayout(phone, 'active')
   for (const [width, height] of [
@@ -290,7 +279,7 @@ try {
   await host.uncheck('#shared')
   await host.click('#close')
   await phone.waitForSelector('#remote', { state: 'hidden' })
-  assert.ok(await phone.isHidden('#toggleControls'))
+  assert.ok(await phone.isHidden('#controlGroup'))
   await openPlayer(second)
   const triggered = []
   for (const [kind, [icon, label]] of Object.entries(reactions)) {

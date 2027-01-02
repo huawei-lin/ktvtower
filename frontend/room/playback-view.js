@@ -117,12 +117,6 @@ export function renderHint({ video, apple, error, paused, current }) {
 export function renderControls(current, browsing, canControl) {
   const hidden = !current || !!browsing
   $('controlGroup').hidden = hidden || !canControl
-  if ($('controlGroup').hidden) expandControls(false)
-}
-
-export function expandControls(open) {
-  $('toggleControls').setAttribute('aria-expanded', String(open))
-  $('remote').hidden = !open
 }
 
 export function renderPhoneNext(track, name) {

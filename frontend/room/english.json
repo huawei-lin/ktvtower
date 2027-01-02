@@ -264,7 +264,7 @@
   "房间不存在或邀请已失效": "Room unavailable or invite expired",
   "请扫描大屏上的最新二维码。": "Scan the latest code on the screen.",
   "正在等待大屏恢复连接…": "Waiting for the screen…",
-  "大屏恢复后将自动重连。": "This phone will reconnect automatically.",
+  "大屏可能已掉线、刷新或休眠，恢复后将自动重连。": "The screen may be offline, reloading, or asleep. This phone will reconnect automatically.",
   "连接状态": "Connection status",
   "已获得管理员权限": "You are now an admin",
   "管理员权限已撤销": "Admin access revoked",
