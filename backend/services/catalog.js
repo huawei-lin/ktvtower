@@ -1,6 +1,12 @@
 import { catalogResultLimit } from '../../shared/limits.js'
 import { media } from '../../shared/media.js'
-import { isAsciiAlnum, parseCatalogQuery } from '../../shared/catalog-keys.js'
+import { buildSongKeySet, isAsciiAlnum, parseCatalogQuery } from '../../shared/catalog-keys.js'
+import {
+  MAX_DURATION_SEC,
+  MIN_DURATION_SEC,
+  parseIsoDuration,
+  parseOnDemandCandidate,
+} from '../../shared/catalog-parse.js'
 
 const CATALOG_CACHE_TTL = 60 * 60 * 1000
 const CATALOG_EMPTY_TTL = 10 * 60 * 1000
@@ -11,11 +17,18 @@ const CATALOG_CACHE_MAX = 200
 const MAX_FETCH_IDS = 48
 const JOIN_DRIVE_LIMIT = 32
 const JOIN_RESULT_LIMIT = 24
+const MAX_INGEST_PER_QUERY = 4
+const MAX_INGEST_PER_EDITION = 2
+const MAX_INGEST_PER_HOUR = 20
+const INGEST_WINDOW_MS = 60 * 60 * 1000
+const PRUNE_BATCH_LIMIT = 1000
 
 const catalogCache = new Map()
+let ingestTimes = []
 
 export function resetCatalogCache() {
   catalogCache.clear()
+  ingestTimes = []
 }
 
 function cacheRequest(key) {
@@ -303,4 +316,150 @@ export async function searchCatalog(query, env, observe) {
     observe?.('d1_err', 0, Date.now() - started)
     throw err
   }
+}
+
+export async function ingestCatalogCandidates(query, rawVideos, env, observe) {
+  const db = env?.CATALOG_DB
+  if (!db || !Array.isArray(rawVideos) || !rawVideos.length) return 0
+
+  const nowMs = Date.now()
+  ingestTimes = ingestTimes.filter((t) => nowMs - t < INGEST_WINDOW_MS)
+  if (ingestTimes.length >= MAX_INGEST_PER_HOUR) return 0
+
+  const seen = new Set()
+  const accepted = []
+  const counts = { original: 0, karaoke: 0 }
+
+  for (const video of rawVideos) {
+    if (accepted.length >= MAX_INGEST_PER_QUERY) break
+    const entry = parseOnDemandCandidate(video, query)
+    if (!entry || seen.has(entry.vid)) continue
+    if (counts[entry.edition] >= MAX_INGEST_PER_EDITION) continue
+    const keys = buildSongKeySet(entry, null)
+    if (!keys.length) continue
+    seen.add(entry.vid)
+    counts[entry.edition]++
+    accepted.push({ ...entry, keys })
+  }
+  if (!accepted.length) return 0
+
+  const started = Date.now()
+  const verifiedAt = Math.floor(started / 1000)
+  const stmts = []
+  for (const item of accepted) {
+    stmts.push(
+      db
+        .prepare(
+          'INSERT INTO songs (vid, title, artist, edition, mv, hd, prio, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(vid) DO NOTHING'
+        )
+        .bind(
+          item.vid,
+          item.title,
+          item.artist,
+          item.edition,
+          item.mv ? 1 : 0,
+          item.hd ? 1 : 0,
+          item.prio,
+          verifiedAt
+        )
+    )
+    const ed = item.edition === 'karaoke' ? 1 : 0
+    for (const k of item.keys) {
+      stmts.push(
+        db
+          .prepare(
+            'INSERT OR IGNORE INTO song_keys (k, ed, prio, song_id) SELECT ?, ?, ?, id FROM songs WHERE vid = ? AND prio = ?'
+          )
+          .bind(k, ed, item.prio, item.vid, item.prio)
+      )
+    }
+  }
+
+  try {
+    await db.batch(stmts)
+    ingestTimes.push(nowMs)
+    const parsed = parseCatalogQuery(query)
+    if (parsed.tokens.length) {
+      const suffix = ':' + parsed.tokens.join(' ')
+      const store = globalThis.caches?.default
+      for (const prefix of ['all', 'karaoke', 'original']) {
+        const key = prefix + suffix
+        catalogCache.delete(key)
+        if (store) await store.delete(cacheRequest(key)).catch(() => {})
+      }
+    }
+    observe?.('d1_ingest', accepted.length, Date.now() - started)
+    return accepted.length
+  } catch {
+    observe?.('d1_err', 0, Date.now() - started)
+    return 0
+  }
+}
+
+export async function pruneCatalog(env, observe, limit = PRUNE_BATCH_LIMIT) {
+  const db = env?.CATALOG_DB
+  const apiKey = env?.YOUTUBE_API_KEY
+  if (!db || !apiKey) return { checked: 0, kept: 0, dropped: 0 }
+
+  const started = Date.now()
+  const batchLimit = Math.max(1, Math.min(PRUNE_BATCH_LIMIT, Math.floor(limit)))
+  const selected = await db
+    .prepare(
+      'SELECT id, vid FROM songs ORDER BY CASE WHEN prio <= 60 THEN 0 ELSE 1 END, verified_at ASC LIMIT ?'
+    )
+    .bind(batchLimit)
+    .all()
+  const rows = selected?.results || []
+  if (!rows.length) return { checked: 0, kept: 0, dropped: 0 }
+
+  const keepIds = []
+  const dropIds = []
+  for (let i = 0; i < rows.length; i += 50) {
+    const chunk = rows.slice(i, i + 50)
+    const params = new URLSearchParams({
+      part: 'contentDetails,status',
+      id: chunk.map((r) => r.vid).join(','),
+      fields: 'items(id,contentDetails/duration,status(embeddable,privacyStatus))',
+    })
+    const res = await fetch('https://www.googleapis.com/youtube/v3/videos?' + params, {
+      redirect: 'manual',
+      headers: { 'X-Goog-Api-Key': apiKey },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!res.ok) break
+    const items = (await res.json()).items || []
+    const byVid = new Map(items.map((item) => [item.id, item]))
+    for (const row of chunk) {
+      const info = byVid.get(row.vid)
+      const dur = parseIsoDuration(info?.contentDetails?.duration)
+      const ok =
+        info?.status?.embeddable === true &&
+        info?.status?.privacyStatus === 'public' &&
+        dur >= MIN_DURATION_SEC &&
+        dur <= MAX_DURATION_SEC
+      if (ok) keepIds.push(row.id)
+      else dropIds.push(row.id)
+    }
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000)
+  const stmts = []
+  for (let i = 0; i < dropIds.length; i += 50) {
+    const ids = dropIds.slice(i, i + 50)
+    const ph = ids.map(() => '?').join(', ')
+    stmts.push(db.prepare(`DELETE FROM song_keys WHERE song_id IN (${ph})`).bind(...ids))
+    stmts.push(db.prepare(`DELETE FROM songs WHERE id IN (${ph})`).bind(...ids))
+  }
+  for (let i = 0; i < keepIds.length; i += 50) {
+    const ids = keepIds.slice(i, i + 50)
+    const ph = ids.map(() => '?').join(', ')
+    stmts.push(
+      db.prepare(`UPDATE songs SET verified_at = ? WHERE id IN (${ph})`).bind(nowSec, ...ids)
+    )
+  }
+  stmts.push(db.prepare('DELETE FROM song_keys WHERE song_id NOT IN (SELECT id FROM songs)'))
+  if (stmts.length) await db.batch(stmts)
+
+  observe?.('d1_prune', dropIds.length, Date.now() - started)
+  return { checked: keepIds.length + dropIds.length, kept: keepIds.length, dropped: dropIds.length }
 }

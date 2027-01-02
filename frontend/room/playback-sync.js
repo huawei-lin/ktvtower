@@ -29,6 +29,7 @@ export function watchProgress(member, mode, peer, playback) {
 }
 
 export function publishPlayback(peers, members, previous, next, force) {
+  if (!peers.size) return
   const all =
     force ||
     previous.interaction !== next.interaction ||

@@ -24,6 +24,8 @@ const providers = new Set([
   'd1_hit',
   'd1_miss',
   'd1_err',
+  'd1_ingest',
+  'd1_prune',
   'yt_hit',
   'yt_miss',
   'yt_quota',

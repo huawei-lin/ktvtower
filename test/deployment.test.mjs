@@ -31,6 +31,7 @@ test('only the intended branch can generate each private deployment file', () =>
     assert.equal(config.ratelimits[0].namespace_id, input.namespace)
     assert.equal(config.durable_objects.bindings[0].name, 'PAIRING')
     assert.equal(config.d1_databases, undefined)
+    assert.equal(config.triggers, undefined)
     assert.deepEqual(config.analytics_engine_datasets, [
       { binding: 'METRICS', dataset: input.name.replaceAll('-', '_') + '_metrics' },
     ])
@@ -45,6 +46,10 @@ test('only the intended branch can generate each private deployment file', () =>
         database_id: '12345678-1234-4123-8123-123456789abc',
       },
     ])
+    assert.deepEqual(
+      withCatalog.config.triggers,
+      target === 'test' ? { crons: ['0 4 * * 0'] } : undefined
+    )
     for (const wrong of ['stable', 'main', 'preview', undefined].filter((b) => b !== branch))
       assert.throws(() => build(wrong, input), /branch/)
   }

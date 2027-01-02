@@ -33,9 +33,13 @@ html:lang(en) #testSite span:first-child, html:not(:lang(en)) #testSite span:las
 </style>`
 
 export default {
-  async fetch(request, env) {
+  async scheduled(controller, env, ctx) {
+    return service.scheduled?.(controller, env, ctx)
+  },
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname
-    if (path.startsWith('/api/') || path.startsWith('/pair/')) return service.fetch(request, env)
+    if (path.startsWith('/api/') || path.startsWith('/pair/'))
+      return service.fetch(request, env, ctx)
     const response = await env.ASSETS.fetch(request)
     if (!response.headers.get('content-type')?.startsWith('text/html') || !response.body)
       return response

@@ -98,7 +98,7 @@ export function recommendations(root, memory, search) {
       previous.disabled = index === 0
       next.disabled = index === total - 1
       counter.textContent = index + 1 + ' / ' + total
-      names.replaceChildren()
+      const fragment = document.createDocumentFragment()
       for (const item of items.slice(index * pageSize, (index + 1) * pageSize)) {
         const [name, artist, album] = Array.isArray(item) ? item : [item]
         const b = button(artist ? 'pickSong' : 'pickArtist', '', () => search(name))
@@ -110,8 +110,9 @@ export function recommendations(root, memory, search) {
           detail.textContent = artist
           label.append(detail)
         }
-        names.append(b)
+        fragment.append(b)
       }
+      names.replaceChildren(fragment)
     }
     previous.onclick = () => page(memory.collectionPage - 1)
     next.onclick = () => page(memory.collectionPage + 1)

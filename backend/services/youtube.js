@@ -76,16 +76,19 @@ async function writeYouTubeCache(key, tracks) {
   }
 }
 
-async function addQuality(tracks, options) {
+async function addQuality(tracks, options, metaOut) {
   const details = new URLSearchParams({
-    part: 'contentDetails',
+    part: metaOut ? 'snippet,contentDetails,status,statistics' : 'contentDetails',
     id: tracks.map((t) => t.id.slice(3)).join(','),
-    fields: 'items(id,contentDetails/definition)',
+    fields: metaOut
+      ? 'items(id,snippet(title,channelTitle,categoryId),contentDetails(duration,definition),status(embeddable,privacyStatus),statistics/viewCount)'
+      : 'items(id,contentDetails/definition)',
   })
   try {
     const info = await fetch('https://www.googleapis.com/youtube/v3/videos?' + details, options)
     if (info.ok)
       for (const row of (await info.json()).items || []) {
+        if (metaOut) metaOut.push(row)
         const track = tracks.find((t) => t.id === 'yt:' + row.id)
         if (track && ['hd', 'sd'].includes(row.contentDetails?.definition))
           track.definition = row.contentDetails.definition
@@ -95,7 +98,7 @@ async function addQuality(tracks, options) {
   }
 }
 
-export async function youtubeTracks(q, key, observe) {
+export async function youtubeTracks(q, key, observe, metaOut) {
   const started = Date.now()
   const options = {
     redirect: 'manual',
@@ -155,7 +158,7 @@ export async function youtubeTracks(q, key, observe) {
     if (track) tracks.push(track)
   }
 
-  if (tracks.length) await addQuality(tracks, options)
+  if (tracks.length) await addQuality(tracks, options, metaOut)
   await writeYouTubeCache(cacheKey, tracks)
   observe?.('yt_miss', tracks.length, Date.now() - started)
   return tracks

@@ -17,8 +17,14 @@ import {
   parseYouTubeEntry,
   renderUpsertSql,
 } from '../scripts/catalog-parse.mjs'
-import { resetCatalogCache, searchCatalog } from '../backend/services/catalog.js'
-import { mediaRequest } from '../backend/services/media.js'
+import {
+  ingestCatalogCandidates,
+  pruneCatalog,
+  resetCatalogCache,
+  searchCatalog,
+} from '../backend/services/catalog.js'
+import { parseOnDemandCandidate } from '../shared/catalog-parse.js'
+import { mediaRequest, resetYouTubeCache } from '../backend/services/media.js'
 
 const schemaSql = readFileSync(
   new URL('../backend/services/catalog-schema.sql', import.meta.url),
@@ -33,11 +39,13 @@ function createMockD1(db) {
   const plans = []
   const runStmt = (sql, args) => {
     statementCount++
-    const plan = db
-      .prepare('EXPLAIN QUERY PLAN ' + sql)
-      .all(...args)
-      .map((r) => r.detail)
-    plans.push({ sql, plan })
+    if (/^\s*(?:SELECT|WITH)\b/i.test(sql)) {
+      const plan = db
+        .prepare('EXPLAIN QUERY PLAN ' + sql)
+        .all(...args)
+        .map((r) => r.detail)
+      plans.push({ sql, plan })
+    }
     const results = db.prepare(sql).all(...args)
     return { results, success: true }
   }
@@ -54,6 +62,11 @@ function createMockD1(db) {
     },
     prepare(sql) {
       return {
+        _sql: sql,
+        _args: [],
+        async all() {
+          return runStmt(sql, [])
+        },
         bind(...args) {
           return {
             _sql: sql,
@@ -471,8 +484,9 @@ test('D1 catalog search supports exact, substring, pinyin, initials, 2-word pair
   db.close()
 })
 
-test('/api/search queries D1 catalog in parallel and preserves curated metadata on dedup', async (t) => {
+test('/api/search serves curated D1 first without calling external YouTube providers', async (t) => {
   resetCatalogCache()
+  resetYouTubeCache()
   const db = new DatabaseSync(':memory:')
   db.exec(schemaSql)
   const pinyinFn = await createPinyinFn()
@@ -496,11 +510,8 @@ test('/api/search queries D1 catalog in parallel and preserves curated metadata 
     )
   )
   const mockD1 = createMockD1(db)
-
-  t.mock.method(globalThis, 'fetch', async () => {
-    return new Response(
-      '<select name="webFilter"></select><tr class="group"><a href="/Song/Other/Artist/id/">...</a><a href="https://www.youtube.com/watch?v=TestVideo01">...</a></tr>'
-    )
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => {
+    throw Error('upstream fetch should not be called on curated D1 hit')
   })
 
   const res = await mediaRequest(
@@ -509,10 +520,12 @@ test('/api/search queries D1 catalog in parallel and preserves curated metadata 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ q: 'gbqq', enabled: ['yt'] }),
     }),
-    { CATALOG_DB: mockD1 }
+    { CATALOG_DB: mockD1, YOUTUBE_API_KEY: 'test-key' }
   )
   assert.equal(res.status, 200)
   const body = await res.json()
+  assert.equal(body.catalogHit, true)
+  assert.equal(fetchMock.mock.callCount(), 0)
   assert.equal(body.tracks.length, 1)
   assert.equal(body.tracks[0].id, 'yt:TestVideo01')
   assert.equal(body.tracks[0].title, '告白气球')
@@ -521,5 +534,272 @@ test('/api/search queries D1 catalog in parallel and preserves curated metadata 
   assert.equal(body.tracks[0].source, undefined)
 
   resetCatalogCache()
+  resetYouTubeCache()
+  db.close()
+})
+
+test('strict 4-gate on-demand ingestion filters noise, preserves curated rows, and speeds up repeat queries', async (t) => {
+  resetCatalogCache()
+  resetYouTubeCache()
+  const db = new DatabaseSync(':memory:')
+  db.exec(schemaSql)
+  const pinyinFn = await createPinyinFn()
+  db.exec(
+    renderUpsertSql(
+      buildSongRecords(
+        [
+          {
+            vid: 'Curated0001',
+            title: '晴天',
+            artist: '周杰伦',
+            aliases: ['Jay Chou'],
+            edition: 'original',
+            mv: 1,
+            hd: 1,
+            prio: 95,
+          },
+        ],
+        pinyinFn,
+        1700000000
+      )
+    )
+  )
+  const mockD1 = createMockD1(db)
+
+  const makeVideo = (id, title, overrides = {}) => ({
+    id,
+    snippet: {
+      title,
+      categoryId: '10',
+      channelTitle: 'Music Channel',
+      ...overrides.snippet,
+    },
+    contentDetails: { duration: 'PT3M30S', definition: 'hd', ...overrides.contentDetails },
+    status: { embeddable: true, privacyStatus: 'public', ...overrides.status },
+    statistics: { viewCount: '150000', ...overrides.statistics },
+  })
+
+  // Unit checks for every admission gate.
+  assert.equal(
+    parseOnDemandCandidate(makeVideo('GoodOrig001', '李白 - 慌啥子嘛 (Official MV)'), '慌啥子嘛')
+      ?.edition,
+    'original'
+  )
+  assert.equal(
+    parseOnDemandCandidate(makeVideo('GoodKtv0001', '李白 - 慌啥子嘛 (KTV纯伴奏版)'), '慌啥子嘛')
+      ?.edition,
+    'karaoke'
+  )
+  assert.equal(
+    parseOnDemandCandidate(
+      makeVideo('Topic000001', '慌啥子嘛', { snippet: { channelTitle: '李白 - Topic' } }),
+      '慌啥子嘛'
+    )?.artist,
+    '李白'
+  )
+  // Rejections: non-music category, low views, short/long, non-embeddable, cover/parody, irrelevant.
+  assert.equal(
+    parseOnDemandCandidate(
+      makeVideo('BadCat00001', '李白 - 慌啥子嘛', { snippet: { categoryId: '22' } }),
+      '慌啥子嘛'
+    ),
+    null
+  )
+  assert.equal(
+    parseOnDemandCandidate(
+      makeVideo('LowView0001', '李白 - 慌啥子嘛', { statistics: { viewCount: '420' } }),
+      '慌啥子嘛'
+    ),
+    null
+  )
+  assert.equal(
+    parseOnDemandCandidate(
+      makeVideo('NoEmbed0002', '李白 - 慌啥子嘛', { status: { embeddable: false } }),
+      '慌啥子嘛'
+    ),
+    null
+  )
+  assert.equal(
+    parseOnDemandCandidate(makeVideo('Cover000001', '路人 - 慌啥子嘛 (翻唱 Cover)'), '慌啥子嘛'),
+    null
+  )
+  assert.equal(
+    parseOnDemandCandidate(makeVideo('Parody00001', '搞笑 - 慌啥子嘛 恶搞改词'), '慌啥子嘛'),
+    null
+  )
+  assert.equal(
+    parseOnDemandCandidate(makeVideo('Unrelated01', '周杰伦 - 晴天 (Official MV)'), '慌啥子嘛'),
+    null
+  )
+
+  // Curated row must never be overwritten by on-demand ingestion (ON CONFLICT DO NOTHING).
+  const writtenCurated = await ingestCatalogCandidates(
+    '晴天',
+    [makeVideo('Curated0001', '错误歌手 - 晴天 (KTV伴奏)')],
+    { CATALOG_DB: mockD1 }
+  )
+  assert.equal(writtenCurated, 1)
+  const curatedRow = db
+    .prepare("SELECT title, artist, prio FROM songs WHERE vid = 'Curated0001'")
+    .get()
+  assert.equal(curatedRow.artist, '周杰伦')
+  assert.equal(curatedRow.prio, 95)
+
+  // End-to-end 0-hit /api/search -> YouTube fallback -> ctx.waitUntil ingest -> next search hits D1.
+  let ytFetchCount = 0
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = typeof input === 'string' ? input : input.url
+    if (url.startsWith('https://karaokenerds.com/')) return new Response('')
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/search?')) {
+      ytFetchCount++
+      return Response.json({
+        items: [
+          { id: { videoId: 'GoodOrig001' }, snippet: { title: '李白 - 慌啥子嘛 (Official MV)' } },
+          { id: { videoId: 'GoodKtv0001' }, snippet: { title: '李白 - 慌啥子嘛 (KTV纯伴奏版)' } },
+          { id: { videoId: 'LowView0001' }, snippet: { title: '路人 - 慌啥子嘛' } },
+        ],
+      })
+    }
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/videos?')) {
+      return Response.json({
+        items: [
+          makeVideo('GoodOrig001', '李白 - 慌啥子嘛 (Official MV)'),
+          makeVideo('GoodKtv0001', '李白 - 慌啥子嘛 (KTV纯伴奏版)'),
+          makeVideo('LowView0001', '路人 - 慌啥子嘛', { statistics: { viewCount: '100' } }),
+        ],
+      })
+    }
+    throw Error('Unexpected URL ' + url)
+  })
+
+  const pending = []
+  const ctx = { waitUntil: (promise) => pending.push(promise) }
+  const first = await mediaRequest(
+    new Request('https://example.org/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: '慌啥子嘛', enabled: ['yt'] }),
+    }),
+    { CATALOG_DB: mockD1, YOUTUBE_API_KEY: 'test-key' },
+    ctx
+  )
+  assert.equal(first.status, 200)
+  const firstBody = await first.json()
+  assert.equal(firstBody.catalogHit, false)
+  assert.ok(ytFetchCount >= 1)
+  await Promise.all(pending)
+
+  // Low-view video was rejected; the 2 valid videos were ingested at prio = 60.
+  const ingestedRows = db
+    .prepare('SELECT vid, edition, prio FROM songs WHERE prio = 60 ORDER BY vid')
+    .all()
+  assert.deepEqual(
+    ingestedRows.map((r) => [r.vid, r.edition, r.prio]),
+    [
+      ['GoodKtv0001', 'karaoke', 60],
+      ['GoodOrig001', 'original', 60],
+    ]
+  )
+
+  // Repeat query now hits D1 immediately with zero additional YouTube API requests.
+  const beforeSecond = ytFetchCount
+  const second = await mediaRequest(
+    new Request('https://example.org/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: '慌啥子嘛', enabled: ['yt'] }),
+    }),
+    { CATALOG_DB: mockD1, YOUTUBE_API_KEY: 'test-key' },
+    ctx
+  )
+  assert.equal(second.status, 200)
+  const secondBody = await second.json()
+  assert.equal(secondBody.catalogHit, true)
+  assert.equal(ytFetchCount, beforeSecond)
+  assert.equal(secondBody.tracks.length, 2)
+
+  resetCatalogCache()
+  resetYouTubeCache()
+  db.close()
+})
+
+test('weekly pruneCatalog removes unavailable or non-embeddable videos and orphan keys', async (t) => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(schemaSql)
+  const pinyinFn = await createPinyinFn()
+  db.exec(
+    renderUpsertSql(
+      buildSongRecords(
+        [
+          {
+            vid: 'AliveVid001',
+            title: '晴天',
+            artist: '周杰伦',
+            aliases: [],
+            edition: 'original',
+            hd: 1,
+            prio: 95,
+          },
+          {
+            vid: 'Blocked0001',
+            title: '不能嵌入',
+            artist: '测试歌手',
+            aliases: [],
+            edition: 'karaoke',
+            hd: 1,
+            prio: 60,
+          },
+          {
+            vid: 'Deleted0001',
+            title: '已下架歌曲',
+            artist: '测试歌手',
+            aliases: [],
+            edition: 'original',
+            hd: 1,
+            prio: 60,
+          },
+        ],
+        pinyinFn,
+        1600000000
+      )
+    )
+  )
+  const mockD1 = createMockD1(db)
+
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      items: [
+        {
+          id: 'AliveVid001',
+          contentDetails: { duration: 'PT4M10S' },
+          status: { embeddable: true, privacyStatus: 'public' },
+        },
+        {
+          id: 'Blocked0001',
+          contentDetails: { duration: 'PT3M30S' },
+          status: { embeddable: false, privacyStatus: 'public' },
+        },
+      ],
+    })
+  )
+
+  const events = []
+  const result = await pruneCatalog(
+    { CATALOG_DB: mockD1, YOUTUBE_API_KEY: 'test-key' },
+    (outcome, count) => events.push([outcome, count]),
+    10
+  )
+  assert.deepEqual(result, { checked: 3, kept: 1, dropped: 2 })
+  assert.deepEqual(events, [['d1_prune', 2]])
+
+  const remaining = db.prepare('SELECT vid, verified_at FROM songs').all()
+  assert.equal(remaining.length, 1)
+  assert.equal(remaining[0].vid, 'AliveVid001')
+  assert.ok(remaining[0].verified_at > 1600000000)
+
+  const orphanKeys = db
+    .prepare('SELECT COUNT(*) AS n FROM song_keys WHERE song_id NOT IN (SELECT id FROM songs)')
+    .get().n
+  assert.equal(orphanKeys, 0)
   db.close()
 })

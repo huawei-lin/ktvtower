@@ -543,9 +543,8 @@ textarea {
   box-shadow: inset 0 -1px #ffffff0b;
   height: 62px;
 
-  background: #101024e8;
+  background: #111026f5;
   border-bottom: 1px solid #dfd6ff15;
-  backdrop-filter: blur(22px);
 }
 .guest header .brand {
   display: contents;
@@ -1248,6 +1247,7 @@ body.theater {
   border: 0;
   border-radius: 8px;
   background: white;
+  backdrop-filter: none;
   box-shadow: none;
   padding: 0;
 }
@@ -2111,13 +2111,12 @@ body.theater #presence {
   inset: auto max(10px, calc(50vw - 315px)) calc(8px + env(safe-area-inset-bottom));
   padding: 4px 6px;
   gap: 6px;
-  background: linear-gradient(140deg, #332e4eef, #201e37f2);
+  background: linear-gradient(140deg, #302b4cf7, #1f1d35fa);
   border: 1px solid #e1d4ff2e;
   border-radius: 40px;
   box-shadow:
     inset 0 1px #fff1,
     0 8px 26px #03011177;
-  backdrop-filter: blur(22px);
 }
 .guest .tabs button {
   position: relative;
@@ -2304,6 +2303,7 @@ html:has(#panel[open] #playbackCard) {
 }
 .guest .row {
   scroll-margin-bottom: 100px;
+  contain: layout style;
 }
 @media (max-width: 380px) {
   #filters button {
@@ -2817,24 +2817,6 @@ html:has(#panel[open] #playbackCard) {
   color: #ffdfef;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #nowPlaying.playing svg path {
-    transform-origin: center;
-    animation: meter 0.75s ease-in-out infinite alternate;
-  }
-  #nowPlaying.playing svg path:nth-child(odd) {
-    animation-delay: -0.5s;
-  }
-  #nowPlaying.playing svg path:nth-child(3n) {
-    animation-duration: 0.5s;
-  }
-  @keyframes meter {
-    from {
-      transform: scaleY(0.48);
-    }
-    to {
-      transform: scaleY(1);
-    }
-  }
   .pickNames button,
   #phoneList > .searchBox,
   .queueTools,

@@ -28,8 +28,9 @@ export function phoneLyrics(area, align) {
     hint = $('timingHint')
 
   let current, times, candidate, rows, settle
+  icon(confirmLine, 'Check', '将歌词校准到这句')
   function updateHint() {
-    icon(confirmLine, 'Check', '将歌词校准到这句')
+    confirmLine.setAttribute('aria-label', tr('将歌词校准到这句'))
     const value = current?.offset || 0
     hint.textContent = candidate
       ? tr('点左侧 ✓ 校准到这句，所有手机同步')
