@@ -1,8 +1,17 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
 // Record only stable action names in this process. No user data, URLs or room IDs.
 const used = new Set()
+if (process.env.KTV_CONTROL_OUT) {
+  process.on('exit', () => {
+    try {
+      writeFileSync(process.env.KTV_CONTROL_OUT, JSON.stringify([...used]))
+    } catch {
+      // Ignore temp cleanup races on abnormal exit.
+    }
+  })
+}
 export async function observe(page) {
   if (!process.env.KTV_CONTROL_AUDIT) return
   await page.exposeFunction('recordControl', (key) => {
@@ -32,7 +41,8 @@ export async function observe(page) {
   })
 }
 
-export function verify() {
+export function verify(extra = []) {
+  for (const key of extra) used.add(key)
   const expected = new Set([
     'preview',
     'pickTab',

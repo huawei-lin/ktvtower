@@ -168,6 +168,15 @@ export function createHostDrawer({
     open,
     close,
     isOpen: () => openState,
+    openSearch() {
+      if (!openState) {
+        view = 'library'
+        open()
+      } else if (view !== 'library') {
+        show('library')
+      }
+      $('search')?.focus()
+    },
     sync() {
       updateChrome()
       if (openState && (view === 'library' || view === 'queue' || view === 'history')) renderList()

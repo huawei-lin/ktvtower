@@ -45,8 +45,11 @@ export const homeCopy = {
     busyHint: '此浏览器已有房间，请切回原标签页。',
     privacyLink: '房间数据零留存 · 隐私说明',
     previewLabel: '交互预览',
-    nowPlaying: '正在播放',
-    demoPick: '点歌',
+    demoNow: '当前歌曲',
+    demoNext: '下一首',
+    demoConnected: '已连接',
+    demoSearchPlaceholder: '搜歌名、歌手或拼音',
+    demoEditionOriginal: '原唱',
     previewCaption: '点击歌名预览 MV 封面',
     previewSong: (title) => '预览 ' + title,
     previewing: '预览中',
@@ -160,8 +163,11 @@ export const homeCopy = {
     busyHint: 'A room is already open in this browser. Switch back to its tab.',
     privacyLink: 'Zero Room Data Retention · Privacy',
     previewLabel: 'Interactive preview',
-    nowPlaying: 'Now playing',
-    demoPick: 'Songs',
+    demoNow: 'Now playing',
+    demoNext: 'Up next',
+    demoConnected: 'Connected',
+    demoSearchPlaceholder: 'Title, artist or pinyin',
+    demoEditionOriginal: 'Original',
     previewCaption: 'Click a song to preview its MV cover',
     previewSong: (title) => 'Preview ' + title,
     previewing: 'Previewing',
@@ -289,8 +295,10 @@ export function renderHome(template, lang = 'zh') {
     homeHint: t.homeHint,
     privacyLink: t.privacyLink,
     previewLabel: t.previewLabel,
-    nowPlaying: t.nowPlaying,
-    demoPick: t.demoPick,
+    demoNow: t.demoNow,
+    demoNext: t.demoNext,
+    demoConnected: t.demoConnected,
+    demoSearchPlaceholder: t.demoSearchPlaceholder,
     previewCaption: t.previewCaption,
     guideTitle: t.guideTitle,
     faqTitle: t.faqTitle,
@@ -353,9 +361,6 @@ export function applyHomeLang(lang) {
   })
   const preview = home.querySelector('.homePreview')
   if (preview) preview.setAttribute('aria-label', t.previewLabel)
-  const now = home.querySelector('.demoNow span')
-  if (now?.lastChild) now.lastChild.textContent = ' ' + t.nowPlaying
-  set('.demoPick', t.demoPick)
   set('#guide h2', t.guideTitle)
   home.querySelectorAll('#guide li').forEach((li, i) => {
     const step = t.guideSteps[i]

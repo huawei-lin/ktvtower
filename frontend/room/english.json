@@ -405,5 +405,10 @@
   "已排队，等待上屏": "Queued for the big screen",
   "已上屏 · {0} 秒后可再发": "On screen · Send again in {0}s",
   "点表情加入弹幕": "Tap an emoji to add it to your comment",
-  "点表情发特效，点输入框可组合": "Tap to react, or focus the field to combine emoji."
+  "点表情发特效，点输入框可组合": "Tap to react, or focus the field to combine emoji.",
+  "房主": "Host",
+  "成员": "Guest",
+  "{0} 切到了下一首": "{0} skipped to next",
+  "下一首轮到你唱：{0}": "Up next for you: {0}",
+  "轮到你上场：{0}": "Your turn now: {0}"
 }

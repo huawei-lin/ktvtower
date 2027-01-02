@@ -2,6 +2,7 @@ import { routes, invitationUrl } from './routes.js'
 import { home } from './home/home.js'
 import { homeCopy, pageLang } from './home/copy.js'
 import { remembered, forget, savedPhoneInvite } from './session.js'
+import { watchActivePhoneRoom } from './room/cross-tab.js'
 import { updates } from './updates.js'
 import { $ } from './ui.js'
 
@@ -33,7 +34,8 @@ function syncCreateHint() {
   }
 }
 let room,
-  loading = false
+  loading = false,
+  phoneWatcher
 syncCreateHint()
 window.addEventListener('resize', syncCreateHint)
 async function enter() {
@@ -60,6 +62,8 @@ async function enter() {
     loading = false
     $('createRoom').disabled = false
   }
+  phoneWatcher?.close()
+  phoneWatcher = null
   room.launch()
 }
 
@@ -73,22 +77,46 @@ if (invitation() || (!smallPhone() && navigator.locks && remembered())) {
 } else {
   const path = location.pathname === routes.english + '/' ? routes.english : t().path
   if (location.pathname !== path) history.replaceState(null, '', path)
-  const savedPhone = savedPhoneInvite()
   const resumeBtn = $('resumePhoneRoom')
-  if (resumeBtn) {
-    resumeBtn.hidden = !savedPhone
-    resumeBtn.parentElement?.classList.toggle('hasResume', !!savedPhone)
-    const numEl = $('resumeRoomNumber')
+  const numEl = $('resumeRoomNumber')
+  const localPhone = savedPhoneInvite()
+  let shownPhone = localPhone
+    ? { ...localPhone, scope: localPhone.token.slice(0, 32), crossTab: false }
+    : null
+  function renderResumePhone(info) {
+    if (!resumeBtn) return
+    resumeBtn.hidden = !info
+    resumeBtn.parentElement?.classList.toggle('hasResume', !!info)
     if (numEl) {
-      numEl.textContent = savedPhone?.number ? ' · ' + savedPhone.number : ''
-      numEl.hidden = !savedPhone?.number
+      numEl.textContent = info?.number ? ' · ' + info.number : ''
+      numEl.hidden = !info?.number
     }
-    resumeBtn.onclick = savedPhone
+    resumeBtn.onclick = info
       ? () => {
-          location.href = invitationUrl(savedPhone.token)
+          location.href = invitationUrl(info.token)
         }
       : null
   }
+  renderResumePhone(shownPhone)
+  phoneWatcher = watchActivePhoneRoom({
+    onActive(active) {
+      if (room) return
+      shownPhone = { ...active, crossTab: true }
+      renderResumePhone(shownPhone)
+    },
+    onClosed(scope) {
+      if (room || !shownPhone || shownPhone.scope !== scope) return
+      const local = savedPhoneInvite()
+      shownPhone =
+        local && local.token.slice(0, 32) !== scope
+          ? { ...local, scope: local.token.slice(0, 32), crossTab: false }
+          : null
+      renderResumePhone(shownPhone)
+    },
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !room) phoneWatcher?.query()
+  })
   home(enter)
 }
 window.addEventListener('hashchange', () => {

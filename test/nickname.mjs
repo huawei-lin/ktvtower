@@ -68,13 +68,33 @@ try {
   assert.ok(await reopened.isHidden('#name'))
   await reopened.tap('#pending')
   assert.equal(await reopened.locator('#phoneManage').count(), 0)
-  const duplicate = await openPhone(invite)
+  const takenOver = await openPhone(invite)
+  await takenOver.locator('#nickname span').filter({ hasText: '修改后' }).waitFor()
+  assert.ok(await takenOver.isHidden('#name'))
+  await reopened.getByText('已在另一个页面连接').waitFor()
+  await takenOver.tap('#pending')
+  assert.equal(await takenOver.locator('#phoneManage').count(), 0)
+  // Another device/browser using the same nickname is still rejected as a duplicate.
+  const otherCtx = await browser.newContext({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+    ignoreHTTPSErrors,
+  })
+  const duplicate = await otherCtx.newPage()
+  duplicate.setDefaultTimeout(18000)
+  await mockCatalog(duplicate)
+  await mockArt(duplicate)
+  await duplicate.goto(invite)
+  await duplicate.waitForSelector('#name')
+  await duplicate.fill('#name', '修改后')
+  await duplicate.click('#save')
   await duplicate.getByText('昵称已被使用，请更换昵称').waitFor()
   assert.equal(await duplicate.inputValue('#name'), '修改后')
-  assert.equal(await reopened.textContent('#presence'), '已连接')
-  await duplicate.close()
+  assert.equal(await takenOver.textContent('#presence'), '已连接')
+  await otherCtx.close()
   await end()
-  await reopened.getByText('房间已结束').waitFor()
+  await takenOver.getByText('房间已结束').waitFor()
   const next = await openPhone(await create())
   await next.locator('#nickname span').filter({ hasText: '修改后' }).waitFor()
   assert.deepEqual(await next.evaluate(() => ({ ...localStorage })), {

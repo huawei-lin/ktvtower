@@ -84,6 +84,22 @@ export function phoneMemory(token) {
         if (!restoring || !this.preferredName) localStorage.setItem(nicknameKey, accepted)
       } catch {}
     },
+    restore(handoff) {
+      const accepted = displayName(handoff?.name)
+      if (!accepted || typeof handoff?.ticket !== 'string' || !handoff.ticket) return false
+      if (['library', 'recommend', 'queue', 'history', 'lyrics'].includes(handoff.page))
+        page = handoff.page
+      if (['all', 'original', 'karaoke', 'mv', 'lyrics'].includes(handoff.filter))
+        filter = handoff.filter
+      collection = typeof handoff.collection === 'string' ? handoff.collection : ''
+      collectionPage =
+        Number.isSafeInteger(handoff.collectionPage) && handoff.collectionPage > 0
+          ? handoff.collectionPage
+          : 0
+      entry = { scope, name: accepted, ticket: handoff.ticket, until: Date.now() + lifetime }
+      save()
+      return true
+    },
     rotate(token) {
       scope = token.slice(0, 32)
       if (entry) {

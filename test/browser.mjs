@@ -12,11 +12,9 @@ const errors = []
 const srv = server().listen(0, '127.0.0.1')
 await once(srv, 'listening')
 const url = process.env.TEST_SITE || 'http://127.0.0.1:' + srv.address().port + '/'
-const browsers = []
+const browser = await chromium.launch()
 const pages = []
 async function page(phone = false) {
-  const browser = await chromium.launch()
-  browsers.push(browser)
   const context = await browser.newContext({
     ignoreHTTPSErrors: new URL(url).hostname === '127.0.0.1',
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -166,7 +164,7 @@ try {
     console.log(
       'Shared QR: concurrent guests, no busy-room rotation, old invitation rejected, persistent encrypted sockets'
     )
-    await group[1].context().browser().close()
+    await group[1].context().close()
     return group[0]
   }
   const phone = process.env.TEST_SITE ? await singleScan() : await pair(host)
@@ -251,7 +249,7 @@ try {
     assert.ok((await decode(host, '#roomLink')) !== old)
     await host.click('#close')
     await admin.click('#pick')
-    await spare.context().browser().close()
+    await spare.context().close()
   }
   // Desktop right-side song-picking sidebar: icon-only toggle, search/picks/queue, host queueing without consuming phone slots, and playback controls.
   await host.click('#hostPickToggle')
@@ -500,7 +498,7 @@ try {
   assert.notEqual(await host.textContent('#roomNumber'), room)
   await host.locator('#upNext').filter({ hasText: '用手机扫码选歌' }).waitFor({ state: 'attached' })
   for (const p of [phone, admin]) await p.getByText('房间已结束').waitFor()
-  for (const p of [phone, admin]) await p.context().browser().close()
+  for (const p of [phone, admin]) await p.context().close()
   assert.equal(await other.textContent('#roomNumber'), otherRoom)
   assert.equal(await other.locator('audio').evaluate((a) => a.paused), false)
   await stageRelease(other)
@@ -606,7 +604,7 @@ try {
   await other.waitForSelector('#createRoom')
   assert.ok(await other.evaluate(() => localStorage.getItem('ktvtower.host.v1') === null))
   console.log('Passed: real queue restoration and expiry after 61 simulated minutes')
-  for (const p of [other, otherPhone]) await p.context().browser().close()
+  for (const p of [other, otherPhone]) await p.context().close()
   const newRoom = await host.textContent('#roomNumber')
   const newCode = process.env.TEST_SITE ? await decode(host, '#pinCode') : null
   const updateGuest = await pair(host)
@@ -707,15 +705,172 @@ try {
   console.log(
     'Passed: remote action extends the lease, sleep expiry clears host and connected guest'
   )
+  // UX polish: keyboard shortcuts, final-15s highlight, turn reminders, skip attribution,
+  // and pure-memory BroadcastChannel cross-tab homepage resume + phone takeover.
+  await host.click('#createRoom')
+  await host.waitForSelector('#roomNumber:visible')
+  const uxRoomNum = (await host.textContent('#roomNumber')).match(/\d{6}/)[0]
+  await host.keyboard.press('/')
+  await host.waitForSelector('#hostDrawer:visible')
+  assert.equal(await host.evaluate(() => document.activeElement?.id), 'search')
+  await host.keyboard.type('f/')
+  assert.equal(await host.inputValue('#search'), 'f/')
+  assert.equal(await host.isVisible('#hostDrawer'), true)
+  await host.keyboard.press('Escape')
+  await host.waitForSelector('#hostDrawer', { state: 'hidden' })
+  await host.click('#hostPickToggle')
+  await host.waitForSelector('#hostDrawer:visible')
+  await host.click('#hostTabRecommend')
+  await host.evaluate(() => document.activeElement?.blur())
+  await host.keyboard.press('/')
+  assert.equal(await host.evaluate(() => document.activeElement?.id), 'search')
+  await host.keyboard.press('Escape')
+  await host.waitForSelector('#hostDrawer', { state: 'hidden' })
+
+  const uxPhone1 = process.env.TEST_SITE ? await page(true) : await pair(host)
+  if (process.env.TEST_SITE) await uxPhone1.goto(await decode(host, '#pinCode'))
+  await identify(uxPhone1, '小陈')
+  await uxPhone1.waitForSelector('#songs .row')
+  const uxPhone2 = process.env.TEST_SITE ? await page(true) : await pair(host)
+  if (process.env.TEST_SITE) await uxPhone2.goto(await decode(host, '#pinCode'))
+  await identify(uxPhone2, '小王')
+  await uxPhone2.waitForSelector('#songs .row')
+
+  // Turn reminders: current + up next.
+  await uxPhone1.getByRole('button', { name: '点歌 测试甲' }).click()
+  await uxPhone1.locator('#toast').filter({ hasText: '轮到你上场：测试甲' }).waitFor()
+  await uxPhone1.getByRole('button', { name: '点歌 测试乙' }).click()
+  await uxPhone1.locator('#toast').filter({ hasText: '下一首轮到你唱：测试乙' }).waitFor()
+  await host.waitForFunction(() => document.querySelector('#audio').readyState >= 1)
+
+  // Final-15s big-screen highlight toggles cleanly on #upcoming.
+  await host.evaluate(() => {
+    const a = document.querySelector('#audio')
+    a.currentTime = 10
+    a.dispatchEvent(new Event('timeupdate'))
+  })
+  assert.equal(
+    await host.evaluate(() => document.querySelector('#upcoming').classList.contains('endingSoon')),
+    false
+  )
+  await host.evaluate(() => {
+    const a = document.querySelector('#audio')
+    a.currentTime = 38
+    a.dispatchEvent(new Event('timeupdate'))
+  })
+  await host.waitForFunction(() =>
+    document.querySelector('#upcoming').classList.contains('endingSoon')
+  )
+  await host.evaluate(() => {
+    const a = document.querySelector('#audio')
+    a.currentTime = 5
+    a.dispatchEvent(new Event('timeupdate'))
+  })
+  await host.waitForFunction(
+    () => !document.querySelector('#upcoming').classList.contains('endingSoon')
+  )
+
+  // Skip attribution notice on manual next.
+  await uxPhone2.waitForTimeout(950)
+  await openPlayer(uxPhone2)
+  await expandControls(uxPhone2)
+  await uxPhone2.locator('[data-cmd=next]').click()
+  await host.locator('#toast').filter({ hasText: '小王 切到了下一首' }).waitFor()
+  await uxPhone2.locator('#toast').filter({ hasText: '小王 切到了下一首' }).waitFor()
+  await uxPhone1.locator('#toast').filter({ hasText: '轮到你上场：测试乙' }).waitFor()
+  await closePlayer(uxPhone2)
+
+  // Empty queue never triggers endingSoon even in the last 15s.
+  await host.waitForFunction(() => document.querySelector('#audio').readyState >= 1)
+  await host.evaluate(() => {
+    const a = document.querySelector('#audio')
+    a.currentTime = 38
+    a.dispatchEvent(new Event('timeupdate'))
+  })
+  assert.equal(
+    await host.evaluate(() => document.querySelector('#upcoming').classList.contains('endingSoon')),
+    false
+  )
+
+  // Cross-tab BroadcastChannel homepage resume + phone takeover (zero localStorage).
+  await host.click('#settings')
+  await host.uncheck('#shared')
+  await host.click('#manage')
+  await host.getByRole('button', { name: /设为管理员 小陈/ }).click()
+  await host.click('#close')
+  await uxPhone1.getByRole('button', { name: '点歌 测试丙' }).click()
+  await uxPhone1.click('#pending')
+  await uxPhone1.waitForSelector('#phoneManage:visible')
+
+  const siblingHome = await uxPhone1.context().newPage()
+  pages.push(siblingHome)
+  await observe(siblingHome)
+  await mockArt(siblingHome)
+  await mockCatalog(siblingHome)
+  siblingHome.on('pageerror', (err) => errors.push(err))
+  await siblingHome.goto(url)
+  await siblingHome.waitForSelector('#resumePhoneRoom:visible')
+  assert.equal(
+    (await siblingHome.textContent('#resumePhoneRoom')).trim(),
+    '恢复房间 · ' + uxRoomNum
+  )
+  assert.equal(
+    await siblingHome.evaluate(
+      () => sessionStorage.length === 0 && localStorage.getItem('ktvtower.phone-invite.v1') === null
+    ),
+    true
+  )
+  await siblingHome.click('#resumePhoneRoom')
+  await uxPhone1.getByText('已在另一个页面连接').waitFor()
+  await siblingHome.waitForSelector('#phoneLeave:visible')
+  await siblingHome.locator('#nickname span').filter({ hasText: '小陈' }).waitFor()
+  assert.equal(await siblingHome.getAttribute('#mobile', 'data-view'), 'queue')
+  // Queued song ownership transferred (can still delete own song while sharedControls=false),
+  // but admin privileges were NEVER transferred.
+  assert.equal(await siblingHome.locator('#phoneManage').count(), 0)
+  assert.equal(await siblingHome.locator('button[title="删除"]').count(), 1)
+
+  const siblingHomeEn = await uxPhone1.context().newPage()
+  pages.push(siblingHomeEn)
+  await observe(siblingHomeEn)
+  await mockArt(siblingHomeEn)
+  await mockCatalog(siblingHomeEn)
+  siblingHomeEn.on('pageerror', (err) => errors.push(err))
+  await siblingHomeEn.goto(url + 'en')
+  await siblingHomeEn.waitForSelector('#resumePhoneRoom:visible')
+  assert.equal(
+    (await siblingHomeEn.textContent('#resumePhoneRoom')).trim(),
+    'Resume room · ' + uxRoomNum
+  )
+  await siblingHome.click('#phoneLeave')
+  await siblingHome.click('#phoneExitAsk')
+  await siblingHome.click('#confirmLeave')
+  await siblingHomeEn.waitForSelector('#resumePhoneRoom', { state: 'hidden' })
+  await siblingHomeEn.close()
+  await siblingHome.close()
+  await host.click('#settings')
+  await host.click('#end')
+  await Promise.all([host.waitForEvent('load'), host.click('#returnHome')])
+  console.log(
+    'Passed: keyboard shortcuts, final-15s highlight, turn reminders, skip attribution, and cross-tab handoff'
+  )
   assert.deepEqual(errors, [])
   console.log(
     'Passed: two guests, QR pairing, online audio and simultaneous requests, playback, LRC, remote control and end'
   )
 } catch (err) {
   for (const p of pages)
-    if (!p.isClosed()) console.error((await p.locator('body').innerText()).slice(0, 440))
+    if (!p.isClosed())
+      console.error(
+        (
+          await p
+            .locator('body')
+            .innerText()
+            .catch(() => '')
+        ).slice(0, 440)
+      )
   throw err
 } finally {
   srv.close()
-  await Promise.all(browsers.map((b) => b.close()))
+  await browser.close()
 }

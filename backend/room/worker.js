@@ -62,6 +62,14 @@ onmessage = ({ data: { type, peer, cmd, admin, tracks, saved, previous } }) => {
           peer,
           message: room.queue.length ? '已加入待播 · 第 ' + room.queue.length + ' 首' : '即将播放',
         })
+      if (cmd.op === 'next')
+        postMessage({
+          type: 'notice',
+          peer: 'all',
+          key: '{0} 切到了下一首',
+          isHost: peer === 'host',
+          actor: peer === 'host' ? '' : room.guests.get(peer)?.name || '',
+        })
       return broadcast(cmd.op !== 'finished' && !(cmd.op === 'name' && cmd.id === 'restore'))
     }
     default:

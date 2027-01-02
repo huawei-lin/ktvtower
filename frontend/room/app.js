@@ -17,8 +17,11 @@ import {
   renderPhoneNext,
   renderStage,
   renderTimeline,
+  renderEndingSoon,
   renderHint,
 } from './playback-view.js'
+import { claimPhoneSession, createPhoneTabBridge } from './cross-tab.js'
+import { createWakeLock } from './wake-lock.js'
 import { commandGate } from './frequency.js'
 import { phoneLimit } from '../../shared/limits.js'
 import { routes, invitationUrl } from '../routes.js'
@@ -135,6 +138,7 @@ function browseHome() {
   document.body.classList.add('landing')
   document.body.removeAttribute('lang')
   document.body.prepend(homePage)
+  wakeLock?.sync()
   homePage.after($('update'))
   homePage.hidden = false
   if ($('resumePhoneRoom')) {
@@ -151,6 +155,7 @@ function resumeRoom() {
   if (!checkExpiry()) return
   enterStage()
   document.body.classList.add('hosting')
+  wakeLock?.sync()
   wake()
   tick(true)
 }
@@ -180,6 +185,7 @@ let worker,
   admission,
   onboarding,
   hostDrawer,
+  wakeLock,
   channel,
   myId = 'host',
   admin = !guest,
@@ -485,6 +491,7 @@ function host(saved, token) {
   window.addEventListener(
     'pagehide',
     () => {
+      wakeLock?.dispose()
       stopSearches()
       captions.clear()
       applePlayer?.destroy()
@@ -508,6 +515,8 @@ function host(saved, token) {
 
   enterStage()
   document.body.classList.add('hosting')
+  wakeLock = createWakeLock(() => !homePage.isConnected && !leaving)
+  wakeLock.sync()
   $('roomNumber').hidden = false
   for (const id of ['roomNumber', 'pinRoom']) label($(id), '房间 {0}', roomNumber)
   worker = new Worker(URL.createObjectURL(new Blob([ROOM_WORKER], { type: 'text/javascript' })))
@@ -527,7 +536,12 @@ function host(saved, token) {
       return peers.get(msg.peer).send(msg)
     }
     if (msg.type === 'notice') {
-      if (msg.peer === 'host') toast(msg.message)
+      if (msg.peer === 'all') {
+        const who = msg.isHost ? tr('房主') : msg.actor || tr('成员')
+        const message = msg.key ? tr(msg.key, who) : msg.message
+        toast(message)
+        broadcast({ type: 'notice', message })
+      } else if (msg.peer === 'host') toast(msg.message)
       else peers.get(msg.peer)?.send(msg)
     } else if (msg.type === 'control') {
       if (msg.cmd.id === state.current?.seq) run(msg.cmd.op)
@@ -666,6 +680,42 @@ function phone(resumingUpdate) {
     checking = false,
     joining = false,
     kicked = false
+  const remindedNow = new Set(),
+    remindedUpNext = new Set()
+  wakeLock = createWakeLock(
+    () =>
+      !ended &&
+      view === 'lyrics' &&
+      Boolean(channel) &&
+      playback.type === 'tick' &&
+      !playback.paused &&
+      !playback.idle &&
+      !playback.browsing
+  )
+  const phoneBridge = createPhoneTabBridge({
+    getState: () => ({
+      connected: Boolean(channel),
+      token: sharedCode,
+      scope: sharedCode ? sharedCode.slice(0, 32) : '',
+      roomNumber,
+      name: nickname,
+      ticket,
+      page: memory.page,
+      filter: memory.filter,
+      collection: memory.collection,
+      collectionPage: memory.collectionPage,
+    }),
+    onTakenOver: () => endSession({ type: 'replaced' }),
+  })
+  window.addEventListener(
+    'pagehide',
+    () => {
+      if (!replaced && sharedCode) phoneBridge.announceClosed(sharedCode.slice(0, 32))
+      phoneBridge.close()
+      wakeLock?.dispose()
+    },
+    { once: true }
+  )
   document.body.classList.add('guest', 'offline')
   label($('presence'), '未连接')
   $('mobile').hidden = false
@@ -722,6 +772,10 @@ function phone(resumingUpdate) {
   function leavePhoneRoom(clear = true) {
     ended = true
     clearTimeout(retryTimer)
+    const scope = sharedCode ? sharedCode.slice(0, 32) : ''
+    phoneBridge.announceClosed(scope)
+    phoneBridge.close()
+    wakeLock?.dispose()
     if (clear) {
       memory.clear()
       clearPhoneInvite()
@@ -824,6 +878,7 @@ function phone(resumingUpdate) {
         $('checkRoom').hidden = false
         retry(() => check(undefined, true))
       } else {
+        if (sharedCode) phoneBridge.announceClosed(sharedCode.slice(0, 32))
         memory.clear()
         clearPhoneInvite()
       }
@@ -893,10 +948,17 @@ function phone(resumingUpdate) {
       sharedCode = token
       history.replaceState(null, '', shareUrl)
     }
-    if (shareUrl) rememberPhoneInvite(token, roomNumber)
+    if (shareUrl) {
+      rememberPhoneInvite(token, roomNumber)
+      if (channel) phoneBridge.announceActive()
+    }
   }
   function endSession(msg) {
     replaced = msg.type === 'replaced'
+    const scope = sharedCode ? sharedCode.slice(0, 32) : ''
+    if (!replaced && scope) phoneBridge.announceClosed(scope)
+    phoneBridge.close()
+    wakeLock?.dispose()
     memory.clear()
     clearPhoneInvite()
     clearTimeout(retryTimer)
@@ -910,7 +972,10 @@ function phone(resumingUpdate) {
   }
   function welcome(msg) {
     if (myId === msg.id) return
-    if (validInvitation(sharedCode)) rememberPhoneInvite(sharedCode, roomNumber)
+    if (validInvitation(sharedCode)) {
+      rememberPhoneInvite(sharedCode, roomNumber)
+      phoneBridge.announceActive()
+    }
     progress.connect(channel, msg.progressSubscriptions)
     syncProgress()
     if (roomNumber) label($('phoneRoom'), '房间 {0}', roomNumber)
@@ -942,7 +1007,21 @@ function phone(resumingUpdate) {
       playback = {}
     }
     state = msg.state
-    if (changed) refreshCover()
+    if (changed) {
+      refreshCover()
+      wakeLock?.sync()
+    }
+    if (myId && myId !== 'host') {
+      if (changed && state.current?.peer === myId && !remindedNow.has(state.current.seq)) {
+        remindedNow.add(state.current.seq)
+        const title = song(state.current.id)?.title.split(' · ')[0]
+        if (title) toast(tr('轮到你上场：{0}', title))
+      } else if (state.queue[0]?.peer === myId && !remindedUpNext.has(state.queue[0].seq)) {
+        remindedUpNext.add(state.queue[0].seq)
+        const title = song(state.queue[0].id)?.title.split(' · ')[0]
+        if (title) toast(tr('下一首轮到你唱：{0}', title))
+      }
+    }
     renderPhoneLyrics()
     renderControls(state.current, playback.browsing, admin || state.sharedControls)
     const next = state.queue[0]
@@ -1006,6 +1085,7 @@ function phone(resumingUpdate) {
           renderPhonePlayback(msg, state.current, admin || state.sharedControls)
           playback = msg
           playback.receivedAt = performance.now()
+          wakeLock?.sync()
           inbox.select(msg.sheet)
           renderPhoneLyrics()
           return
@@ -1029,8 +1109,11 @@ function phone(resumingUpdate) {
       renderPhoneNext()
       label($('nowLabel'), '手机点歌台')
       state = { tracks: [], queue: [], history: [], count: 0 }
+      remindedNow.clear()
+      remindedUpNext.clear()
       renderPhoneTime({})
       playback = {}
+      wakeLock?.sync()
       inbox.select()
       renderPhoneLyrics()
       admin = false
@@ -1082,7 +1165,18 @@ function phone(resumingUpdate) {
     if (!channel && !$('retry').hidden) join()
     else if (channel) toast('音频由大屏播放')
   }
-  join()
+  async function startPhone() {
+    if (!memory.previous && validInvitation(sharedCode)) {
+      const handoff = await claimPhoneSession(sharedCode)
+      if (ended) return
+      if (handoff && memory.restore(handoff)) {
+        joined = true
+        show(memory.page)
+      }
+    }
+    join()
+  }
+  startPhone()
 }
 let pendingName,
   nameRequest = 0
@@ -1132,6 +1226,7 @@ function endRoom() {
   comments.reset()
   if (leaving) return
   leaving = true
+  wakeLock?.dispose()
   hostDrawer?.close()
   onboarding?.reset()
   captions.clear()
@@ -1179,6 +1274,7 @@ function show(page, query = '') {
   findSongs = null
   view = page
   syncProgress()
+  wakeLock?.sync()
   if (memory.page !== page) memory.visit(page)
   const playing = page === 'queue' || page === 'history'
   $('mobile').dataset.view = playing ? 'queue' : page
@@ -1298,6 +1394,14 @@ function tick(force = false) {
   if (video && playback.paused !== isPaused) wake()
   renderStage({ track, current, video: !!video, browsing, sheet, rows, line, lineIndex, language })
   renderTimeline({ track, current, pos, duration, scrubbing, paused: isPaused })
+  renderEndingSoon(
+    current &&
+      state.queue[0] &&
+      timed &&
+      duration > 20 &&
+      duration - pos <= 15 &&
+      duration - pos > 0
+  )
   hostDrawer?.syncControls()
   renderHint({
     video: !!video,
@@ -1621,10 +1725,28 @@ function wake() {
 document.onpointermove = document.onpointerdown = wake
 document.onkeydown = (e) => {
   wake()
+  if (!worker || homePage.isConnected || $('panel').open) return
+  if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  const typing = Boolean(e.target?.closest?.('input, textarea, select, [contenteditable]'))
+  if (e.key === 'Escape' && hostDrawer?.isOpen()) {
+    if (!typing || e.target?.id === 'search') {
+      e.preventDefault()
+      hostDrawer.close()
+    }
+    return
+  }
+  if (typing) return
+  if (e.key === '/') {
+    e.preventDefault()
+    hostDrawer?.openSearch()
+    return
+  }
+  if (e.key === 'f' || e.key === 'F') {
+    e.preventDefault()
+    toggleFullscreen()
+    return
+  }
   if (
-    worker &&
-    !homePage.isConnected &&
-    !$('panel').open &&
     !videoProviders.includes(track?.provider) &&
     e.code === 'Space' &&
     e.target === document.body
