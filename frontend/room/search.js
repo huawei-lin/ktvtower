@@ -47,7 +47,10 @@ function mergeTracks(tracks, online) {
         ...(t.artwork ? { artwork: t.artwork } : {}),
         ...(t.duration && !prev.duration ? { duration: t.duration } : {}),
       }
-      if (prev.provider === 'am' && t.artist && t.artist !== 'Apple Music') {
+      if (
+        (prev.provider === 'am' && t.artist && t.artist !== 'Apple Music') ||
+        (prev.provider === 'yt' && t.artist && t.artist !== 'YouTube' && prev.artist === 'YouTube')
+      ) {
         merged.title = t.title
         merged.artist = t.artist
         merged.label = t.label || t.title + ' · ' + t.artist
@@ -102,10 +105,17 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
     const filtering = mode === 'original' || mode === 'karaoke'
     if (filtering && mode !== edition) continue
     let rank = matchRank(item, words)
+    const curated = !!item.catalogEdition || item.provider === 'am'
     if (onlineIds.has(item.id)) {
-      if (item.catalogEdition) rank = Math.min(rank, 0.75)
-      else if (!preference && !filtering)
-        rank = Math.min(rank, item.source === 'VocaDB' ? 2.5 : 0.5)
+      if (curated) {
+        if (!Number.isFinite(rank)) rank = 1.5
+      } else if (rank <= 2) {
+        rank = Math.min(rank, 0.8)
+      } else if (Number.isFinite(rank)) {
+        rank += 2
+      } else if (!preference && !filtering) {
+        rank = item.source === 'VocaDB' ? 5 : 4.5
+      }
     }
     if (!Number.isFinite(rank)) continue
     const order = item.lyrics ? (words.length ? -1 : 1.5) : (favorites.get(item.title) ?? 100)
@@ -129,6 +139,7 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
       alternate,
       rank,
       order,
+      mv,
       quality: videoQuality(item),
     })
   }
@@ -138,7 +149,8 @@ export function searchSongs(tracks, query = '', mode = 'all', online = []) {
         Number(a.alternate) - Number(b.alternate) ||
         a.rank - b.rank ||
         b.quality - a.quality ||
-        a.order - b.order
+        a.order - b.order ||
+        Number(b.mv) - Number(a.mv)
     )
     .map((x) => x.item)
 }

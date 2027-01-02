@@ -390,4 +390,33 @@ test('version tabs filter both local and remote results and exclude known covers
       ['yt:Curated0003', 'original', false],
     ]
   )
+
+  // Curated exact and substring matches rank ahead of unverified third-party
+  // substring noise, and queued YouTube tracks recover clean title/artist from D1.
+  const queued = [{ ...media('yt:ukQMwrq19B8', '晴天 · 周杰伦') }]
+  const mixedOnline = [
+    { ...media('yt:Parody00001', '《脱葡之光》晴天林 Feat. TST') },
+    {
+      ...media('yt:4WFtktHYj08', '像雨天像晴天'),
+      artist: '汪苏泷',
+      catalogEdition: 'karaoke',
+      mv: false,
+    },
+    {
+      ...media('yt:ukQMwrq19B8', '晴天'),
+      artist: '周杰伦',
+      catalogEdition: 'karaoke',
+      mv: false,
+    },
+  ]
+  const ranked = searchSongs(queued, '晴天', 'all', mixedOnline)
+  assert.deepEqual(
+    ranked.map((t) => [t.id, t.title, t.artist]),
+    [
+      ['yt:DYptgVvkVLQ', '晴天', '周杰伦'],
+      ['yt:ukQMwrq19B8', '晴天', '周杰伦'],
+      ['yt:4WFtktHYj08', '像雨天像晴天', '汪苏泷'],
+      ['yt:Parody00001', '《脱葡之光》晴天林 Feat. TST', 'YouTube'],
+    ]
+  )
 })
