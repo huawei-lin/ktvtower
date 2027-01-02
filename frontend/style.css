@@ -577,16 +577,29 @@ textarea {
 }
 @media (max-width: 400px) {
   .guest header {
-    padding: 0 12px;
-    column-gap: 2px;
+    padding: 0 10px;
+    column-gap: 0;
+  }
+  .guest header .brand {
+    font-size: 16px;
+  }
+  .guest header .mark {
+    height: 30px;
+    margin-right: 6px;
   }
   .guest header #feedback,
   .guest header #phoneShare,
   .guest header #phoneLeave {
-    padding: 8px;
+    padding: 6px;
   }
   .guest header #nickname {
-    padding: 8px 6px;
+    padding: 6px 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .guest header #nickname svg {
+    width: 15px;
+    height: 15px;
   }
 }
 #phoneInvitation {

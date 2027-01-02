@@ -541,9 +541,11 @@ try {
       const items = ['#nickname', '#feedback', '#phoneShare', '#phoneLeave'].map((s) =>
         document.querySelector(s).getBoundingClientRect()
       )
+      const nickText = document.querySelector('#nickname span').getBoundingClientRect()
       return (
         document.documentElement.scrollWidth <= window.innerWidth &&
         header.scrollWidth <= header.clientWidth + 1 &&
+        nickText.width >= 24 &&
         items.every((r, i) => !i || r.left >= items[i - 1].right - 1)
       )
     }),
